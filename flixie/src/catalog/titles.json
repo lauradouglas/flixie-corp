@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-16",
+  "updatedAt": "2026-11-23",
   "coverage": {
     "mode": "weekly-popular",
     "maximumMovies": 200,
@@ -117,7 +117,9 @@
       1616687,
       1234139
     ],
-    "automaticallyAddedIds": []
+    "automaticallyAddedIds": [
+      1551025
+    ]
   },
   "titles": [
     {
@@ -2738,6 +2740,20 @@
       "genres": [
         "Adventure",
         "Science Fiction"
+      ]
+    },
+    {
+      "id": 1551025,
+      "kind": "movie",
+      "title": "Guarding Stars",
+      "posterPath": "/wWNizZ4IcSld3xXH1WEXziJiNJN.jpg",
+      "releaseDate": "2026-11-18",
+      "runtime": null,
+      "overview": "When a no-nonsense bodyguard is assigned to protect a charming action star over the holidays, sparks fly, secrets unravel, and Christmas gets a whole lot more complicated.",
+      "tagline": "",
+      "genres": [
+        "Comedy",
+        "Romance"
       ]
     },
     {
