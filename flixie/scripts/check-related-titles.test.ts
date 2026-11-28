@@ -24,3 +24,15 @@ test('Interstellar links to published related space films in the prerendered HTM
   const trimmed = catalogTitles.filter(t => t.id !== 686);
   assert(!relatedTitles(source, trimmed).some(t => t.id === 686));
 });
+
+test('all six Avengers pages link to four distinct published Avengers neighbours', () => {
+  const ids = [24428, 99861, 299536, 299534, 1003596, 1003598];
+  for (const id of ids) {
+    const source = catalogTitles.find(t => t.kind === 'movie' && t.id === id)!;
+    assert(source);
+    const related = relatedTitles(source, catalogTitles);
+    assert.equal(related.length, 4);
+    assert.equal(new Set(related.map(t => t.id)).size, 4);
+    assert(related.every(t => t.kind === 'movie' && ids.includes(t.id) && t.id !== id));
+  }
+});

@@ -2,6 +2,7 @@ import type { CatalogTitle } from './catalog';
 
 // Editorial connections supplement genre overlap; only published pages qualify.
 const groups = [
+  [24428, 99861, 299536, 299534, 1003596, 1003598],
   [157336, 62, 686, 286217, 49047, 17431, 1272, 419704, 329865],
   [157336, 27205, 577922, 1124, 77, 374720, 320, 11660, 872585, 155, 49026, 272],
 ];

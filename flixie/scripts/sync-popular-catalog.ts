@@ -1,3 +1,4 @@
+import { maximumPublicMovies } from './catalog-limits';
 // Weekly public-only additions. Never rotate out published films or opt-outs.
 import { appendFile, readFile, rename, writeFile } from 'node:fs/promises';
 import { createPublicMovieReader, parseCatalogSnapshot, refreshPopularCatalog } from './lib/weekly-catalog';
@@ -8,7 +9,7 @@ const filename='src/catalog/titles.json';
 const previous=parseCatalogSnapshot(JSON.parse(await readFile(filename,'utf8')));
 const get=createPublicMovieReader(process.env.FLIXIE_CATALOG_API_URL??'http://127.0.0.1:3000');
 const result=await refreshPopularCatalog(previous,await get('/movies/popular?region=GB'),{
-  maximumMovies:200,priorityMovies,excludedIds:excludedMovies.map(t=>t.id),today:new Date().toISOString().slice(0,10),
+  maximumMovies:maximumPublicMovies,priorityMovies,excludedIds:excludedMovies.map(t=>t.id),today:new Date().toISOString().slice(0,10),
   loadMovie:({id})=>get(`/movies/id/${id}?includeReviews=false&includeTmdbRating=false`),
 });
 // Only complete, valid additions replace the saved snapshot. Validation and

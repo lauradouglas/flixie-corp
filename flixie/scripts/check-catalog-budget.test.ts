@@ -46,15 +46,15 @@ test('the published snapshot covers every editorial major movie with no duplicat
   for(const expected of priorityMovies.filter(t=>!excludedMovies.some(excluded=>excluded.id===t.id)))
     assert(catalogTitles.some(t=>t.kind==='movie'&&t.id===expected.id),`Missing required film ${expected.title}`);
 });
-test('curated snapshot honours the exact user removals and keeps the four Dune films and Doomsday once each',()=>{
-  assert.equal(catalogSnapshot.coverage.maximumMovies,200);
+test('curated snapshot honours the exact user removals and keeps the four Dune films and all six Avengers films once each',()=>{
+  assert.equal(catalogSnapshot.coverage.maximumMovies,202);
   assert(['curated','weekly-popular'].includes(catalogSnapshot.coverage.mode));
-  assert(catalogTitles.filter(t=>t.kind==='movie').length<=200);
+  assert(catalogTitles.filter(t=>t.kind==='movie').length<=202);
   assert.deepEqual(excludedMovies.map(t=>t.reviewNumber),[8,10,15,24,25,26,34,43,45,46,48,49,53,55,58,59,62,69,71,72,79,90,91,93,95]);
   assert.equal(new Set(excludedMovies.map(t=>t.id)).size,25);
   assert.deepEqual(catalogSnapshot.coverage.excludedIds,excludedMovies.map(t=>t.id));
   for(const {id,title} of excludedMovies)assert(!catalogTitles.some(t=>t.kind==='movie'&&t.id===id),`Removed film returned: ${title}`);
-  for(const id of [841,438631,693134,1170608,1003596])assert.equal(catalogTitles.filter(t=>t.kind==='movie'&&t.id===id).length,1);
+  for(const id of [841,438631,693134,1170608,24428,99861,299536,299534,1003596,1003598])assert.equal(catalogTitles.filter(t=>t.kind==='movie'&&t.id===id).length,1);
 });
 test('user exclusions override previous titles, required movies and feed results; curated refresh leaves freed slots empty',async()=>{
   assert.deepEqual(selectMovieReferences([ref(1),ref(2)],[ref(2),ref(3)],[[ref(2),ref(4)]],10,[2]).map(t=>t.id),[1,3,4]);

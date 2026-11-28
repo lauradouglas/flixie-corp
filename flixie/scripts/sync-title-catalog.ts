@@ -1,3 +1,4 @@
+import { maximumPublicMovies } from './catalog-limits';
 // Refresh the user's curated public movies. Existing TV pages remain unchanged.
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { expandMovies } from './lib/title-catalog';
@@ -9,7 +10,7 @@ const base=(process.env.FLIXIE_CATALOG_API_URL??'http://127.0.0.1:3000').replace
 const origin=new URL(base);
 if(origin.protocol!=='https:'&&!['127.0.0.1','localhost'].includes(origin.hostname))throw Error('Use HTTPS or the local backend.');
 if(origin.username||origin.password||origin.search||origin.hash)throw Error('Use a public API origin without credentials.');
-const limit=200;
+const limit=maximumPublicMovies;
 const filename='src/catalog/titles.json';
 const previous=JSON.parse(await readFile(filename,'utf8')) as {titles:CatalogTitle[]};
 if(!Array.isArray(previous.titles))throw Error('Invalid existing catalogue.');
