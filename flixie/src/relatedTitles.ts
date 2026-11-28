@@ -1,0 +1,21 @@
+import type { CatalogTitle } from './catalog';
+
+// Editorial connections supplement genre overlap; only published pages qualify.
+const groups = [
+  [157336, 62, 686, 286217, 49047, 17431, 1272, 419704, 329865],
+  [157336, 27205, 577922, 1124, 77, 374720, 320, 11660, 872585, 155, 49026, 272],
+];
+export function relatedTitles(source: Pick<CatalogTitle, 'id' | 'kind' | 'genres'>, catalog: CatalogTitle[]) {
+  const connections = source.kind === 'movie'
+    ? [...new Set(groups.filter(group => group.includes(source.id)).flat())] : [];
+  return catalog.filter(title => title.id !== source.id || title.kind !== source.kind)
+    .map((title, order) => {
+      const editorial = title.kind === 'movie' ? connections.indexOf(title.id) : -1;
+      const overlap = title.genres.filter(genre => source.genres.includes(genre)).length;
+      return { title, order, editorial, overlap };
+    })
+    .sort((a, b) => (a.editorial < 0 ? 1 : 0) - (b.editorial < 0 ? 1 : 0)
+      || (a.editorial >= 0 && b.editorial >= 0 ? a.editorial - b.editorial : 0)
+      || b.overlap - a.overlap || a.order - b.order)
+    .slice(0, 4).map(({ title }) => title);
+}

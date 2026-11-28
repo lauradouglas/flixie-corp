@@ -1,5 +1,6 @@
 import { usePublicPageMetadata } from './publicPageMetadata';
 import { titleMetadata } from '../titleMetadata';
+import { relatedTitles } from '../relatedTitles';
 import { InitialTitle } from "./PublicTitleShell";
 import { CastSection, FriendsSection, PhotosSection } from "./TitleSections";
 import { ProviderOverview } from "./ProviderOverview";
@@ -815,9 +816,7 @@ export function TitlePage({
           </a>
         </div>
         <div className="fx-film-shelf">
-          {catalogTitles
-            .filter((title) => title.id !== id || title.kind !== kind)
-            .slice(0, 4)
+          {relatedTitles(f, catalogTitles)
             .map((title) => (
               <a key={catalogPath(title)} href={catalogPath(title)}>
                 <Poster film={title} />

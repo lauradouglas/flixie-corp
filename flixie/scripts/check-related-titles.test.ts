@@ -1,0 +1,26 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
+import { relatedTitles } from '../src/relatedTitles';
+import { catalogTitles } from '../src/catalog';
+import { PublicTitleShell } from '../src/web/PublicTitleShell';
+
+test('published Nolan and space films link to Interstellar with four distinct relevant choices', () => {
+  for (const id of [62, 686, 286217, 577922, 374720]) {
+    const source = catalogTitles.find(t => t.kind === 'movie' && t.id === id)!;
+    assert(source);
+    const related = relatedTitles(source, catalogTitles);
+    assert.equal(related.length, 4);
+    assert.equal(new Set(related.map(t => `${t.kind}/${t.id}`)).size, 4);
+    assert(related.some(t => t.kind === 'movie' && t.id === 157336));
+    assert(!related.some(t => t.kind === source.kind && t.id === source.id));
+  }
+});
+test('Interstellar links to published related space films in the prerendered HTML', () => {
+  const source = catalogTitles.find(t => t.kind === 'movie' && t.id === 157336)!;
+  const html = renderToStaticMarkup(createElement(PublicTitleShell, { title: source }));
+  for (const id of [62, 686, 286217, 49047]) assert(html.includes(`href="/movies/${id}"`));
+  const trimmed = catalogTitles.filter(t => t.id !== 686);
+  assert(!relatedTitles(source, trimmed).some(t => t.id === 686));
+});

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-23",
+  "updatedAt": "2026-11-28",
   "coverage": {
     "mode": "weekly-popular",
     "maximumMovies": 200,
@@ -2754,6 +2754,312 @@
       "genres": [
         "Comedy",
         "Romance"
+      ]
+    },
+    {
+      "id": 374720,
+      "kind": "movie",
+      "title": "Dunkirk",
+      "posterPath": "/b4Oe15CGLL61Ped0RAS9JpqdmCt.jpg",
+      "releaseDate": "2017-07-19",
+      "runtime": 107,
+      "overview": "The story of the miraculous evacuation of Allied soldiers from Belgium, Britain, Canada and France, who were cut off and surrounded by the German army from the beaches and harbour of Dunkirk between May 26th and June 4th 1940 during World War II.",
+      "tagline": "When 400,000 men couldn't get home, home came for them.",
+      "genres": [
+        "Action",
+        "Drama",
+        "War"
+      ]
+    },
+    {
+      "id": 577922,
+      "kind": "movie",
+      "title": "Tenet",
+      "posterPath": "/aCIFMriQh8rvhxpN1IWGgvH0Tlg.jpg",
+      "releaseDate": "2020-08-22",
+      "runtime": 150,
+      "overview": "Armed with only one word - Tenet - and fighting for the survival of the entire world, the Protagonist journeys through a twilight world of international espionage on a mission that will unfold in something beyond real time.",
+      "tagline": "Time runs out.",
+      "genres": [
+        "Action",
+        "Science Fiction",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 11660,
+      "kind": "movie",
+      "title": "Following",
+      "posterPath": "/3bX6VVSMf0dvzk5pMT4ALG5A92d.jpg",
+      "releaseDate": "1999-04-02",
+      "runtime": 69,
+      "overview": "Bill, an idle, unemployed aspiring writer, walks the crowded streets of London following randomly chosen strangers, a seemingly innocent entertainment that becomes dangerous when he crosses paths with a mysterious character.",
+      "tagline": "You're never alone.",
+      "genres": [
+        "Drama",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 320,
+      "kind": "movie",
+      "title": "Insomnia",
+      "posterPath": "/riVXh3EimGO0y5dgQxEWPRy5Itg.jpg",
+      "releaseDate": "2002-05-24",
+      "runtime": 118,
+      "overview": "Two Los Angeles homicide detectives are dispatched to a northern town where the sun doesn't set to investigate the methodical murder of a local teen.",
+      "tagline": "A tough cop. A brilliant killer. An unspeakable crime.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 49047,
+      "kind": "movie",
+      "title": "Gravity",
+      "posterPath": "/kZ2nZw8D681aphje8NJi8EfbL1U.jpg",
+      "releaseDate": "2013-10-03",
+      "runtime": 91,
+      "overview": "Dr Ryan Stone, an engineer on her first space mission, and Matt Kowalski, an astronaut on his final expedition, have to survive in space after they are hit by debris while spacewalking.",
+      "tagline": "Don't let go.",
+      "genres": [
+        "Drama",
+        "Science Fiction",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 329865,
+      "kind": "movie",
+      "title": "Arrival",
+      "posterPath": "/pEzNVQfdzYDzVK0XqxERIw2x2se.jpg",
+      "releaseDate": "2016-11-10",
+      "runtime": 116,
+      "overview": "Taking place after alien crafts land around the world, an expert linguist is recruited by the military to determine whether they come in peace or are a threat.",
+      "tagline": "Why are they here?",
+      "genres": [
+        "Drama",
+        "Mystery",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 686,
+      "kind": "movie",
+      "title": "Contact",
+      "posterPath": "/bCpMIywuNZeWt3i5UMLEIc0VSwM.jpg",
+      "releaseDate": "1997-07-11",
+      "runtime": 150,
+      "overview": "A radio astronomer receives the first extraterrestrial radio signal ever picked up on Earth. As the world powers scramble to decipher the message and decide upon a course of action, she must make some difficult decisions between her beliefs, the truth, and reality.",
+      "tagline": "Take a journey to the heart of the universe.",
+      "genres": [
+        "Drama",
+        "Mystery",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 62,
+      "kind": "movie",
+      "title": "2001: A Space Odyssey",
+      "posterPath": "/ve72VxNqjGM69Uky4WTo2bK6rfq.jpg",
+      "releaseDate": "1968-04-02",
+      "runtime": 149,
+      "overview": "Humanity finds a mysterious object buried beneath the lunar surface and sets off to find its origins with the help of HAL 9000, the world's most advanced super computer.",
+      "tagline": "An epic drama of adventure and exploration.",
+      "genres": [
+        "Adventure",
+        "Mystery",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 17431,
+      "kind": "movie",
+      "title": "Moon",
+      "posterPath": "/35IU0Mq0zFsN1mYwDGts5mKc77n.jpg",
+      "releaseDate": "2009-06-12",
+      "runtime": 97,
+      "overview": "With only three weeks left in his three-year contract, Sam Bell is eager to return to Earth. Stationed alone at a Moon-based facility with his computer assistant GERTY, an unexpected accident sets off a series of unsettling events that shake his isolation.",
+      "tagline": "250,000 miles from home, the hardest thing to face... is yourself.",
+      "genres": [
+        "Drama",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 78,
+      "kind": "movie",
+      "title": "Blade Runner",
+      "posterPath": "/63N9uy8nd9j7Eog2axPQ8lbr3Wj.jpg",
+      "releaseDate": "1982-06-25",
+      "runtime": 118,
+      "overview": "In the smog-choked dystopian Los Angeles of 2019, blade runner Rick Deckard is called out of retirement to terminate a quartet of replicants who have escaped to Earth seeking their creator for a way to extend their short life spans.",
+      "tagline": "Man has made his match ...now it's his problem.",
+      "genres": [
+        "Drama",
+        "Science Fiction",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 335984,
+      "kind": "movie",
+      "title": "Blade Runner 2049",
+      "posterPath": "/gajva2L0rPYkEWjzgFlBXCAVBE5.jpg",
+      "releaseDate": "2017-10-04",
+      "runtime": 164,
+      "overview": "Thirty years after the events of the first film, a new blade runner, LAPD Officer K, unearths a long-buried secret that has the potential to plunge what's left of society into chaos. K's discovery leads him on a quest to find Rick Deckard, a former LAPD blade runner who has been missing for 30 years.",
+      "tagline": "The key to the future is finally unearthed.",
+      "genres": [
+        "Drama",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 286217,
+      "kind": "movie",
+      "title": "The Martian",
+      "posterPath": "/5BHuvQ6p9kfc091Z8RiFNhCwL4b.jpg",
+      "releaseDate": "2015-09-30",
+      "runtime": 141,
+      "overview": "During a manned mission to Mars, Astronaut Mark Watney is presumed dead after a fierce storm and left behind by his crew. But Watney has survived and finds himself stranded and alone on the hostile planet. With only meager supplies, he must draw upon his ingenuity, wit and spirit to subsist and find a way to signal to Earth that he is alive.",
+      "tagline": "Bring him home.",
+      "genres": [
+        "Adventure",
+        "Drama",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 419704,
+      "kind": "movie",
+      "title": "Ad Astra",
+      "posterPath": "/xBHvZcjRiWyobQ9kxBhO6B2dtRI.jpg",
+      "releaseDate": "2019-09-17",
+      "runtime": 123,
+      "overview": "The near future, a time when both hope and hardships drive humanity to look to the stars and beyond. While a mysterious phenomenon menaces to destroy life on planet Earth, astronaut Roy McBride undertakes a mission across the immensity of space and its many perils to uncover the truth about a lost expedition that decades before boldly faced emptiness and silence in search of the unknown.",
+      "tagline": "The answers we seek are just outside our reach.",
+      "genres": [
+        "Drama",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 369972,
+      "kind": "movie",
+      "title": "First Man",
+      "posterPath": "/i91mfvFcPPlaegcbOyjGgiWfZzh.jpg",
+      "releaseDate": "2018-10-10",
+      "runtime": 141,
+      "overview": "A look at the life of the astronaut, Neil Armstrong, and the legendary space mission that led him to become the first man to walk on the Moon on July 20, 1969.",
+      "tagline": "One giant leap into the unknown.",
+      "genres": [
+        "Drama",
+        "History"
+      ]
+    },
+    {
+      "id": 409,
+      "kind": "movie",
+      "title": "The English Patient",
+      "posterPath": "/8eHHqMg8qEYtVw8LQLygsHXSR2q.jpg",
+      "releaseDate": "1996-11-14",
+      "runtime": 162,
+      "overview": "In the 1930s, Count Almásy is a Hungarian map maker employed by the Royal Geographical Society to chart the vast expanses of the Sahara Desert along with several other prominent explorers. As World War II unfolds, Almásy enters into a world of love, betrayal, and politics.",
+      "tagline": "In love, there are no boundaries.",
+      "genres": [
+        "Drama",
+        "Romance",
+        "War"
+      ]
+    },
+    {
+      "id": 38,
+      "kind": "movie",
+      "title": "Eternal Sunshine of the Spotless Mind",
+      "posterPath": "/5MwkWH9tYHv3mV9OdYTMR5qreIz.jpg",
+      "releaseDate": "2004-03-19",
+      "runtime": 108,
+      "overview": "Joel Barish, heartbroken that his girlfriend underwent a procedure to erase him from her memory, decides to do the same. However, as he watches his memories of her fade away, he realises that he still loves her, and may be too late to correct his mistake.",
+      "tagline": "You can erase someone from your mind. Getting them out of your heart is another story.",
+      "genres": [
+        "Drama",
+        "Romance",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 11423,
+      "kind": "movie",
+      "title": "Memories of Murder",
+      "posterPath": "/jcgUjx1QcupGzjntTVlnQ15lHqy.jpg",
+      "releaseDate": "2003-05-02",
+      "runtime": 131,
+      "overview": "A sadistic serial rapist and murderer of young women terrorizes a small province in 1980s South Korea. To prevent further crimes, three increasingly desperate detectives with conflicting methods race against time to unravel the violent mind of the killer in a futile effort to solve the case.",
+      "tagline": "The worst of them will stay with you... forever.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 406,
+      "kind": "movie",
+      "title": "La Haine",
+      "posterPath": "/a6DGCZC2fHNr07tyRumM30ALEKE.jpg",
+      "releaseDate": "1995-05-31",
+      "runtime": 98,
+      "overview": "After a chaotic night of rioting in a marginal suburb of Paris, three young friends, Vinz, Hubert and Saïd, wander around unoccupied waiting for news about the state of health of a mutual friend who has been seriously injured when confronting the police.",
+      "tagline": "How far you fall doesn't matter, it's how you land…",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 37165,
+      "kind": "movie",
+      "title": "The Truman Show",
+      "posterPath": "/vuza0WqY239yBXOadKlGwJsZJFE.jpg",
+      "releaseDate": "1998-06-04",
+      "runtime": 103,
+      "overview": "In a picture-perfect seaside town, an insurance salesman begins to realize that his entire existence may be staged and observed by a vast unseen audience as part of a long-running real-time reality TV show.",
+      "tagline": "On the air. Unaware.",
+      "genres": [
+        "Comedy",
+        "Drama"
+      ]
+    },
+    {
+      "id": 264660,
+      "kind": "movie",
+      "title": "Ex Machina",
+      "posterPath": "/dmJW8IAKHKxFNiUnoDR7JfsK7Rp.jpg",
+      "releaseDate": "2015-01-21",
+      "runtime": 108,
+      "overview": "Caleb, a coder at the world's largest internet company, wins a competition to spend a week at a private mountain retreat belonging to Nathan, the reclusive CEO of the company. But when Caleb arrives at the remote location he finds that he will have to participate in a strange and fascinating experiment in which he must interact with the world's first true artificial intelligence, housed in the body of a beautiful robot girl.",
+      "tagline": "There is nothing more human than the will to survive.",
+      "genres": [
+        "Drama",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 152601,
+      "kind": "movie",
+      "title": "Her",
+      "posterPath": "/lEIaL12hSkqqe83kgADkbUqEnvk.jpg",
+      "releaseDate": "2013-12-18",
+      "runtime": 126,
+      "overview": "In the not so distant future, Theodore, a lonely writer, purchases a newly developed operating system designed to meet the user's every need. To Theodore's surprise, a romantic relationship develops between him and his operating system. This unconventional love story blends science fiction and romance in a sweet tale that explores the nature of love and the ways that technology isolates and connects us all.",
+      "tagline": "A Spike Jonze love story.",
+      "genres": [
+        "Drama",
+        "Romance",
+        "Science Fiction"
       ]
     },
     {
