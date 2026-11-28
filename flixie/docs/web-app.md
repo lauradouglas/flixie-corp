@@ -810,3 +810,56 @@ user-action regressions cover tab ownership/navigation/late results and biograph
 expansion/collapse/short text. Browser checks at1440/820/390 and320px with200%text
 confirm one flowing passage, disclosure after the full text and no page overflow.
 No biography facts, account data, API behavior or native UI changes are included.
+
+# Personal rating on title actions — 28 November 2026
+
+The user requests their saved rating on the film/show page shown in the supplied
+The Diplomat screenshot. Signed-in title pages now read the current owner's
+rating independently of public title loading and show `Your rating · 8/10` on
+the existing rate action. Unrated titles retain Rate or Rate & review. The
+existing show editor and film watch/review flow remain available, and saved or
+cleared ratings refresh with the app's revision. The community score stays
+separate. Account/title changes discard obsolete reads; failed personal reads
+offer a retry without blocking the page or its actions.
+
+Uses the existing authenticated movie/show rating endpoints; no backend or
+database change is needed. TypeScript, 24 focused UI/transport regressions and
+the 228-page production build pass. Browser layout checks use fictional in-memory
+accounts in `output/playwright/personal-rating-preview.html`; no database seed
+or real rating write is involved. Implemented locally on
+`codex/show-personal-title-rating`, based on website `d97e373`; publication is
+not part of this request.
+
+## Wider watchlist, search and filters — 28 November 2026
+
+User requests the saved-title grid use the available width within a sensible
+limit, with search and app-style filters. `Watchlist.tsx` owns the page and its
+account-scoped controls; `watchlistSelection.ts` owns pure search, filtering,
+sorting and metadata merging. The collection uses up to 1600px within the
+existing 1920px app shell, with full portrait posters and 44px removal targets.
+At 1800px it shows nine columns instead of the previous six-column/940px cap;
+phones retain two columns, with a one-column reflow at narrow/enlarged text sizes.
+
+Search, films/TV and sorting sit above a collapsible filter panel: genre, year,
+minimum community rating, maximum film/episode length, release and watch status.
+Counts, clear, no-match feedback, stable missing-value sorting and account reset
+keep the collection understandable. Current base membership wins over detail
+enrichment so removed films never reappear from obsolete reads.
+
+Filter details use the compatible backend `includeDetails=true` contract described
+in FlixieBE's `docs/website-watchlist-filters.md`. No schema change is needed.
+Older backends keep search/type/title sorting usable with honest retry feedback;
+backend support must be released before enabling advanced filters in production.
+The guarded local fictional account/fixtures have been seeded and checked through
+the actual service. Browser preview data stays in memory and is not published.
+
+36 focused website checks, 18 backend checks, both type checks and the 228-page
+production build pass. Browser widths 320/390/820/844/1800/2560, including doubled
+root text, show no page overflow. A user-reported cut-off preview was caused by
+a forced 1800px testing viewport in a 1737px Chrome window. The final handoff uses
+native window sizing and was resized between 1000px and 1723px with expanded
+filters contained. Combined Horror + alien search gives four results; Clear
+restores all 60 fixture titles. The user authorised publication of both the rating and watchlist changes on 28
+November 2026. The website release preserves the newer Avengers catalogue at
+0fb6158 and follows the compatible watchlist API release. Exact deployment
+receipts and live checks are recorded after the workflows complete.

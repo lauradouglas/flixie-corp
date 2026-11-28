@@ -1,0 +1,30 @@
+.flixie-web .fx-watchlist-page { width: 100%; max-width: 1600px; min-width: 0; margin-inline: auto; }
+.flixie-web .fx-watchlist-page .fx-collection { max-width: none; width: 100%; grid-template-columns: repeat(auto-fill,minmax(min(100%,9rem),1fr)); gap: 28px clamp(12px,1.5vw,24px); margin-top: 0; }
+.flixie-web .fx-watchlist-page .fx-save-film { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+.flixie-web .fx-watchlist-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.flixie-web .fx-watchlist-toolbar label,
+.flixie-web .fx-watchlist-filter-panel label { display: flex; flex-direction: column; gap: 7px; min-width: 0; font-size: var(--fx-type-label,.875rem); font-weight: 700; }
+.flixie-web .fx-watchlist-toolbar > label { flex: 1 1 10rem; }
+.flixie-web .fx-watchlist-toolbar > .fx-watchlist-search { flex: 3 1 18rem; }
+.flixie-web .fx-watchlist-page :is(input,select) { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; border: 1px solid var(--fx-line); border-radius: 9px; background: var(--fx-surface); color: var(--fx-ink); font-size: var(--fx-type-control,1rem); }
+.flixie-web .fx-watchlist-page input::placeholder { color: var(--fx-muted); }
+.flixie-web .fx-watchlist-search > span { position: relative; display: flex; align-items: center; }
+.flixie-web .fx-watchlist-search svg { position: absolute; left: 12px; color: var(--fx-muted); pointer-events: none; }
+.flixie-web .fx-watchlist-search input { padding-left: 39px; }
+.flixie-web .fx-watchlist-toolbar > .fx-watchlist-filter-toggle { min-height: 48px; padding: 10px 16px; }
+.flixie-web .fx-watchlist-filter-toggle[aria-expanded=true] { background: var(--fx-lift); border-color: var(--fx-purple); }
+.flixie-web .fx-watchlist-filter-panel { margin-top: 20px; padding-block: 20px; border-block: 1px solid var(--fx-line); }
+.flixie-web .fx-watchlist-filter-panel[hidden] { display: none; }
+.flixie-web .fx-watchlist-filter-panel fieldset { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap: 16px; min-width: 0; padding: 0; margin: 0; border: 0; }
+.flixie-web .fx-watchlist-filter-panel legend { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.flixie-web .fx-watchlist-filter-panel > p { max-width: 70ch; margin-top: 14px; line-height: 1.5; }
+.flixie-web .fx-watchlist-filter-panel > p:first-child { margin-block: 0 14px; }
+.flixie-web .fx-watchlist-page fieldset:disabled { opacity: .65; }
+.flixie-web .fx-watchlist-results-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 44px; margin-block: 12px 20px; color: var(--fx-muted); font-size: var(--fx-type-label,.875rem); }
+.flixie-web .fx-watchlist-results-summary .fx-text-button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.flixie-web .fx-watchlist-details-error { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-block: 14px; color: var(--fx-muted); font-size: var(--fx-type-label,.875rem); }
+.flixie-web .fx-watchlist-details-error .fx-text-button { min-height: 44px; }
+@media (max-width: 480px) {
+  .flixie-web .fx-watchlist-toolbar > .fx-watchlist-search { flex-basis: 100%; }
+  .flixie-web .fx-watchlist-toolbar > .fx-watchlist-filter-toggle { flex-grow: 1; }
+}

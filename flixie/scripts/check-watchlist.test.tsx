@@ -1,0 +1,122 @@
+import {after,test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdir,writeFile,unlink} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {build} from 'esbuild';
+import {JSDOM} from 'jsdom';
+import {act,createElement} from 'react';
+import {account,film,watchlist,type Film} from '../src/web/models';
+import {FlixieApi,SessionChanged} from '../src/web/api';
+import {defaultWatchlistFilters,mergeWatchlistDetails,selectWatchlist,watchlistOptions,type WatchlistFilters} from '../src/web/watchlistSelection';
+import type {Action} from '../src/web/actions';
+
+const payload={detailsIncluded:true,movieWatchlistWithWatchedStatus:[
+  {createdAt:'2026-11-25',watched:true,movie:{id:348,title:'Alien',genres:['Horror','Science Fiction'],runtime:117,releaseDate:'1979-05-25',tmdbVoteAverage:8.2,tmdbVoteCount:15000}},
+  {createdAt:'2026-11-28',watched:false,movie:{id:912649,title:'The Odyssey',genres:['Adventure'],runtime:null,releaseDate:'2027-07-17'}},
+  {createdAt:'2026-11-26',watched:false,movie:{id:557,title:'Spider-Man',genres:['Action'],runtime:121,releaseDate:'2002-05-03',tmdbVoteAverage:7.4,tmdbVoteCount:12000}},
+  {createdAt:'2026-11-24',watched:false,movie:{id:4,title:'Obsession',genres:['Thriller'],runtime:90,releaseDate:'invalid'}},
+],showWatchlistWithWatchedStatus:[
+  {createdAt:'2026-11-27',watched:false,show:{id:203857,title:'The Diplomat',genres:['Drama'],episodeRuntime:56,firstAirDate:'2023-04-20',tmdbVoteAverage:7.6,tmdbVoteCount:550}},
+]};
+const titles=watchlist(payload);
+const select=(extra:Partial<WatchlistFilters>)=>selectWatchlist(titles,{...defaultWatchlistFilters,...extra},new Date(2026,10,28));
+test('watchlist search, media, genre, year, rating, length, release and watch state combine without changing the library',()=>{
+  const before=JSON.stringify(titles);
+  assert.deepEqual(select({query:'  aLIen ',media:'movie',genre:'Horror',year:'1979',minimumRating:'8',maximumRuntime:'120',release:'released',watched:'watched'}).map(item=>item.id),[348]);
+  assert.deepEqual(select({media:'show',maximumRuntime:'60'}).map(item=>item.title),['The Diplomat']);
+  assert.deepEqual(select({release:'upcoming'}).map(item=>item.title),['The Odyssey']);
+  assert.deepEqual(select({release:'unknown'}).map(item=>item.title),['Obsession']);
+  assert.deepEqual(select({query:'nothing matches'}),[]);
+  assert.equal(JSON.stringify(titles),before);
+});
+test('sorts use saved timestamps across films and TV; missing ratings, dates and lengths stay last',()=>{
+  assert.deepEqual(select({}).map(item=>item.title),['The Odyssey','The Diplomat','Spider-Man','Alien','Obsession']);
+  assert.deepEqual(select({sort:'runtimeAsc'}).map(item=>item.title),['The Diplomat','Obsession','Alien','Spider-Man','The Odyssey']);
+  assert.deepEqual(select({sort:'ratingDesc'}).slice(0,3).map(item=>item.title),['Alien','The Diplomat','Spider-Man']);
+  assert.deepEqual(select({sort:'yearAsc'}).map(item=>item.title),['Alien','Spider-Man','The Diplomat','The Odyssey','Obsession']);
+  assert.equal(select({sort:'yearDesc'}).at(-1)?.title,'Obsession');
+  assert.deepEqual(select({sort:'titleAsc'}).map(item=>item.title),['Alien','Obsession','Spider-Man','The Diplomat','The Odyssey']);
+  assert.equal(select({minimumRating:'5'}).length,3);assert.equal(select({maximumRuntime:'120'}).length,3);
+});
+test('options come from the whole collection and Rom com needs both genres',()=>{
+  const romcom=film({id:20,title:'A fictional rom com',genres:['Comedy','Romance'],releaseDate:'2026-02-30'});
+  const items=[...titles,romcom];
+  const options=watchlistOptions(items);assert(options.genres.includes('Rom com'));assert(!options.years.includes('2026'));
+  assert.deepEqual(selectWatchlist(items,{...defaultWatchlistFilters,genre:'Rom com'}).map(item=>item.id),[20]);
+});
+test('detail enrichment follows current membership and never confuses equal film and TV IDs',()=>{
+  const library=watchlist({movieWatchlist:[{createdAt:'2026-11-28',watched:false,movie:{id:348,title:'Alien'}}],showWatchlist:[{show:{id:348,title:'Different TV title'}}]});
+  const merged=mergeWatchlistDetails(library,titles);
+  assert.equal(merged.length,2);assert.equal(merged[0].runtime,117);assert.equal(merged[0].raw.watched,false);
+  assert.equal(merged[1].title,'Different TV title');assert.equal(merged[1].runtime,null);
+  assert.deepEqual(mergeWatchlistDetails([],titles),[]);
+});
+test('filter metadata transport is authenticated, account-bound and rejects an unsupported response',async()=>{
+  let uid='fixture-uid', raw:unknown=payload;
+  const api=new FlixieApi('http://127.0.0.1:0',()=>({uid,token:async()=>'fixture-token'}),async(url,init)=>{
+    assert.equal(String(url),'http://127.0.0.1:0/users/fixture-owner/watchlists?includeDetails=true');
+    assert.equal(new Headers(init?.headers).get('Authorization'),'Bearer fixture-token');
+    return new Response(JSON.stringify(raw),{status:200});
+  });
+  assert.equal((await api.watchlistDetails(uid,'fixture-owner')).length,5);
+  raw={movieWatchlist:[]};await assert.rejects(()=>api.watchlistDetails(uid,'fixture-owner'),/not available yet/);
+  uid='different-account';await assert.rejects(()=>api.watchlistDetails('fixture-uid','fixture-owner'),SessionChanged);
+});
+
+const output=resolve(`.impeccable/review/watchlist-tests-${process.pid}.mjs`);
+await mkdir(resolve('.impeccable/review'),{recursive:true});
+const compiled=await build({stdin:{contents:`export {default as WatchlistPage} from './src/web/Watchlist';export {SessionContext} from './src/web/auth';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
+await writeFile(output,compiled.outputFiles[0].contents);const runtime=await import(pathToFileURL(output).href);after(()=>unlink(output));
+async function setup(){
+  const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'http://127.0.0.1/app/watchlist'});
+  Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,Event:dom.window.Event,IS_REACT_ACT_ENVIRONMENT:true});
+  const {createRoot}=await import('react-dom/client');const root=createRoot(document.getElementById('root')!);
+  let items=[...titles],revision=0;const opened:Action[]=[],removed:string[]=[];
+  const user=account({id:'fixture-owner',externalId:'fixture-uid',username:'Preview',completedSetup:true},'fixture-uid');
+  const api={watchlistDetails:async()=>titles};
+  const session={user,identity:null,api,loading:false,error:'',local:true};
+  const render=async()=>act(async()=>root.render(createElement(runtime.SessionContext.Provider,{value:session},createElement(runtime.WatchlistPage,{library:{data:items,loading:false,error:'',retry(){}},revision,actions:{open:(action:Action)=>opened.push(action),save:async(item:Film,enabled:boolean)=>{assert.equal(enabled,false);removed.push(`${item.kind}:${item.id}`);items=items.filter(value=>value.kind!==item.kind||value.id!==item.id);revision++;await render();},busyIds:new Set(),saved:()=>true,refresh(){},toast(){}}}))));
+  await render();
+  return {dom,doc:dom.window.document,opened,removed,api,session,render,bump:()=>{revision++;},
+    click:async(selector:string)=>act(async()=>{(document.querySelector(selector) as HTMLElement).click();}),
+    set:async(label:string,value:string)=>act(async()=>{const control=[...document.querySelectorAll('label')].find(node=>node.firstChild?.textContent===label)!.querySelector('input,select') as HTMLInputElement|HTMLSelectElement;const prototype=control instanceof dom.window.HTMLSelectElement?dom.window.HTMLSelectElement.prototype:dom.window.HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(prototype,'value')!.set!.call(control,value);control.dispatchEvent(new dom.window.Event(control.tagName==='SELECT'?'change':'input',{bubbles:true}));}),
+    close:async()=>{await act(async()=>root.unmount());dom.window.close();}};
+}
+test('watchlist controls search, combine filters, announce counts, clear empty results and retain picker/removal actions',async()=>{
+  const t=await setup();
+  try{
+    assert.equal(t.doc.querySelectorAll('.fx-film').length,5);
+    await t.set('Search your watchlist','alien');assert.equal(t.doc.querySelectorAll('.fx-film').length,1);
+    await t.click('.fx-watchlist-filter-toggle');assert.equal(t.doc.querySelector('.fx-watchlist-filter-toggle')!.getAttribute('aria-expanded'),'true');
+    await t.set('Genre','Horror');await t.set('Maximum length','120');
+    assert.match(t.doc.querySelector('.fx-watchlist-results-summary')!.textContent!,/1 of 5 titles/);
+    await t.set('Type','show');assert.match(t.doc.querySelector('#watchlist-results')!.textContent!,/No matching titles/);
+    await t.click('.fx-watchlist-results-summary button');assert.equal(t.doc.querySelectorAll('.fx-film').length,5);
+    await t.set('Search your watchlist','Alien');
+    await t.click('.fx-film button');assert.deepEqual(t.removed,['movie:348']);
+    assert.equal(t.doc.querySelectorAll('.fx-film').length,0,'old detail response cannot restore a removed title');
+    await t.click('.fx-welcome button');assert.equal(t.opened.at(-1)?.type,'picker');
+  }finally{await t.close();}
+});
+test('a failed metadata load leaves search usable and retry restores advanced filters',async()=>{
+  const t=await setup();
+  try{
+    t.api.watchlistDetails=async()=>{throw Error('Fictional filter failure');};t.bump();await t.render();
+    assert.match(t.doc.querySelector('[role="alert"]')!.textContent!,/Fictional filter failure/);
+    await t.set('Search your watchlist','Spider-Man');assert.equal(t.doc.querySelectorAll('.fx-film').length,1);
+    assert.equal((t.doc.querySelector('fieldset') as HTMLFieldSetElement).disabled,true);
+    t.api.watchlistDetails=async()=>titles;await t.click('.fx-watchlist-details-error button');
+    assert.equal((t.doc.querySelector('fieldset') as HTMLFieldSetElement).disabled,false);
+    assert.equal(t.doc.querySelector('[role="alert"]'),null);
+  }finally{await t.close();}
+});
+test('switching accounts resets private search and filter choices',async()=>{
+  const t=await setup();
+  try{await t.set('Search your watchlist','Alien');await t.click('.fx-watchlist-filter-toggle');await t.set('Genre','Horror');
+    t.session.user={...t.session.user,id:'another-owner',externalId:'another-uid'};await t.render();
+    assert.equal((t.doc.querySelector('input[type="search"]') as HTMLInputElement).value,'');
+    assert.equal((t.doc.querySelector('select') as HTMLSelectElement).value,'all');
+    assert.equal(t.doc.querySelector('.fx-watchlist-filter-toggle')!.getAttribute('aria-expanded'),'false');
+  }finally{await t.close();}
+});

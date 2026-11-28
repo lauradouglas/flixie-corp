@@ -377,51 +377,7 @@ export function HomePage({
     </>
   );
 }
-export function WatchlistPage({
-  library,
-  actions,
-}: {
-  library: Resource<Film[]>;
-  actions: PageActions;
-}) {
-  return (
-    <>
-      <div className="fx-welcome">
-        <div>
-          <h1>Your watchlist</h1>
-          <p>Good films, ready when you are.</p>
-        </div>
-        <button
-          className="fx-button fx-soft"
-          onClick={() => actions.open({ type: "picker" })}
-        >
-          Help me choose
-        </button>
-      </div>
-      {library.loading ? (
-        <Loading layout="collection" label="Loading your watchlist…" />
-      ) : library.error ? (
-        <ErrorState message={library.error} retry={library.retry} />
-      ) : library.data?.length ? (
-        <div className="fx-collection">
-          {library.data.map((f) => (
-            <FilmCard
-              key={`${f.kind}:${f.id}`}
-              film={f}
-              saved
-              onSave={actions.save}
-              busy={actions.busyIds.has(`${f.kind}:${f.id}`)}
-            />
-          ))}
-        </div>
-      ) : (
-        <Empty title="Keep your next watch close">
-          Search for a film above, then save it here for another night.
-        </Empty>
-      )}
-    </>
-  );
-}
+export {default as WatchlistPage} from './Watchlist';
 export function DiaryPage({
   user,
   revision,
@@ -652,6 +608,12 @@ export function TitlePage({
   const credits = useLoad(`credits:${kind}:${id}`, (signal) =>
     api.credits(id, kind, signal),
   );
+  const personalRating = useLoad(
+    `personal-rating:${user?.externalId ?? 'guest'}:${user?.id ?? ''}:${kind}:${id}:${revision}`,
+    (signal) => !user ? Promise.resolve(null) : kind === 'movie'
+      ? api.movieRating(user.externalId, user.id, id, signal)
+      : api.showRating(user.externalId, user.id, id, signal).then(value => value.rating),
+  );
   const appLink = sharedMediaOpenLink(titlePath(id,kind), sharedMediaStore(navigator.userAgent,navigator.platform,navigator.maxTouchPoints));
   const initial = useContext(InitialTitle);
   const snapshot = initial?.id === id && initial.kind === kind ? initial : catalogTitles.find(title=>title.id===id&&title.kind===kind);
@@ -714,11 +676,12 @@ export function TitlePage({
             {!user ? <GuestTitleActions film={f} onLogin={()=>actions.open({type:'login'})} onSave={()=>void actions.save(f,true)} onShare={shareTitle}/> : <div className={`fx-detail-actions ${kind === "movie" ? "fx-has-review" : ""}`}>
                 <button
                   className="fx-button fx-primary fx-title-primary fx-title-rate"
+                  aria-label={personalRating.data != null ? `Your rating: ${personalRating.data} out of 10. ${kind === 'movie' ? 'Rate and review' : 'Edit rating for'} ${f.title}` : undefined}
                   onClick={() => actions.open(!user ? { type: "login" } : kind === 'movie' ? { type: 'log', film: f } : { type: 'rate-show', film: f, onSaved: result.retry })}
                 >
                   <Check size={18} className="fx-title-desktop-label" aria-hidden="true"/>
                   <Star size={20} className="fx-title-mobile-label" aria-hidden="true"/>
-                  {kind === "movie" ? "Rate & review" : "Rate"}
+                  {personalRating.data != null ? `Your rating · ${personalRating.data}/10` : kind === "movie" ? "Rate & review" : "Rate"}
                 </button>
               <div className="fx-title-secondary-actions">
               <button
@@ -743,6 +706,7 @@ export function TitlePage({
               </button>
               </div>
             </div>}
+            {user && personalRating.error && <ErrorState message="Your rating could not be loaded." retry={personalRating.retry}/>}
             <TitleAppLink href={appLink}/>
           </div>
         </div>

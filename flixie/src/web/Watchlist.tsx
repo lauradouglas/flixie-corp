@@ -1,0 +1,74 @@
+import {useId, useState, type ChangeEvent} from 'react';
+import {Search, SlidersHorizontal, X} from 'lucide-react';
+import {useSession} from './auth';
+import {Empty, ErrorState, FilmCard, Loading} from './components';
+import {useLoad} from './hooks';
+import type {Film} from './models';
+import type {PageActions} from './pages';
+import {defaultWatchlistFilters, mergeWatchlistDetails, selectWatchlist, watchlistFilterCount, watchlistOptions, watchlistSorts, type WatchlistFilters} from './watchlistSelection';
+import './watchlist.css';
+
+interface Props {
+  library: {data?: Film[]; loading: boolean; error: string; retry: () => void};
+  actions: PageActions;
+  revision?: number;
+}
+export default function WatchlistPage(props: Props) {
+  const {user} = useSession();
+  return <WatchlistContent key={`${user?.externalId ?? 'guest'}:${user?.id ?? ''}`} {...props}/>;
+}
+function WatchlistContent({library, actions, revision = 0}: Props) {
+  const {api, user} = useSession();
+  const [filters, setFilters] = useState<WatchlistFilters>(defaultWatchlistFilters);
+  const [expanded, setExpanded] = useState(false);
+  const filterId = useId();
+  const details = useLoad(`watchlist-details:${user?.externalId}:${user?.id}:${revision}`,
+    signal => user ? api.watchlistDetails(user.externalId, user.id, signal) : Promise.resolve(null));
+  const items = mergeWatchlistDetails(library.data ?? [], details.data ?? []);
+  const selected = selectWatchlist(items, filters), options = watchlistOptions(items);
+  const count = watchlistFilterCount(filters);
+  const hasFilters = count > 0 || Boolean(filters.query) || filters.media !== 'all' || filters.sort !== 'recent';
+  const ready = details.data != null;
+  function change<K extends keyof WatchlistFilters>(key: K) {
+    return (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setFilters(value => ({...value, [key]: event.target.value}));
+  }
+  function clear() { setFilters({...defaultWatchlistFilters}); }
+  return <section className="fx-watchlist-page" aria-labelledby="watchlist-heading">
+    <div className="fx-welcome">
+      <div><h1 id="watchlist-heading">Your watchlist</h1><p>Good films, ready when you are.</p></div>
+      <button type="button" className="fx-button fx-soft" onClick={() => actions.open({type:'picker'})}>Help me choose</button>
+    </div>
+    {library.loading ? <Loading layout="collection" label="Loading your watchlist…"/> : library.error ? <ErrorState message={library.error} retry={library.retry}/> : items.length ? <>
+      <div className="fx-watchlist-toolbar">
+        <label className="fx-watchlist-search">Search your watchlist
+          <span><Search size={18} aria-hidden="true"/><input type="search" value={filters.query} onChange={change('query')} placeholder="Search saved titles" aria-controls="watchlist-results"/></span>
+        </label>
+        <label>Type<select value={filters.media} onChange={change('media')}><option value="all">Films &amp; TV</option><option value="movie">Films</option><option value="show">TV shows</option></select></label>
+        <label>Sort by<select value={filters.sort} onChange={change('sort')}>{watchlistSorts.map(([value, label]) => <option key={value} value={value} disabled={!ready && !['recent','titleAsc','titleDesc'].includes(value)}>{label}</option>)}</select></label>
+        <button type="button" className="fx-button fx-watchlist-filter-toggle" aria-expanded={expanded} aria-controls={filterId} onClick={() => setExpanded(value => !value)}><SlidersHorizontal size={18} aria-hidden="true"/>Filters{count > 0 ? ` (${count})` : ''}</button>
+      </div>
+      <div id={filterId} className="fx-watchlist-filter-panel" hidden={!expanded}>
+        {!ready && <p className="fx-small fx-muted" role="status">{details.error ? 'Search, type and title sorting are available. Other filters need title details.' : 'Loading details for your filters…'}</p>}
+        <fieldset disabled={!ready}>
+          <legend className="fx-sr-only">Watchlist filters</legend>
+          <label>Genre<select value={filters.genre} onChange={change('genre')}><option value="">All genres</option>{options.genres.map(genre => <option key={genre}>{genre}</option>)}</select></label>
+          <label>Release year<select value={filters.year} onChange={change('year')}><option value="">All years</option>{options.years.map(year => <option key={year}>{year}</option>)}</select></label>
+          <label>Minimum rating<select value={filters.minimumRating} onChange={change('minimumRating')}><option value="">Any rating</option>{[5,6,7,8].map(score => <option key={score} value={score}>{score}+ /10</option>)}</select></label>
+          <label>Maximum length<select value={filters.maximumRuntime} onChange={change('maximumRuntime')}><option value="">Any length</option>{[30,60,90,120,150].map(minutes => <option key={minutes} value={minutes}>Up to {minutes} min</option>)}</select></label>
+          <label>Release<select value={filters.release} onChange={change('release')}><option value="">Any release</option><option value="released">Released</option><option value="upcoming">Coming soon</option><option value="unknown">Date unknown</option></select></label>
+          <label>Watch status<select value={filters.watched} onChange={change('watched')}><option value="">All saved titles</option><option value="unwatched">Not watched</option><option value="watched">Watched</option></select></label>
+        </fieldset>
+        <p className="fx-small fx-muted">Length is film runtime or the longest known regular episode. Titles with an unknown length or rating are excluded when that filter is set.</p>
+      </div>
+      {details.error && <div className="fx-watchlist-details-error" role="alert"><p>{details.error}</p><button type="button" className="fx-text-button" onClick={details.retry}>Retry filter details</button></div>}
+      <div className="fx-watchlist-results-summary">
+        <p role="status" aria-live="polite" aria-atomic="true">{selected.length} of {items.length} {items.length === 1 ? 'title' : 'titles'}</p>
+        {hasFilters && <button type="button" className="fx-text-button" onClick={clear}><X size={16} aria-hidden="true"/>Clear search &amp; filters</button>}
+      </div>
+      <div id="watchlist-results">
+        {count > 0 && !ready && details.loading ? <Loading layout="collection" label="Applying your watchlist filters…"/> : selected.length ? <div className="fx-collection">{selected.map(item => <FilmCard key={`${item.kind}:${item.id}`} film={item} saved onSave={actions.save} busy={actions.busyIds.has(`${item.kind}:${item.id}`)}/>)}</div> :
+          <Empty title="No matching titles">Try another search or filter, or <button type="button" className="fx-text-button" onClick={clear}>clear search &amp; filters</button>.</Empty>}
+      </div>
+    </> : <Empty title="Keep your next watch close">Search for a film above, then save it here for another night.</Empty>}
+  </section>;
+}

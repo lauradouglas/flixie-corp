@@ -18,7 +18,7 @@ await writeFile(output, compiled.outputFiles[0].contents);
 const runtime = await import(pathToFileURL(output).href);
 after(() => unlink(output));
 
-async function setup(kind: 'movie' | 'show', guest = false) {
+async function setup(kind: 'movie' | 'show', guest = false, initialRating: number | null = kind === 'show' ? 8 : null) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1/movies/348' });
   Object.defineProperty(dom.window, 'matchMedia', { value: () => Object.assign(new dom.window.EventTarget(), {matches:true}) });
   dom.window.HTMLElement.prototype.scrollTo = () => {};
@@ -28,21 +28,112 @@ async function setup(kind: 'movie' | 'show', guest = false) {
   const { createRoot } = await import('react-dom/client');
   const root = createRoot(dom.window.document.getElementById('root')!);
   const title = film({ id: 348, title: kind === 'movie' ? 'Alien' : 'The Newsroom', ...(kind === 'movie' ? { backdropUrl: '/actual-landscape.jpg' } : { backdropPath: '/actual-landscape.jpg' }), posterPath: '/portrait.jpg', overview: 'A real synopsis.', genres: ['Drama'], tmdbVoteAverage: 8, tmdbVoteCount: 75 }, kind);
-  let favourite = false, saved = false, watched = false;
+  let favourite = false, saved = false, watched = false, rating = initialRating;
   const opens: Action[] = [], changes: string[] = [];
   const api = Object.assign(new FlixieApi('http://127.0.0.1:0', () => null, async () => { throw Error('Unexpected network'); }), {
     title: async () => title, credits: async () => ({ cast: [], directors: [{ id: 525, name: 'Christopher Nolan' }] }), publicReviews: async () => [], images: async () => [], titleFriends: async () => ({ friends: [], average: null, ratedCount: 0, watchedCount: 0, recommendedCount: 0 }), options: async () => ({ stream: [], rent: [], buy: [] }), savedProviders: async () => [], cinemaStatus: async () => ({}), detectedCountry: async () => 'GB',
     favouriteRanking: async () => favourite ? [{ film: title, rank: 1 }] : [], setFavourite: async () => { favourite = !favourite; changes.push('favourite'); return []; },
     seasons: async () => [{ id: 1, number: 1, name: 'Season 1', episodes: [{ id: 11, number: 1, season: 1, name: 'Pilot', date: '2012-06-24', still: '', runtime: 60, overview: 'Public episode description.', watched }] }],
-    showRating: async () => ({rating:8,recommendation:'neutral' as const}), rateShow: async (_uid: string, _owner: string, _show: number, _rating: number, _recommendation: 'recommend' | 'neutral' | 'avoid') => { changes.push('show-rating'); },
+    movieRating: async () => rating,
+    showRating: async () => ({rating,recommendation:'neutral' as const}), rateShow: async (_uid: string, _owner: string, _show: number, value: number, _recommendation: 'recommend' | 'neutral' | 'avoid') => { rating = value; changes.push('show-rating'); },
     setEpisodeProgress: async () => { watched = !watched; changes.push('episode'); },
   });
   const owner = account({ id: 'fictional-owner', externalId: 'fictional-uid', username: 'Preview', country: { abbreviation: 'GB' } }, 'fictional-uid');
   const session: Session = { user: guest ? null : owner, identity: null, api, loading: false, error: '', local: true, signIn: async () => {}, join: async () => {}, provider: async () => {}, signOut: async () => {}, reset: async () => {}, reloadProfile: async () => {} };
-  const render = async () => act(async () => root.render(createElement(runtime.SessionContext.Provider, { value: session }, createElement(runtime.TitlePage, { id: 348, kind, revision: changes.length, actions: { open: (action: Action) => opens.push(action), saved: () => saved, save: async (_film: unknown, value: boolean) => { saved = value; changes.push('watchlist'); await render(); }, busyIds: new Set(), refresh: () => {}, toast: () => {} } }))));
+  const render = async (id = 348, mediaKind = kind) => act(async () => root.render(createElement(runtime.SessionContext.Provider, { value: session }, createElement(runtime.TitlePage, { id, kind: mediaKind, revision: changes.length, actions: { open: (action: Action) => opens.push(action), saved: () => saved, save: async (_film: unknown, value: boolean) => { saved = value; changes.push('watchlist'); await render(); }, busyIds: new Set(), refresh: () => {}, toast: () => {} } }))));
   await render();
-  return { dom, opens, changes, title, api, renderNode: async (content: React.ReactNode) => act(async () => root.render(createElement(runtime.SessionContext.Provider, {value:session},content))), click: async (selector: string) => act(async () => { (dom.window.document.querySelector(selector) as HTMLElement).click(); }), close: async () => { await act(async () => root.unmount()); dom.window.close(); } };
+  return { dom, opens, changes, title, api, session, render, renderNode: async (content: React.ReactNode) => act(async () => root.render(createElement(runtime.SessionContext.Provider, {value:session},content))), click: async (selector: string) => act(async () => { (dom.window.document.querySelector(selector) as HTMLElement).click(); }), close: async () => { await act(async () => root.unmount()); dom.window.close(); } };
 }
+
+test('rated film and show actions display the owner’s score and retain their existing rating flow', async () => {
+  for (const kind of ['movie', 'show'] as const) {
+    const t = await setup(kind, false, 9);
+    try {
+      const button = t.dom.window.document.querySelector('.fx-title-rate')!;
+      assert.equal(button.textContent, 'Your rating · 9/10');
+      assert.match(button.getAttribute('aria-label')!, /Your rating: 9 out of 10/);
+      await t.click('.fx-title-rate');
+      assert.equal(t.opens.at(-1)?.type, kind === 'movie' ? 'log' : 'rate-show');
+    } finally { await t.close(); }
+  }
+});
+
+test('unrated members and guests keep the original rate action without a personal score', async () => {
+  for (const kind of ['movie', 'show'] as const) for (const guest of [false, true]) {
+    const t = await setup(kind, guest, null);
+    try {
+      assert.equal(t.dom.window.document.querySelector('.fx-title-rate')!.textContent, kind === 'movie' ? 'Rate & review' : 'Rate');
+      assert(!t.dom.window.document.querySelector('.fx-title-rate')!.textContent!.includes('/10'));
+    } finally { await t.close(); }
+  }
+});
+
+test('saving a film rating refreshes the score without leaving the title page', async () => {
+  const t = await setup('movie', false, 8);
+  try {
+    t.api.movieRating = async () => 9;
+    t.changes.push('watch-saved'); await t.render();
+    assert.equal(t.dom.window.document.querySelector('.fx-title-rate')!.textContent, 'Your rating · 9/10');
+    t.api.movieRating = async () => null;
+    t.changes.push('rating-cleared'); await t.render();
+    assert.equal(t.dom.window.document.querySelector('.fx-title-rate')!.textContent, 'Rate & review');
+  } finally { await t.close(); }
+});
+
+test('saving a show rating refreshes the personal score on the title page', async () => {
+  const t = await setup('show');
+  try {
+    await t.click('.fx-title-rate');
+    const action = t.opens.at(-1)!;
+    assert.equal(action.type, 'rate-show');
+    await t.renderNode(createElement(runtime.ShowRating, { film: t.title, onClose() {}, onSaved() {} }));
+    await t.click('input[value="9"]');
+    await act(async () => t.dom.window.document.querySelector('form')!.dispatchEvent(new t.dom.window.Event('submit', { bubbles: true, cancelable: true })));
+    assert(t.changes.includes('show-rating'));
+    await t.render();
+    assert.equal(t.dom.window.document.querySelector('.fx-title-rate')!.textContent, 'Your rating · 9/10');
+  } finally { await t.close(); }
+});
+
+test('late rating replies cannot show another account’s or another title’s score', async () => {
+  const t = await setup('show');
+  let finish!: (value: { rating: number | null; recommendation: 'neutral' }) => void;
+  try {
+    t.api.showRating = () => new Promise<{ rating: number | null; recommendation: 'neutral' }>(resolve => { finish = resolve; });
+    t.changes.push('reload'); await t.render();
+    const previousTitle = finish;
+    await t.render(349);
+    await act(async () => previousTitle({ rating: 10, recommendation: 'neutral' }));
+    assert.equal(t.dom.window.document.querySelector('.fx-title-rate')!.textContent, 'Rate');
+    await act(async () => finish({ rating: 7, recommendation: 'neutral' }));
+    assert.equal(t.dom.window.document.querySelector('.fx-title-rate')!.textContent, 'Your rating · 7/10');
+    t.changes.push('reload'); await t.render(349);
+    const previousAccount = finish;
+    t.session.user = { ...t.session.user!, id: 'other-owner', externalId: 'other-uid' };
+    await t.render(349);
+    await act(async () => previousAccount({ rating: 10, recommendation: 'neutral' }));
+    assert.equal(t.dom.window.document.querySelector('.fx-title-rate')!.textContent, 'Rate');
+    t.session.user = null; await t.render(349);
+    await act(async () => finish({ rating: 9, recommendation: 'neutral' }));
+    assert.equal(t.dom.window.document.querySelector('.fx-title-rate')!.textContent, 'Rate');
+  } finally { await t.close(); }
+});
+
+test('a failed personal-rating read can be retried without blocking the title or rating action', async () => {
+  const t = await setup('movie', false, 8);
+  try {
+    t.api.movieRating = async () => { throw Error('Fictional rating failure'); };
+    t.changes.push('reload'); await t.render();
+    assert(t.dom.window.document.querySelector('h1'));
+    assert.equal(t.dom.window.document.querySelector('.fx-title-rate')!.textContent, 'Rate & review');
+    assert.match(t.dom.window.document.querySelector('[role="alert"]')!.textContent!, /Your rating could not be loaded/);
+    await t.click('.fx-title-rate'); assert.equal(t.opens.at(-1)?.type, 'log');
+    t.api.movieRating = async () => 8;
+    await t.click('.fx-detail-lower .fx-error button');
+    assert.equal(t.dom.window.document.querySelector('.fx-title-rate')!.textContent, 'Your rating · 8/10');
+    assert.equal(t.dom.window.document.querySelector('[role="alert"]'), null);
+  } finally { await t.close(); }
+});
 
 test('mobile title actions retain movie watchlist, favourite, review, provider and score-info outcomes', async () => {
   const t = await setup('movie');
@@ -116,4 +207,34 @@ test('show rating transport uses the captured account and validates input, respo
   assert.deepEqual(await checked.showRating(uid,'fixture-owner',15621),{rating:9,recommendation:'avoid'});
   responseOwner='someone-else';
   await assert.rejects(()=>checked.showRating(uid,'fixture-owner',15621),/Your rating could not be loaded/);
+});
+
+test('movie rating transport reads only the captured owner and title and rejects invalid scores', async () => {
+  let uid = 'fixture-uid';
+  let response: unknown = { userId: 'fixture-owner', movieId: 348, rating: 8 };
+  const requests: { url: string; body: unknown; authorization: string | null; signal: AbortSignal | null | undefined }[] = [];
+  const api = new FlixieApi('http://127.0.0.1:0', () => ({ uid, token: async () => 'fixture-token' }), async (url, options) => {
+    requests.push({ url: String(url), body: JSON.parse(String(options?.body)), authorization: new Headers(options?.headers).get('Authorization'), signal: options?.signal });
+    return new Response(JSON.stringify(response), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  });
+  const controller = new AbortController();
+  assert.equal(await api.movieRating(uid, 'fixture-owner', 348, controller.signal), 8);
+  assert.equal(requests[0].url, 'http://127.0.0.1:0/movies/348/user/rating');
+  assert.deepEqual(requests[0].body, { userId: 'fixture-owner' });
+  assert.equal(requests[0].authorization, 'Bearer fixture-token');
+  assert.equal(requests[0].signal, controller.signal);
+  response = null;
+  assert.equal(await api.movieRating(uid, 'fixture-owner', 348), null);
+  for (const invalid of [
+    { userId: 'someone-else', movieId: 348, rating: 8 },
+    { userId: 'fixture-owner', movieId: 349, rating: 8 },
+    ...[null, 0, 11, 8.5].map(rating => ({ userId: 'fixture-owner', movieId: 348, rating })),
+  ]) {
+    response = invalid;
+    await assert.rejects(() => api.movieRating(uid, 'fixture-owner', 348), /Your rating could not be loaded/);
+  }
+  const count = requests.length;
+  uid = 'different-account';
+  await assert.rejects(() => api.movieRating('fixture-uid', 'fixture-owner', 348));
+  assert.equal(requests.length, count);
 });

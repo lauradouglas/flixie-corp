@@ -220,7 +220,7 @@ export function ConnectedApp() {
   function memberContent() {
     switch (route.page) {
       case "watchlist":
-        return <WatchlistPage library={library} actions={actions} />;
+        return <WatchlistPage library={library} actions={actions} revision={revision} />;
       case "diary":
         return <DiaryPage user={user} revision={revision} />;
       case "friends":

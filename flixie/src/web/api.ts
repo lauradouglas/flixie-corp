@@ -316,6 +316,16 @@ export class FlixieApi {
       directors: directorPeople(raw),
     };
   }
+  async movieRating(uid: string, ownerId: string, movieId: number, signal?: AbortSignal): Promise<number | null> {
+    this.assertIdentity(uid);
+    const raw = await this.request(`/movies/${movieId}/user/rating`, { method: 'POST', body: { userId: ownerId }, signal });
+    this.assertIdentity(uid);
+    if (raw === null) return null;
+    const row = object(raw), value = number(row.rating);
+    if (row.userId !== ownerId || number(row.movieId) !== movieId || value === null || !Number.isInteger(value) || value < 1 || value > 10)
+      throw new ApiError('Your rating could not be loaded. Please try again.');
+    return value;
+  }
   async showRating(uid: string, ownerId: string, showId: number, signal?: AbortSignal): Promise<ShowRatingValue> {
     this.assertIdentity(uid);
     const raw = await this.request(`/shows/${showId}/user/rating`, { method: 'POST', body: { userId: ownerId }, signal });
@@ -408,6 +418,13 @@ export class FlixieApi {
     return watchlist(
       await this.request(`/users/${encodeURIComponent(owner)}/watchlists`),
     );
+  }
+  async watchlistDetails(uid: string, owner: string, signal?: AbortSignal) {
+    this.assertIdentity(uid);
+    const raw = object(await this.request(`/users/${encodeURIComponent(owner)}/watchlists?includeDetails=true`, { signal }));
+    this.assertIdentity(uid);
+    if (raw.detailsIncluded !== true) throw new ApiError('Watchlist filter details are not available yet. Please try again later.');
+    return watchlist(raw);
   }
   async watchSoon() {
     const raw = object(await this.request("/users/me/watch-soon"));

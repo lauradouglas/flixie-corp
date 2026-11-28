@@ -157,7 +157,7 @@ export function film(value: unknown, kind: MediaKind = "movie"): Film {
       row.releaseDate,
       text(row.release_date, text(row.firstAirDate, text(row.first_air_date))),
     ),
-    runtime: number(row.runtime ?? row.episodeRunTime),
+    runtime: number(row.runtime ?? row.episodeRuntime ?? row.episodeRunTime),
     overview: text(row.overview),
     tagline: text(row.tagline),
     genres: list(row.genres)
@@ -178,10 +178,10 @@ export function watchlist(value: unknown): Film[] {
   return [
     ...movies
       .filter((r) => object(r).removed !== true)
-      .map((r) => film(object(r).movie ?? r)),
+      .map((r) => film({ ...object(object(r).movie ?? r), watchlistAddedAt: text(object(r).createdAt), watched: object(r).watched === true })),
     ...shows
       .filter((r) => object(r).removed !== true)
-      .map((r) => film(object(r).show ?? r, "show")),
+      .map((r) => film({ ...object(object(r).show ?? r), watchlistAddedAt: text(object(r).createdAt), watched: object(r).watched === true }, "show")),
   ];
 }
 export function avatarBorder(badges: string[]): string {
