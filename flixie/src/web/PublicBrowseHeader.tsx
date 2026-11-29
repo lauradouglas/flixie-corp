@@ -1,6 +1,7 @@
-import {useEffect, useRef, useState, type FormEventHandler} from 'react';
-import {Home, Menu, Search} from 'lucide-react';
-import { Link, Wordmark } from './components';
+import {useContext, useEffect, useRef, useState, type FormEventHandler} from 'react';
+import {Home, LogOut, Menu, Search} from 'lucide-react';
+import { Avatar, Link, Wordmark } from './components';
+import { SessionContext } from './auth';
 
 export default function PublicBrowseHeader({returnTo='/films',query,onQueryChange,onSearch,authPage,fullPageNavigation=false}: {
   returnTo?:string;
@@ -10,6 +11,9 @@ export default function PublicBrowseHeader({returnTo='/films',query,onQueryChang
   authPage?:'join'|'sign-in';
   fullPageNavigation?:boolean;
 }) {
+  // Public shells can render without account state during prerendering. Once a
+  // session is present, reflect that same account used by the page's actions.
+  const session=useContext(SessionContext),user=session?.user;
   const next=encodeURIComponent(returnTo);
   const [searchOpen,setSearchOpen]=useState(returnTo.startsWith('/app/search'));
   const input=useRef<HTMLInputElement>(null),searchToggle=useRef<HTMLButtonElement>(null),menu=useRef<HTMLDetailsElement>(null);
@@ -25,7 +29,7 @@ export default function PublicBrowseHeader({returnTo='/films',query,onQueryChang
       <summary aria-label="Open navigation menu"><Menu size={23} aria-hidden="true"/></summary>
       <nav className="fx-public-menu-panel" aria-label="Public navigation">
         <a href="/">Home</a><a href="/films">Films &amp; TV</a><a href="/picks" aria-current={returnTo==='/picks'||returnTo.startsWith('/picks/')?'page':undefined}>Flixie Picks</a><a href="/features">Features</a><a href="/about">About Flixie</a><a href="/welcome">Meet Flixie</a><a href="/faqs">FAQs</a><a href="/contact">Contact &amp; support</a>
-        <Link to={`/app/join?next=${next}`} reloadDocument={fullPageNavigation}>Create an account</Link>
+        {user||session?.identity ? <Link to="/app/watchlist" reloadDocument={fullPageNavigation}>Your watchlist</Link> : !session?.loading && <Link to={`/app/join?next=${next}`} reloadDocument={fullPageNavigation}>Create an account</Link>}
       </nav>
     </details>
     <Wordmark to="/" reloadDocument={fullPageNavigation}/>
@@ -39,8 +43,13 @@ export default function PublicBrowseHeader({returnTo='/films',query,onQueryChang
     </div>
     <div className="fx-top-actions">
       <button ref={searchToggle} type="button" className="fx-icon-button fx-public-search-toggle" aria-label="Search films and shows" aria-expanded={searchOpen} aria-controls="fx-public-search" onClick={()=>{if(menu.current)menu.current.open=false;setSearchOpen(open=>!open);}}><Search size={22} aria-hidden="true"/></button>
-      <Link to={`/app/sign-in?next=${next}`} reloadDocument={fullPageNavigation} className="fx-text-button fx-guest-sign-in" aria-current={authPage==='sign-in'?'page':undefined}>Sign in</Link>
-      <Link to={`/app/join?next=${next}`} reloadDocument={fullPageNavigation} className="fx-button fx-primary fx-guest-join" aria-current={authPage==='join'?'page':undefined}>Join Flixie</Link>
+      {user ? <>
+        <button type="button" className="fx-icon-button fx-header-sign-out" aria-label="Sign out" onClick={()=>void session?.signOut()}><LogOut size={18} aria-hidden="true"/></button>
+        <Link to="/app/profile" reloadDocument={fullPageNavigation} className="fx-header-profile" aria-label="Your profile"><Avatar person={user}/></Link>
+      </> : session?.loading ? <span className="fx-text-button" role="status">Checking account…</span> : session?.identity ? <Link to="/app" reloadDocument={fullPageNavigation} className="fx-text-button">Your account</Link> : <>
+        <Link to={`/app/sign-in?next=${next}`} reloadDocument={fullPageNavigation} className="fx-text-button fx-guest-sign-in" aria-current={authPage==='sign-in'?'page':undefined}>Sign in</Link>
+        <Link to={`/app/join?next=${next}`} reloadDocument={fullPageNavigation} className="fx-button fx-primary fx-guest-join" aria-current={authPage==='join'?'page':undefined}>Join Flixie</Link>
+      </>}
       <a href="/download" className="fx-button fx-primary fx-public-use-app">Use app</a>
     </div>
   </header>;

@@ -325,6 +325,7 @@ export default function PicksPage({
       <a className="fx-skip" href="#picks-main">
         Skip to content
       </a>
+      <PickActionsProvider>
       <PublicBrowseHeader returnTo={path} fullPageNavigation />
       <main id="picks-main" className="fx-picks-main">
         {result.error && (
@@ -337,9 +338,7 @@ export default function PicksPage({
         )}
         {article ? (
           pick ? (
-            <PickActionsProvider>
-              <PickArticle pick={pick} />
-            </PickActionsProvider>
+            <PickArticle pick={pick} />
           ) : result.loading ? (
             <section>
               <h1>Flixie Picks</h1>
@@ -392,6 +391,7 @@ export default function PicksPage({
           </>
         )}
       </main>
+      </PickActionsProvider>
       <Footer year={new Date().getFullYear()} compact />
       <WebsiteAnalyticsChoice page={page} inline />
     </div>
