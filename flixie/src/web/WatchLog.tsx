@@ -9,22 +9,23 @@ import { navigate } from "./routing";
 import { saveWatchDraft, WatchDraftError, type WatchDraft, type WatchCheckpoint } from "./watchLogSubmission";
 import "./watch-log.css";
 
-function initialDraft(): WatchDraft {
+function initialDraft(initialRating?: number): WatchDraft {
   const now = new Date();
   return {
     date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
-    rating: null, recommended: null, notes: "", cinema: false,
+    rating: initialRating ?? null, recommended: null, notes: "", cinema: false,
     reviewTitle: "", reviewBody: "", spoilers: false, includeReview: true,
   };
 }
 
-export function WatchLog({ film, onClose, onSaved }: {
+export function WatchLog({ film, initialRating, onClose, onSaved }: {
   film: Film;
+  initialRating?: number;
   onClose: () => void;
   onSaved: (includedReview: boolean) => void;
 }) {
   const { api, user } = useSession();
-  const [draft, setDraft] = useState(initialDraft);
+  const [draft, setDraft] = useState(() => initialDraft(initialRating));
   const [checkpoint] = useState<WatchCheckpoint>(() => ({ actorUid: user?.externalId ?? "", owner: user?.id ?? "", movieId: film.id, watchEntryId: null }));
   const [busy, setBusy] = useState(false), [watchSaved, setWatchSaved] = useState(false);
   const [uncertain, setUncertain] = useState(false), [error, setError] = useState("");

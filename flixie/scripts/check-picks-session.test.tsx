@@ -51,9 +51,10 @@ async function fixture({ member = true, index = false, deferProfile = false } = 
   });
   await writeFile(file, bundled.outputFiles[0].text);
   const runtime = await import(pathToFileURL(file).href);
-  const post = runtime.flixiePicks[0];
+  const initial = runtime.flixiePicks[0];
+  const post = { ...initial, films: initial.films.map((film, index) => ({ ...film, founderRating: index === 0 ? 8 : null })) };
   dom.window.history.replaceState(null, '', index ? '/picks' : '/picks/' + post.slug);
-  let profileCalls = 0, saves = 0, saved = false;
+  let profileCalls = 0, saves = 0, saved = false, score = 6, ratingReads = 0;
   let releaseProfile = () => {};
   const profileReady = deferProfile ? new Promise<void>(resolve => { releaseProfile = resolve; }) : Promise.resolve();
   globalThis.fetch = async (input, options) => {
@@ -64,6 +65,15 @@ async function fixture({ member = true, index = false, deferProfile = false } = 
       profileCalls++;
       await profileReady;
       return Response.json({ id: 'fixture-reader', externalId: 'fictional-picks-member', username: 'Reader', firstName: 'Reader', completedSetup: true, profileBadges: ['FOUNDER'] });
+    }
+    if (url.pathname === '/users/me/picks/' + post.slug + '/ratings') {
+      ratingReads++;
+      return Response.json({ 'movie:329865': score, 'show:11324': 4 });
+    }
+    if (url.pathname === '/users/fixture-reader/movie/watches') {
+      assert.equal(options?.method, 'POST');
+      score = JSON.parse(String(options.body)).rating;
+      return Response.json({ id: 'fictional-watch' });
     }
     if (url.pathname === '/users/fixture-reader/watchlists') return Response.json({ movieWatchlist: saved ? [{ movie: { id: 329865, title: 'Arrival' } }] : [] });
     if (url.pathname === '/users/fixture-reader/movie/watchlist/329865') {
@@ -79,7 +89,7 @@ async function fixture({ member = true, index = false, deferProfile = false } = 
   const render = () => act(async () => { root.render(h(runtime.PicksPage, index ? {} : { pick: post })); });
   await render();
   return {
-    dom, runtime, profileCalls: () => profileCalls, saves: () => saves,
+    dom, runtime, ratingReads: () => ratingReads, profileCalls: () => profileCalls, saves: () => saves,
     header: () => dom.window.document.querySelector('header.fx-top')!,
     async releaseProfile() { await act(async () => releaseProfile()); },
     async refresh() { await act(async () => root.unmount()); root = createRoot(dom.window.document.getElementById('root')!); await render(); },
@@ -138,5 +148,33 @@ test('signing out in Picks clears the member header and restores guest reading/a
     await f.click('Rate and review Arrival');
     assert.match(f.dom.window.document.querySelector('dialog')!.textContent!, /Welcome back/);
     assert.equal(f.saves(), 0);
+  } finally { await f.close(); }
+});
+
+
+test('the article shows distinct personal and founder scores, saves a new rating in place and restores Watchlist membership', async () => {
+  const f = await fixture();
+  try {
+    const doc = f.dom.window.document;
+    const arrival = () => doc.getElementById('pick-film-arrival')!;
+    assert.match(arrival().textContent!, /Flixie Founder 8\/10/);
+    assert.match(arrival().textContent!, /Your rating · 6\/10/);
+    assert.equal(f.ratingReads(), 1, 'One private request serves the whole article');
+    const shutter = doc.getElementById('pick-film-shutter-island')!;
+    assert.doesNotMatch(shutter.textContent!, /Flixie Founder|Your rating/, 'A show with the same ID is a different title');
+    await f.click('Your rating: 6 out of 10. Rate and review Arrival');
+    assert.equal(doc.querySelector<HTMLInputElement>('#fx-rating-6')?.checked, true);
+    await act(async () => doc.querySelector<HTMLInputElement>('#fx-rating-7')!.click());
+    await act(async () => doc.querySelector<HTMLButtonElement>('dialog button[type=submit]')!.click());
+    assert.match(arrival().textContent!, /Your rating · 7\/10/);
+    assert.match(arrival().textContent!, /Flixie Founder 8\/10/);
+    await f.click('Save Arrival to Watchlist');
+    await f.refresh();
+    assert.equal(arrival().querySelector('[aria-pressed="true"]')?.textContent, 'In Watchlist');
+    assert.match(arrival().textContent!, /Your rating · 7\/10/);
+    await f.click('Sign out');
+    assert.match(arrival().textContent!, /Flixie Founder 8\/10/);
+    assert.doesNotMatch(arrival().textContent!, /Your rating|In Watchlist/);
+    assert.match(arrival().textContent!, /Rate & review/);
   } finally { await f.close(); }
 });

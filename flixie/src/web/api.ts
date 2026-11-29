@@ -316,6 +316,20 @@ export class FlixieApi {
       directors: directorPeople(raw),
     };
   }
+  async pickRatings(uid: string, slug: string, signal?: AbortSignal): Promise<Record<string, number>> {
+    this.assertIdentity(uid);
+    const raw = await this.request(`/users/me/picks/${encodeURIComponent(slug)}/ratings`, { signal });
+    this.assertIdentity(uid);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+      throw new ApiError('Your ratings could not be loaded.');
+    const scores: Record<string, number> = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (!/^(movie|show):[1-9]\d*$/.test(key) || typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 10)
+        throw new ApiError('Your ratings could not be loaded.');
+      scores[key] = value;
+    }
+    return scores;
+  }
   async movieRating(uid: string, ownerId: string, movieId: number, signal?: AbortSignal): Promise<number | null> {
     this.assertIdentity(uid);
     const raw = await this.request(`/movies/${movieId}/user/rating`, { method: 'POST', body: { userId: ownerId }, signal });

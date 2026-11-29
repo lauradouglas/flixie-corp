@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { usePublishedPicks } from './publishedPicks';
-import { ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, Star } from 'lucide-react';
 import { Poster as PosterFallback } from '../web/components';
 import { PickActionsProvider, PickFilmActions } from './PickFilmActions';
 import Footer from '../components/Footer';
@@ -211,7 +211,15 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
                   <h2 id={`pick-${film.id}-title`}>
                     <a href={pickMediaPath(film)}>{film.title}</a>
                   </h2>
-                  <p className="fx-pick-year">{film.year}</p>
+                  <div className="fx-pick-film-meta">
+                    {film.year && <span>{film.year}</span>}
+                    {typeof film.founderRating === 'number' && Number.isInteger(film.founderRating) && film.founderRating >= 1 && film.founderRating <= 10 && (
+                      <span className="fx-pick-founder-rating">
+                        <Star size={14} aria-hidden="true" fill="currentColor" />
+                        Flixie Founder <strong>{film.founderRating}/10</strong>
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
               <div className="fx-pick-film-copy">
@@ -325,7 +333,7 @@ export default function PicksPage({
       <a className="fx-skip" href="#picks-main">
         Skip to content
       </a>
-      <PickActionsProvider>
+      <PickActionsProvider slug={pick?.slug} onRated={result.retry}>
       <PublicBrowseHeader returnTo={path} fullPageNavigation />
       <main id="picks-main" className="fx-picks-main">
         {result.error && (

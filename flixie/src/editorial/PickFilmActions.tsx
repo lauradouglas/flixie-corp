@@ -22,10 +22,13 @@ import {
 } from './flixiePicks';
 
 type Request = { film: Film; type: 'save' | 'rate'; owner: string | null };
+type ProviderProps = { children: ReactNode; slug?: string; onRated?: () => void };
 type Controls = {
+  ratings: Record<string, number> | undefined;
   request: (film: PickFilm, type: Request['type']) => void;
-  saved: (film: Film) => boolean;
-  ready: boolean;
+  saved: (key: string) => boolean;
+  canSave: boolean;
+  canRate: boolean;
   busy: Set<string>;
 };
 const PickActions = createContext<Controls | null>(null);
@@ -50,19 +53,19 @@ const mediaKey = (film: Film) => `${film.kind}:${film.id}`;
 const ShowRating = lazy(() => import('../web/ShowRating'));
 
 /** Reading stays server-rendered and public; account state starts after mount. */
-export function PickActionsProvider({ children }: { children: ReactNode }) {
+export function PickActionsProvider({ children, slug, onRated }: ProviderProps) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   return mounted ? (
     <AuthProvider>
-      <ConnectedPickActions>{children}</ConnectedPickActions>
+      <ConnectedPickActions slug={slug} onRated={onRated}>{children}</ConnectedPickActions>
     </AuthProvider>
   ) : (
     children
   );
 }
 
-export function ConnectedPickActions({ children }: { children: ReactNode }) {
+export function ConnectedPickActions({ children, slug, onRated }: ProviderProps) {
   const { user, identity, loading, api } = useSession();
   const [revision, setRevision] = useState(0);
   const [request, setRequest] = useState<Request | null>(null);
@@ -75,11 +78,17 @@ export function ConnectedPickActions({ children }: { children: ReactNode }) {
   const library = useLoad(`pick-library:${owner}:${revision}`, () =>
     user ? api.watchlist(user.id) : Promise.resolve([])
   );
-  const saved = (value: Film) =>
-    (library.data ?? []).some(
-      (film) => film.kind === value.kind && film.id === value.id
-    );
-  const ready = !loading && (!user || (!library.loading && !library.error));
+  const ratings = useLoad<Record<string, number>>(`pick-ratings:${owner}:${slug ?? ''}`, signal =>
+    user && slug ? api.pickRatings(user.externalId, slug, signal) : Promise.resolve({})
+  );
+  function refreshAfterRating() {
+    refresh();
+    ratings.retry();
+    onRated?.();
+  }
+  const saved = (key: string) => library.data?.some(film => mediaKey(film) === key) ?? false;
+  const canRate = !loading;
+  const canSave = canRate && (!user || (!library.loading && !library.error));
   const refresh = () => setRevision((value) => value + 1);
   useEffect(() => {
     setNotice('');
@@ -128,22 +137,28 @@ export function ConnectedPickActions({ children }: { children: ReactNode }) {
   }, [owner, request]);
 
   function open(film: PickFilm, type: Request['type']) {
-    if (!ready) return;
+    if (type === 'save' ? !canSave : !canRate) return;
     const value = asFilm(film);
     setNotice('');
     if (!user) setRequest({ film: value, type, owner: null });
-    else if (type === 'save') void save(value, !saved(value));
+    else if (type === 'save') void save(value, !saved(mediaKey(value)));
     else setRequest({ film: value, type, owner });
   }
   const active = request?.owner === owner ? request : null;
   return (
-    <PickActions.Provider value={{ request: open, saved, ready, busy }}>
+    <PickActions.Provider value={{ request: open, saved, canSave, canRate, busy, ratings: ratings.data }}>
       {user && library.error && (
         <p className="fx-pick-action-error" role="alert">
           Your Watchlist couldn’t be loaded.{' '}
           <button className="fx-text-button" onClick={library.retry}>
             Try again
           </button>
+        </p>
+      )}
+      {user && ratings.error && (
+        <p className="fx-pick-action-error" role="alert">
+          Your ratings couldn’t be loaded.{' '}
+          <button className="fx-text-button" onClick={ratings.retry}>Try again</button>
         </p>
       )}
       {children}
@@ -175,7 +190,7 @@ export function ConnectedPickActions({ children }: { children: ReactNode }) {
               onClose={() => setRequest(null)}
               onSaved={() => {
                 setRequest(null);
-                refresh();
+                refreshAfterRating();
                 setNotice('Your changes have been saved');
               }}
             />
@@ -183,10 +198,11 @@ export function ConnectedPickActions({ children }: { children: ReactNode }) {
             <WatchLog
               key={`${owner}:${active.film.id}`}
               film={active.film}
+              initialRating={ratings.data?.[mediaKey(active.film)]}
               onClose={() => setRequest(null)}
               onSaved={(review) => {
                 setRequest(null);
-                refresh();
+                refreshAfterRating();
                 setNotice(
                   review
                     ? 'Your watch and review have been saved'
@@ -214,7 +230,9 @@ export function PickFilmActions({
   returnTo: string;
 }) {
   const controls = useContext(PickActions);
-  const saved = controls?.saved(asFilm(film)) ?? false;
+  const key = `${pickMediaKind(film)}:${pickMediaId(film)}`;
+  const saved = controls?.saved(key) ?? false;
+  const score = controls?.ratings?.[key];
   const signIn = '/app/sign-in?next=' + encodeURIComponent(returnTo);
   const content = (type: Request['type']) =>
     type === 'save' ? (
@@ -228,8 +246,8 @@ export function PickFilmActions({
       </>
     ) : (
       <>
-        <Star size={18} aria-hidden="true" />
-        Rate &amp; review
+        <Star size={18} aria-hidden="true" fill={score != null ? 'currentColor' : 'none'} />
+        {score != null ? `Your rating · ${score}/10` : 'Rate & review'}
       </>
     );
   return (
@@ -241,13 +259,13 @@ export function PickFilmActions({
             type="button"
             className="fx-button"
             disabled={
-              !controls.ready || controls.busy.has(mediaKey(asFilm(film)))
+              type === 'save' ? !controls.canSave || controls.busy.has(key) : !controls.canRate
             }
             aria-pressed={type === 'save' ? saved : undefined}
             aria-label={
               type === 'save'
                 ? `${saved ? 'Remove' : 'Save'} ${film.title} ${saved ? 'from' : 'to'} Watchlist`
-                : `Rate and review ${film.title}`
+                : score != null ? `Your rating: ${score} out of 10. Rate and review ${film.title}` : `Rate and review ${film.title}`
             }
             onClick={() => controls.request(film, type)}
           >

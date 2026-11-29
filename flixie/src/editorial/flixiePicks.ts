@@ -9,6 +9,7 @@ export interface PickFilm {
   posterPath?: string;
   title: string;
   year: number | null;
+  founderRating?: number | null;
   poster?: string;
   paragraphs: string[];
   cue: string;

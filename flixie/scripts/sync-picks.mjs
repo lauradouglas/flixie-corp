@@ -29,7 +29,9 @@ try {
   );
   await writeFile(
     file,
-    JSON.stringify({ schemaVersion: 1, posts }, null, 2) + '\n'
+    // Founder scores come from the live article, so a withdrawn score cannot
+    // be served later by an old prerender or an offline snapshot.
+    JSON.stringify({ schemaVersion: 1, posts }, (key, value) => key === 'founderRating' ? undefined : value, 2) + '\n'
   );
   console.log(
     `Saved published Picks snapshot (${posts.length} posts; ${Math.min(4, posts.length)} full articles).`
