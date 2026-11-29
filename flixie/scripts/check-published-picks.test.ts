@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPublishedPicks } from '../src/editorial/publishedPicks';
@@ -72,4 +73,17 @@ test('same-number movie and show references link to their own media; API posters
   assert.equal(pickMediaPath(movie), '/movies/329865');
   assert.equal(pickMediaPath(show), '/shows/329865');
   assert.equal(pickPosterPath(show), 'https://image.tmdb.org/t/p/w500/tv.jpg');
+});
+
+
+test('hosting serves poster files before the new-post reader fallback', () => {
+  const config = JSON.parse(readFileSync(new URL('../public/staticwebapp.config.json', import.meta.url), 'utf8')) as {routes: Array<{route: string; rewrite?: string; headers?: Record<string, string>}>};
+  const firstMatch = (path: string) => config.routes.find(rule => rule.route.endsWith('*') ? path.startsWith(rule.route.slice(0, -1)) : path === rule.route);
+  for (const film of flixiePicks[0].films) {
+    const rule = firstMatch('/picks/posters/' + film.poster);
+    assert.equal(rule?.route, '/picks/posters/*');
+    assert.equal(rule?.rewrite, undefined, 'Poster artwork must stay an image response');
+  }
+  assert.equal(firstMatch('/picks/brand-new-post')?.rewrite, '/picks-reader.html');
+  assert.equal(firstMatch('/picks/brand-new-post')?.headers?.['X-Robots-Tag'], 'noindex');
 });
