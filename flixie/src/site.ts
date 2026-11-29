@@ -1,6 +1,7 @@
 import { catalogPages } from "./catalog";
 import { personPages } from "./peopleCatalog";
 import { featureContent } from "./featureContent";
+import {pickPages} from './editorial/flixiePicks';
 export const site = {
   origin: "https://www.flixie.co.uk",
   name: "Flixie",
@@ -14,6 +15,13 @@ export const site = {
 };
 
 const basePages = {
+  pickReader: {path:'/picks-reader',title:'Flixie Picks',description:'Read a Flixie Pick.',label:'Flixie Picks',noindex:true},
+  picks: {
+    path: '/picks',
+    title: 'Flixie Picks: Film Lists & Rewatch Guides',
+    description: 'Film lists, double bills and spoiler-free rewatch guides from Flixie. Find something good for your next film night.',
+    label: 'Flixie Picks',
+  },
   personShare: {
     path: "/person-share",
     title: "People: Biography & Film Credits | Flixie",
@@ -175,8 +183,8 @@ const basePages = {
   },
 } as const;
 
-export const pages = { ...basePages, ...catalogPages, ...personPages } as typeof basePages &
-  typeof catalogPages & typeof personPages;
+export const pages = { ...basePages, ...catalogPages, ...personPages, ...pickPages } as typeof basePages &
+  typeof catalogPages & typeof personPages & typeof pickPages;
 export type PageId = keyof typeof pages;
 export const isIndexable = (page: PageId) => !("noindex" in pages[page]);
 export function pageFromPath(pathname: string): PageId {
@@ -191,9 +199,8 @@ export function pageFromPath(pathname: string): PageId {
   if (person) return person;
   if (/^\/people\/[1-9][0-9]*$/.test(normalized)) return "personShare";
   if (/^\/(movies|shows)\/[1-9][0-9]*$/.test(normalized)) return "mediaShare";
-  return (
-    (Object.keys(pages) as PageId[]).find(
-      (key) => pages[key].path === normalized,
-    ) ?? "notFound"
-  );
+  const knownPage=(Object.keys(pages) as PageId[]).find(key=>pages[key].path===normalized);
+  if(knownPage)return knownPage;
+  if(/^\/picks\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalized))return 'pickReader';
+  return 'notFound';
 }

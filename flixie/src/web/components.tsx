@@ -31,6 +31,7 @@ export function Link({
   children,
   className = "",
   onNavigate,
+  reloadDocument = false,
   ...props
 }: {
   to: string;
@@ -39,10 +40,11 @@ export function Link({
   "aria-label"?: string;
   "aria-current"?: "page";
   onNavigate?: () => void;
+  reloadDocument?: boolean;
 }) {
   const click = (event: MouseEvent<HTMLAnchorElement>) => {
     if (
-      !event.defaultPrevented &&
+      !reloadDocument && !event.defaultPrevented &&
       event.button === 0 &&
       !event.metaKey &&
       !event.ctrlKey &&
@@ -60,9 +62,9 @@ export function Link({
     </a>
   );
 }
-export function Wordmark({ to = "/app" }: { to?: string }) {
+export function Wordmark({ to = "/app", reloadDocument = false }: { to?: string; reloadDocument?: boolean }) {
   return (
-    <Link to={to} className="fx-wordmark" aria-label="Flixie Home">
+    <Link to={to} reloadDocument={reloadDocument} className="fx-wordmark" aria-label="Flixie Home">
       <WordmarkArtwork/>
     </Link>
   );

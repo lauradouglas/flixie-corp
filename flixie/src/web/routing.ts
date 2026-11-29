@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { MediaKind } from "./models";
+import {isPicksPath} from '../editorial/flixiePicks';
 export type WebRoute =
   | {
       page:
@@ -82,8 +83,8 @@ export function safeNext(raw: string | null): string {
     return "/app";
   try {
     const url = new URL(raw, "https://www.flixie.co.uk");
-    return url.pathname==='/' || /^\/(app(?:\/|$)|movies\/[1-9]\d*$|shows\/[1-9]\d*$|people\/[1-9]\d*$)/.test(url.pathname)
-      ? url.pathname + url.search
+    return url.pathname==='/' || isPicksPath(url.pathname) || /^\/(app(?:\/|$)|movies\/[1-9]\d*$|shows\/[1-9]\d*$|people\/[1-9]\d*$)/.test(url.pathname)
+      ? url.pathname + url.search + (isPicksPath(url.pathname) ? url.hash : '')
       : "/app";
   } catch {
     return "/app";
@@ -91,6 +92,10 @@ export function safeNext(raw: string | null): string {
 }
 export function navigate(path: string, replace = false) {
   const next = safeNext(path);
+  if(isPicksPath(next.split(/[?#]/)[0])){
+    if(replace)window.location.replace(next);else window.location.assign(next);
+    return;
+  }
   if (replace) history.replaceState(null, "", next);
   else history.pushState(null, "", next);
   window.dispatchEvent(new PopStateEvent("popstate"));

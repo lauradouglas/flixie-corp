@@ -7,7 +7,7 @@ const year = new Date().getFullYear();
 const config = JSON.parse(await readFile('public/staticwebapp.config.json', 'utf8'));
 // Keep the public extensionless Apple URL, serving JSON through its typed target.
 await writeFile('dist/.well-known/apple-app-site-association.json', await readFile('public/.well-known/apple-app-site-association'));
-const fallbackRoutes=(config.routes||[]).filter(rule=>['/movies/*','/shows/*','/people/*'].includes(rule.route));
+const fallbackRoutes=(config.routes||[]).filter(rule=>['/movies/*','/shows/*','/people/*','/picks/*'].includes(rule.route));
 const routes = [...(config.routes || []).filter(rule=>!fallbackRoutes.includes(rule)), { route: '/index.html', redirect: '/', statusCode: 301 }];
 // Preserve the original published .html aliases. New numeric title pages need
 // only their canonical rewrite: their file URLs already fall under noindex
@@ -23,7 +23,7 @@ for (const [key, page] of Object.entries(pages)) {
   await writeFile(`dist/${file}`, html);
   if (key === 'home') continue;
   // Azure treats trailing-slash variants as the same route; trailingSlash handles redirects.
-  if (key !== 'notFound' && (!key.startsWith('title-') || legacyTitleAliases.has(page.path)))
+  if (key !== 'notFound' && !key.startsWith('pick-') && (!key.startsWith('title-') || legacyTitleAliases.has(page.path)))
     routes.push({ route: `/${file}`, redirect: page.path, statusCode: 301 });
   routes.push({ route: page.path, ...(key === 'notFound' ? { statusCode: 404 } : { rewrite: `/${file}` }), ...(isIndexable(key) ? {} : { headers: { 'X-Robots-Tag': 'noindex' } }) });
 }

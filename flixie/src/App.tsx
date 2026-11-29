@@ -11,6 +11,7 @@ import { type PageId } from './site';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import WebsiteAnalyticsChoice from './components/WebsiteAnalyticsChoice';
+import {isPickPage} from './editorial/flixiePicks';
 
 export default function App({ page, year, View }: { page: PageId; year: number; View: ComponentType }) {
   useSectionMotion(page);
@@ -27,7 +28,7 @@ export default function App({ page, year, View }: { page: PageId; year: number; 
     return () => { cancelAnimationFrame(frame); window.removeEventListener('hashchange', revealDeletion); };
   }, [page]);
 
-  if (page === 'home' || page === 'webApp' || page === 'mediaShare' || page === 'personShare' || page.startsWith('title-') || page.startsWith('person-')) return <InitialPerson.Provider value={catalogPerson(page)}><InitialTitle.Provider value={catalogTitle(page)}><View /></InitialTitle.Provider></InitialPerson.Provider>;
+  if (isPickPage(page) || page === 'home' || page === 'webApp' || page === 'mediaShare' || page === 'personShare' || page.startsWith('title-') || page.startsWith('person-')) return <InitialPerson.Provider value={catalogPerson(page)}><InitialTitle.Provider value={catalogTitle(page)}><View /></InitialTitle.Provider></InitialPerson.Provider>;
 
   return <MotionConfig reducedMotion="user">
     <div className="corporate-site min-h-screen bg-bg-main flex flex-col text-text-primary antialiased">

@@ -492,6 +492,13 @@ export class FlixieApi {
       body: { review: { ...input, userId: owner, mediaId: movieId, watchEntryId, language: "en" } },
     });
   }
+  async addShowReview(uid:string,owner:string,showId:number,input:MovieReviewInput) {
+    this.assertIdentity(uid);
+    const raw=object(await this.request('/users/add/SHOW/review',{method:'POST',body:{review:{...input,userId:owner,mediaId:showId,language:'en'}}}));
+    this.assertIdentity(uid);
+    if(!text(raw.id))throw new ApiError('We could not confirm your review. Check the show before submitting again.',0,'REVIEW_RECEIPT_MISSING');
+    return raw;
+  }
   async providerChoices(signal?:AbortSignal) {
     const raw=await this.request('/utils/watch-providers',{signal});
     return savedProviders(raw);

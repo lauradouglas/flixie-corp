@@ -1,0 +1,399 @@
+import { useEffect, useState } from 'react';
+import { usePublishedPicks } from './publishedPicks';
+import { ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react';
+import { Poster as PosterFallback } from '../web/components';
+import { PickActionsProvider, PickFilmActions } from './PickFilmActions';
+import Footer from '../components/Footer';
+import WebsiteAnalyticsChoice from '../components/WebsiteAnalyticsChoice';
+import PublicBrowseHeader from '../web/PublicBrowseHeader';
+import { type PageId } from '../site';
+import {
+  flixiePicks,
+  pickCoverFilms,
+  pickMediaPath,
+  pickMediaKind,
+  pickPath,
+  pickPosterPath,
+  picksPath,
+  type FlixiePick,
+  type PickFilm,
+} from './flixiePicks';
+
+function Poster({ film, eager = false }: { film: PickFilm; eager?: boolean }) {
+  const src = pickPosterPath(film),
+    [failed, setFailed] = useState('');
+  if (!src || failed === src)
+    return (
+      <PosterFallback
+        className="fx-pick-poster"
+        film={{ title: film.title, posterPath: '' }}
+      />
+    );
+  return (
+    <img
+      src={src}
+      onError={() => setFailed(src)}
+      alt={`${film.title} poster`}
+      width={500}
+      height={750}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      className="fx-pick-poster"
+    />
+  );
+}
+function Metadata({ pick }: { pick: FlixiePick }) {
+  const count = pick.mediaCount ?? pick.films.length,
+    hasShows =
+      pick.hasShows ||
+      pick.films.some((film) => pickMediaKind(film) === 'show');
+  return (
+    <div className="fx-pick-meta">
+      {(pick.mediaCount ?? pick.films.length) > 0 && (
+        <span>
+          {pick.mediaCount ?? pick.films.length}{' '}
+          {hasShows
+            ? count === 1
+              ? 'title'
+              : 'titles'
+            : count === 1
+              ? 'film'
+              : 'films'}
+        </span>
+      )}
+      <span>{pick.readMinutes} min read</span>
+      {pick.spoilerFree && <span>Spoiler-free</span>}
+    </div>
+  );
+}
+export function PickCard({
+  pick,
+  eager = false,
+}: {
+  pick: FlixiePick;
+  eager?: boolean;
+}) {
+  return (
+    <article className="fx-pick-card">
+      {pickCoverFilms(pick).length > 0 && (
+        <div
+          className="fx-pick-card-art"
+          aria-label="A selection of titles in this pick"
+        >
+          {pickCoverFilms(pick).map((film) => (
+            <Poster key={film.id} film={film} eager={eager} />
+          ))}
+        </div>
+      )}
+      <div className="fx-pick-card-copy">
+        <h2>
+          <a href={pickPath(pick)}>{pick.title}</a>
+        </h2>
+        <p>{pick.deck}</p>
+        <Metadata pick={pick} />
+        <a className="fx-button fx-primary" href={pickPath(pick)}>
+          Read the picks <ArrowRight size={18} aria-hidden="true" />
+        </a>
+      </div>
+    </article>
+  );
+}
+export function PicksHomeSection() {
+  const result = usePublishedPicks();
+  const pick = result.items[0];
+  if (!pick) return null;
+  return (
+    <section
+      className="fx-picks-home fx-discovery-section"
+      aria-labelledby="flixie-picks-heading"
+    >
+      <div className="fx-discovery-heading">
+        <h2 id="flixie-picks-heading">Flixie Picks</h2>
+        <a href={picksPath}>
+          All picks <ArrowRight size={17} aria-hidden="true" />
+        </a>
+      </div>
+      <p className="fx-picks-home-intro">
+        Film lists for your next film night.
+      </p>
+      <PickCard pick={pick} />
+    </section>
+  );
+}
+
+export function PickArticle({ pick }: { pick: FlixiePick }) {
+  const accent =
+    pick.titleAccent && pick.title.endsWith(pick.titleAccent)
+      ? pick.titleAccent
+      : '';
+  return (
+    <article className="fx-pick-article">
+      <a href={picksPath} className="fx-picks-back">
+        <ArrowLeft size={18} aria-hidden="true" />
+        Flixie Picks
+      </a>
+      <header className="fx-pick-header">
+        <h1>
+          {accent ? (
+            <>
+              {pick.title.slice(0, -accent.length)}
+              <span>{accent}</span>
+            </>
+          ) : (
+            pick.title
+          )}
+        </h1>
+        <p className="fx-pick-deck">{pick.deck}</p>
+        <p className="fx-pick-byline">
+          By <strong>{pick.byline}</strong>
+        </p>
+        <Metadata pick={pick} />
+      </header>
+      {pick.films.length > 0 && (
+        <div className="fx-pick-ribbon" aria-label="Titles in this pick">
+          {pick.films.map((film) => (
+            <a
+              key={film.id}
+              href={pickMediaPath(film)}
+              aria-label={`View ${film.title}`}
+            >
+              <Poster film={film} eager />
+            </a>
+          ))}
+        </div>
+      )}
+      <div className="fx-pick-reading">
+        <div className="fx-pick-intro">
+          {pick.intro.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </div>
+        {pick.films.length > 0 && (
+          <details className="fx-pick-jump">
+            <summary>
+              Jump to a title
+              <ChevronDown size={18} aria-hidden="true" />
+            </summary>
+            <nav aria-label="Titles in this pick">
+              {pick.films.map((film) => (
+                <a
+                  key={film.id}
+                  href={`#pick-film-${film.id}`}
+                  onClick={(event) =>
+                    event.currentTarget
+                      .closest('details')
+                      ?.removeAttribute('open')
+                  }
+                >
+                  {film.title}
+                </a>
+              ))}
+            </nav>
+          </details>
+        )}
+        <div className="fx-pick-films">
+          {pick.films.map((film) => (
+            <section
+              className="fx-pick-film"
+              id={`pick-film-${film.id}`}
+              key={film.id}
+              aria-labelledby={`pick-${film.id}-title`}
+            >
+              <div className="fx-pick-film-heading">
+                <a
+                  className="fx-pick-poster-link"
+                  href={pickMediaPath(film)}
+                  aria-label={`View ${film.title}`}
+                >
+                  <Poster film={film} />
+                </a>
+                <div>
+                  <h2 id={`pick-${film.id}-title`}>
+                    <a href={pickMediaPath(film)}>{film.title}</a>
+                  </h2>
+                  <p className="fx-pick-year">{film.year}</p>
+                </div>
+              </div>
+              <div className="fx-pick-film-copy">
+                {film.paragraphs.map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+                <p className="fx-pick-cue" hidden={!film.cue}>
+                  <strong>
+                    {pick.cueLabel ??
+                      (pick.slug ===
+                      'films-that-hit-differently-the-second-time'
+                        ? 'On the rewatch'
+                        : 'Worth noticing')}
+                    :
+                  </strong>{' '}
+                  {film.cue}
+                </p>
+                <PickFilmActions
+                  film={film}
+                  returnTo={pickPath(pick) + `#pick-film-${film.id}`}
+                />
+                <a className="fx-picks-film-link" href={pickMediaPath(film)}>
+                  View {film.title}
+                  <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
+            </section>
+          ))}
+        </div>
+        <section className="fx-pick-close">
+          <h2>{pick.closingTitle}</h2>
+          <p>{pick.closing}</p>
+          <a href={picksPath} className="fx-picks-film-link">
+            All Flixie Picks
+            <ArrowRight size={17} aria-hidden="true" />
+          </a>
+        </section>
+        <details className="fx-pick-sources">
+          <summary>Title details &amp; artwork</summary>
+          <p>
+            Film and TV details come from Flixie’s catalogue. Reference links
+            and editorial observations are supplied by Flixie.
+          </p>
+          <ol>
+            {pick.films
+              .filter((film) => film.source?.startsWith('https://'))
+              .map((film) => (
+                <li key={film.id}>
+                  <a href={film.source} target="_blank" rel="noreferrer">
+                    {film.title}
+                  </a>
+                  {film.yearSource && (
+                    <>
+                      {' '}
+                      ·{' '}
+                      <a
+                        href={film.yearSource}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Production-year reference
+                      </a>
+                    </>
+                  )}
+                </li>
+              ))}
+          </ol>
+          {pick.films
+            .filter((film) => film.yearNote)
+            .map((film) => (
+              <p key={film.id}>{film.yearNote}</p>
+            ))}
+          <p>
+            Posters are promotional artwork shown in their original portrait
+            proportions.
+          </p>
+        </details>
+      </div>
+    </article>
+  );
+}
+
+export default function PicksPage({
+  pick: initial,
+  reader = false,
+}: {
+  pick?: FlixiePick;
+  reader?: boolean;
+}) {
+  const [slug, setSlug] = useState(initial?.slug);
+  const [indexPage, setIndexPage] = useState(1);
+  useEffect(() => {
+    if (reader) setSlug(window.location.pathname.split('/')[2]);
+  }, [reader]);
+  const article = Boolean(initial) || reader;
+  const result = usePublishedPicks(slug, initial, indexPage, article);
+  const pick = article ? result.items[0] : undefined;
+  const path = slug ? '/picks/' + slug : reader ? '/picks/read' : picksPath;
+  const page: PageId = initial
+    ? `pick-${initial.slug}`
+    : reader
+      ? 'pickReader'
+      : 'picks';
+  useEffect(() => {
+    if (pick) {
+      document.title = pick.title + ' | Flixie Picks';
+    }
+  }, [pick]);
+  return (
+    <div className="flixie-web">
+      <a className="fx-skip" href="#picks-main">
+        Skip to content
+      </a>
+      <PublicBrowseHeader returnTo={path} fullPageNavigation />
+      <main id="picks-main" className="fx-picks-main">
+        {result.error && (
+          <p className="fx-pick-action-error" role="alert">
+            {result.error}{' '}
+            <button className="fx-button" onClick={result.retry}>
+              Try again
+            </button>
+          </p>
+        )}
+        {article ? (
+          pick ? (
+            <PickActionsProvider>
+              <PickArticle pick={pick} />
+            </PickActionsProvider>
+          ) : result.loading ? (
+            <section>
+              <h1>Flixie Picks</h1>
+              <p role="status">Loading post…</p>
+            </section>
+          ) : (
+            <section>
+              <h1>Post unavailable</h1>
+              <p>
+                This post may have been archived or the link may have changed.
+              </p>
+              <a href="/picks">All Flixie Picks</a>
+            </section>
+          )
+        ) : (
+          <>
+            <h1>Flixie Picks</h1>
+            <p className="fx-picks-intro">
+              Film lists, double bills and a few reasons to press play.
+              Something good for your next film night.
+            </p>
+            <div className="fx-picks-index">
+              {result.items.map((item) => (
+                <PickCard key={item.slug} pick={item} eager />
+              ))}
+            </div>
+            {result.loading && <p role="status">Refreshing posts…</p>}
+            {!result.items.length && !result.loading && !result.error && (
+              <p>Our next Picks are on their way.</p>
+            )}
+            <nav aria-label="Post pages" className="fx-pick-pagination">
+              <button
+                className="fx-button"
+                disabled={indexPage === 1}
+                onClick={() => setIndexPage((value) => value - 1)}
+              >
+                Previous
+              </button>
+              <button className="fx-button" onClick={result.retry}>
+                Refresh posts
+              </button>
+              <button
+                className="fx-button"
+                disabled={!result.hasMore}
+                onClick={() => setIndexPage((value) => value + 1)}
+              >
+                Next
+              </button>
+            </nav>
+          </>
+        )}
+      </main>
+      <Footer year={new Date().getFullYear()} compact />
+      <WebsiteAnalyticsChoice page={page} inline />
+    </div>
+  );
+}

@@ -78,6 +78,13 @@
       "headers": {
         "X-Robots-Tag": "noindex"
       }
+    },
+    {
+      "route": "/picks/*",
+      "rewrite": "/picks-reader.html",
+      "headers": {
+        "X-Robots-Tag": "noindex"
+      }
     }
   ]
 }

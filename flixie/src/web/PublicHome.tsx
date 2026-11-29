@@ -10,6 +10,7 @@ import {discoveryCountries,discoveryCountry,discoverySnapshot,discoveryYear,stab
 import PublicBrowseHeader from './PublicBrowseHeader';
 import type {Film} from './models';
 import type {PageActions} from './pages';
+import {PicksHomeSection} from '../editorial/PicksPage';
 import {titlePath} from './routing';
 
 type Feed={data?:Film[];loading:boolean;error:string;retry:()=>void};
@@ -35,12 +36,13 @@ export function PublicHomeContent({movies=discoverySnapshot.movies,shows=discove
   useEffect(()=>setExpanded(false),[region]);
   const countryName=discoveryCountries.find(([id])=>id===region)?.[1]??'United Kingdom';
   return <>
-    <nav className="fx-discovery-nav" aria-label="Explore Flixie"><a href="/" aria-current="page">Home</a><a href="#public-films">Films</a><a href="#public-shows">TV shows</a><a href="#public-cinema">In cinemas</a><span/><a href="/features">Features</a><a href="/about">About Flixie</a></nav>
+    <nav className="fx-discovery-nav" aria-label="Explore Flixie"><a href="/" aria-current="page">Home</a><a href="#public-films">Films</a><a href="#public-shows">TV shows</a><a href="#public-cinema">In cinemas</a><a href="/picks">Flixie Picks</a><span/><a href="/features">Features</a><a href="/about">About Flixie</a></nav>
     <div className="fx-discovery-intro"><div><h1>Your next good watch.</h1><p>Explore films and TV. Keep a watchlist, remember what you loved and make film nights happen.</p><label className="fx-discovery-country"><Globe size={18} aria-hidden="true"/><span>Country</span><select aria-label="Browsing country" value={region} onChange={e=>onRegion?.(e.target.value)}>{discoveryCountries.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><p className="fx-discovery-note fx-discovery-country-status" role="status">{countryHint||"Choose a country for local films and cinema listings."}</p></div><div className="fx-discovery-join"><Link to={member?'/app':'/app/join?next=%2Fapp'} className="fx-button fx-primary">{member?'Your home':'Join Flixie'} <ArrowRight size={18} aria-hidden="true"/></Link><a href="/features" className="fx-text-button">See how it works</a></div></div>
     <section id="public-films" className="fx-discovery-section" aria-labelledby="public-films-heading"><div className="fx-discovery-heading"><h2 id="public-films-heading">Popular films</h2>{movies.length>6&&<button type="button" className="fx-text-button" aria-expanded={allFilms} onClick={()=>setAllFilms(value=>!value)}>{allFilms?'Show fewer films':'Explore films'} <ArrowRight size={17} aria-hidden="true"/></button>}</div>
       <p className="fx-discovery-note fx-discovery-region">Popular films for {countryName}</p><RefreshNote feed={movieFeed} label={`Popular films for ${countryName}`} showSaved={region===discoverySnapshot.region}/>
       {movies.length?<div className="fx-discovery-grid">{movies.slice(0,allFilms?12:6).map(f=><DiscoveryCard key={f.id} film={f} onSave={onSave}/>)}</div>:movieFeed?.loading?<Loading layout="discovery" label={`Loading popular films for ${countryName}…`}/>:!movieFeed?.error&&<p>No films are available right now.</p>}
     </section>
+    <PicksHomeSection/>
     <section id="public-cinema" className="fx-discovery-section" aria-labelledby="public-cinema-heading"><div className="fx-discovery-heading"><h2 id="public-cinema-heading">In cinemas</h2><span className="fx-discovery-note">{countryName}</span></div>
       {!cinema||cinema.loading?<Loading layout="cinema" label={`Checking cinema releases for ${countryName}…`}/>:cinema.error?<div className="fx-discovery-refresh" role="status"><span>Cinema releases could not be checked for {countryName}.</span><button type="button" className="fx-button" onClick={cinema.retry}>Try again</button></div>:!cinema.data?.length?<p className="fx-discovery-note">No current cinema releases are listed for {countryName}. Try another country.</p>:<>
         <div className="fx-discovery-cinema-list">{cinema.data.slice(0,expanded?12:3).map(f=><Link key={f.id} to={titlePath(f.id)} className="fx-discovery-cinema-card"><Poster film={f}/><span className="fx-discovery-cinema-copy"><strong>{f.title}</strong><span>{[discoveryYear(f.releaseDate),countryName].filter(Boolean).join(' · ')}</span><span className="fx-discovery-view">View film <ArrowUpRight size={16} aria-hidden="true"/></span></span></Link>)}</div>

@@ -1,4 +1,5 @@
 import { usePublicPageMetadata } from './publicPageMetadata';
+import {PicksHomeSection} from '../editorial/PicksPage';
 import { titleMetadata } from '../titleMetadata';
 import { relatedTitles } from '../relatedTitles';
 import { InitialTitle } from "./PublicTitleShell";
@@ -306,6 +307,7 @@ export function HomePage({
             <img src="/web/pip-hoodie.png" alt="Pip, Flixie’s mascot" />
           </section>
           </div>
+          <PicksHomeSection/>
         </div>
         <aside className="fx-rail">
           <section className="fx-rail-section">

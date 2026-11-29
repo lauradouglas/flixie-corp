@@ -1,0 +1,98 @@
+import catalog from './flixie-picks.json';
+
+export interface PickFilm {
+  id: string;
+  movieId?: number;
+  showId?: number;
+  mediaId?: number;
+  mediaKind?: 'movie' | 'show';
+  posterPath?: string;
+  title: string;
+  year: number | null;
+  poster?: string;
+  paragraphs: string[];
+  cue: string;
+  source: string;
+  yearSource?: string;
+  yearNote?: string;
+}
+export interface FlixiePick {
+  slug: string;
+  title: string;
+  deck: string;
+  titleAccent?: string;
+  cueLabel?: string;
+  mediaCount?: number;
+  hasShows?: boolean;
+  publishedAt?: string;
+  updatedAt?: string;
+  byline: string;
+  readMinutes: number;
+  spoilerFree: boolean;
+  coverFilmIds: string[];
+  intro: string[];
+  films: PickFilm[];
+  closingTitle: string;
+  closing: string;
+}
+
+// Build-time published snapshot for SEO. Live readers revalidate against the public API.
+export const flixiePicks: readonly FlixiePick[] = catalog.posts.map((post) => ({
+  ...post,
+  films: post.films.map((film) => ({
+    ...film,
+    mediaKind:
+      'mediaKind' in film && film.mediaKind === 'show'
+        ? ('show' as const)
+        : ('movie' as const),
+  })),
+}));
+export const picksPath = '/picks';
+export const pickPath = (pick: FlixiePick) => `${picksPath}/${pick.slug}`;
+export const pickMediaId = (film: PickFilm) =>
+  film.mediaId ?? film.movieId ?? film.showId ?? 0;
+export const pickMediaKind = (film: PickFilm) =>
+  film.mediaKind ?? (film.showId ? 'show' : 'movie');
+export const pickMediaPath = (film: PickFilm) =>
+  `/${pickMediaKind(film) === 'show' ? 'shows' : 'movies'}/${pickMediaId(film)}`;
+export const pickPosterPath = (film: PickFilm) =>
+  film.poster && /^[a-z0-9-]+\.jpg$/.test(film.poster)
+    ? `/picks/posters/${film.poster}`
+    : film.posterPath?.startsWith('https://')
+      ? film.posterPath
+      : /^\/[A-Za-z0-9_.-]+\.(jpg|png|webp)$/.test(film.posterPath ?? '')
+        ? `https://image.tmdb.org/t/p/w500${film.posterPath}`
+        : '';
+// Account editors use the shared media image resolver, which expects absolute
+// URLs for site-owned artwork rather than TMDB-relative paths.
+export const pickPosterUrl = (
+  film: PickFilm,
+  origin = 'https://www.flixie.co.uk'
+) => {
+  const path = pickPosterPath(film);
+  return path ? new URL(path, origin).href : '';
+};
+export const pickForPath = (path: string) =>
+  flixiePicks.find((pick) => pickPath(pick) === path.replace(/\/$/, ''));
+export const isPicksPath = (path: string) =>
+  path === picksPath || /^\/picks\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path);
+export const pickCoverFilms = (pick: FlixiePick) =>
+  pick.coverFilmIds
+    .map((id) => pick.films.find((film) => film.id === id)!)
+    .filter(Boolean);
+export const pickPages = Object.fromEntries(
+  flixiePicks.slice(0, 4).map((pick) => [
+    `pick-${pick.slug}`,
+    {
+      path: pickPath(pick),
+      title: `${pick.title} | Flixie Picks`,
+      description: pick.deck,
+      label: pick.title,
+    },
+  ])
+) as Record<
+  `pick-${string}`,
+  { path: string; title: string; description: string; label: string }
+>;
+export const isPickPage = (page: string) =>
+  page === 'picks' || page === 'pickReader' || page.startsWith('pick-');

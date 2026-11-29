@@ -53,6 +53,7 @@ export default function Footer({
             <a className="site-footer-link" href="/films">
               Films &amp; TV
             </a>
+            <a className="site-footer-link" href="/picks">Flixie Picks</a>
             <a className="site-footer-link" href="/app">
               Use Flixie on the web
             </a>

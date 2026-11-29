@@ -3,6 +3,7 @@ import { catalogPerson } from "./peopleCatalog";
 import { imageUrl } from "./web/models";
 import { featureContent, isFeaturePage } from "./featureContent";
 import { isIndexable, pages, site, type PageId } from "./site";
+import {flixiePicks, pickForPath, pickPath, pickPosterPath, pickMediaPath, pickMediaKind, isPickPage} from './editorial/flixiePicks';
 
 const escapeHtml = (value: string) =>
   value.replace(
@@ -16,6 +17,7 @@ export function renderHead(page: PageId) {
   const metadata = pages[page];
   const title = catalogTitle(page);
   const person = catalogPerson(page)?.person;
+  const pick = pickForPath(metadata.path);
   const url = site.origin + metadata.path;
   const image = site.origin + "/og/flixie-companion.png";
   const graph: Record<string, unknown>[] = [
@@ -68,6 +70,24 @@ export function renderHead(page: PageId) {
       about: { "@id": site.origin + "/#app" },
     },
   ];
+  if(isPickPage(page)){
+    if(pick){
+      graph.push({
+        '@type':'BlogPosting', '@id':url+'#article', headline:pick.title,
+        description:pick.deck, author:{'@id':site.origin+'/#organization'},
+        publisher:{'@id':site.origin+'/#organization'},
+        mainEntityOfPage:{'@id':url+'#webpage'}, inLanguage:'en-GB',
+        image:pick.films.map(film=>new URL(pickPosterPath(film),site.origin).href),
+        ...(pick.publishedAt?{datePublished:pick.publishedAt}:{}),...(pick.updatedAt?{dateModified:pick.updatedAt}:{}),
+      });
+      graph.find(entity=>entity['@type']==='WebPage')!.mainEntity={'@id':url+'#article'};
+    }else{
+      graph.find(entity=>entity['@type']==='WebPage')!['@type']='CollectionPage';
+    }
+    graph.push({'@type':'ItemList','@id':url+'#picks-list',itemListOrder:'https://schema.org/ItemListUnordered',
+      itemListElement:pick?pick.films.map((film,index)=>({'@type':'ListItem',position:index+1,item:{'@type':pickMediaKind(film)==='show'?'TVSeries':'Movie',name:film.title,url:site.origin+pickMediaPath(film)}})):
+        flixiePicks.map((item,index)=>({'@type':'ListItem',position:index+1,url:site.origin+pickPath(item),name:item.title}))});
+  }
   if (title) {
     const entity = {
       "@type": title.kind === "movie" ? "Movie" : "TVSeries",
@@ -106,7 +126,7 @@ export function renderHead(page: PageId) {
           name: "Home",
           item: site.origin + "/",
         },
-        ...(isFeaturePage(page)
+        ...(pick ? [{ '@type':'ListItem', position:2, name:'Flixie Picks', item:site.origin+'/picks' },{ '@type':'ListItem', position:3, name:pick.title, item:url }] : isFeaturePage(page)
           ? [
               {
                 "@type": "ListItem",

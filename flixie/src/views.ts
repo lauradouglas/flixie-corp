@@ -1,6 +1,8 @@
 import { createElement } from 'react';
 import { isFeaturePage } from './featureContent';
 import type { PageId } from './site';
+import {isPickPage, pickForPath} from './editorial/flixiePicks';
+import {pages} from './site';
 const views = {
   catalog: () => import('./components/CatalogView'),
   webApp: () => import('./web/WebApp'),
@@ -19,6 +21,7 @@ const views = {
   notFound: () => import('./components/NotFoundView'),
 };
 export async function loadView(page: PageId) {
+  if(isPickPage(page)){const {default:PicksPage}=await import('./editorial/PicksPage');return ()=>createElement(PicksPage,{pick:pickForPath(pages[page].path),reader:page==='pickReader'});}
   if (isFeaturePage(page)) { const { default: FeatureLandingView } = await import('./components/FeatureLandingView'); return () => createElement(FeatureLandingView, { page }); }
   if(page.startsWith('title-') || page.startsWith('person-'))return (await import('./components/MediaShareView')).default;
   return (await views[page as keyof typeof views]()).default;
