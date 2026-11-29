@@ -27,7 +27,7 @@ export class OAuthProvider{}
 export class GoogleAuthProvider{}
 `;
 let sequence = 0;
-async function fixture({ member = true, index = false, deferProfile = false } = {}) {
+async function fixture({ member = true, index = false, deferProfile = false, deferRatings = false } = {}) {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://www.flixie.co.uk/picks' });
   const originalFetch = globalThis.fetch;
   Object.assign(globalThis, {
@@ -57,6 +57,8 @@ async function fixture({ member = true, index = false, deferProfile = false } = 
   let profileCalls = 0, saves = 0, saved = false, score = 6, ratingReads = 0;
   let releaseProfile = () => {};
   const profileReady = deferProfile ? new Promise<void>(resolve => { releaseProfile = resolve; }) : Promise.resolve();
+  let releaseRatings = () => {};
+  const ratingsReady = deferRatings ? new Promise<void>(resolve => { releaseRatings = resolve; }) : Promise.resolve();
   globalThis.fetch = async (input, options) => {
     const url = new URL(String(input));
     if (url.pathname.startsWith('/picks')) return Response.json(url.pathname === '/picks' ? { items: [post], hasMore: false } : post);
@@ -68,6 +70,7 @@ async function fixture({ member = true, index = false, deferProfile = false } = 
     }
     if (url.pathname === '/users/me/picks/' + post.slug + '/ratings') {
       ratingReads++;
+      await ratingsReady;
       return Response.json({ 'movie:329865': score, 'show:11324': 4 });
     }
     if (url.pathname === '/users/fixture-reader/movie/watches') {
@@ -91,13 +94,14 @@ async function fixture({ member = true, index = false, deferProfile = false } = 
   return {
     dom, runtime, ratingReads: () => ratingReads, profileCalls: () => profileCalls, saves: () => saves,
     header: () => dom.window.document.querySelector('header.fx-top')!,
+    async releaseRatings() { await act(async () => releaseRatings()); },
     async releaseProfile() { await act(async () => releaseProfile()); },
     async refresh() { await act(async () => root.unmount()); root = createRoot(dom.window.document.getElementById('root')!); await render(); },
     async click(label: string) { await act(async () => {
       const button = [...dom.window.document.querySelectorAll<HTMLButtonElement>('button')].find(node => node.getAttribute('aria-label') === label);
       assert(button, 'Missing action: ' + label); assert.equal(button.disabled, false); button.click();
     }); },
-    async close() { releaseProfile(); await act(async () => root.unmount()); dom.window.close(); globalThis.fetch = originalFetch; await unlink(file); },
+    async close() { releaseRatings(); releaseProfile(); await act(async () => root.unmount()); dom.window.close(); globalThis.fetch = originalFetch; await unlink(file); },
   };
 }
 
@@ -176,5 +180,17 @@ test('the article shows distinct personal and founder scores, saves a new rating
     assert.match(arrival().textContent!, /Flixie Founder 8\/10/);
     assert.doesNotMatch(arrival().textContent!, /Your rating|In Watchlist/);
     assert.match(arrival().textContent!, /Rate & review/);
+  } finally { await f.close(); }
+});
+
+
+test('signing in to rate from the article restores the saved score before opening the film form', async () => {
+  const f = await fixture({ member: false, deferRatings: true });
+  try {
+    await f.click('Rate and review Arrival');
+    await act(async () => f.runtime.control.restore(true));
+    assert.equal(f.dom.window.document.querySelector('#fx-rating-6'), null);
+    await f.releaseRatings();
+    assert.equal(f.dom.window.document.querySelector<HTMLInputElement>('#fx-rating-6')?.checked, true);
   } finally { await f.close(); }
 });

@@ -194,6 +194,8 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
                 setNotice('Your changes have been saved');
               }}
             />
+          ) : ratings.loading ? (
+            <p role="status">Loading your rating…</p>
           ) : (
             <WatchLog
               key={`${owner}:${active.film.id}`}

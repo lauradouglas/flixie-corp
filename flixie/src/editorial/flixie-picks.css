@@ -70,3 +70,7 @@
 .fx-pick-poster-link{display:block;width:100%}
 .fx-pick-poster-link .fx-pick-poster{width:100%;height:auto}
 .fx-pick-action-error{color:var(--fx-ink);padding:16px;background:var(--fx-surface)}
+@media(max-width:359px){
+  .flixie-web .fx-pick-film-actions{gap:6px}
+  .flixie-web .fx-pick-film-actions .fx-button{padding-inline:5px;gap:4px}
+}
