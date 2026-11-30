@@ -14,7 +14,9 @@ const typographyQa = import.meta.env.DEV
   : Promise.resolve();
 Promise.all([loadView(page), typographyQa]).then(([View]) => {
   const app = <StrictMode><App page={page} year={year} View={View} /></StrictMode>;
-  if (root.dataset.prerendered === 'true') hydrateRoot(root, app);
+  // A just-published article can reach the custom 404 document before the next
+  // static release. The existing live reader should mount on that URL.
+  if (root.dataset.prerendered === 'true' && (!root.dataset.page || root.dataset.page === page)) hydrateRoot(root, app);
   else createRoot(root).render(app);
 }).catch(() => {
   // Preserve prerendered public content when a view chunk cannot be downloaded.

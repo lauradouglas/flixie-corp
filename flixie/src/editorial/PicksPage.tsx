@@ -114,7 +114,7 @@ export function PicksHomeSection() {
         </a>
       </div>
       <p className="fx-picks-home-intro">
-        Film lists for your next film night.
+        Cinema releases and film guides for your next film night.
       </p>
       <PickCard pick={pick} />
     </section>
@@ -365,8 +365,7 @@ export default function PicksPage({
           <>
             <h1>Flixie Picks</h1>
             <p className="fx-picks-intro">
-              Film lists, double bills and a few reasons to press play.
-              Something good for your next film night.
+              What’s coming to UK cinemas, films worth a second watch and double bills to save for later.
             </p>
             <div className="fx-picks-index">
               {result.items.map((item) => (

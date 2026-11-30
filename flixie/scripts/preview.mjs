@@ -1,6 +1,6 @@
 // Local preview of this project's exact static routes; Azure staging remains the authority.
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -27,8 +27,14 @@ export async function createPreviewServer() {
         return response.end(request.method === 'HEAD' ? undefined : body);
       }
       const resource = route?.rewrite || (pathname === '/' ? '/index.html' : pathname);
-      const file = resolve(root, '.' + resource);
+      let file = resolve(root, '.' + resource);
       if (!file.startsWith(root + sep)) throw new Error('Invalid path');
+      if (!route?.rewrite && (await stat(file)).isDirectory()) file = resolve(file, 'index.html');
+      if (!route && config.trailingSlash === 'never' && pathname.endsWith('/index.html')) {
+        await stat(file);
+        response.writeHead(301, { Location: pathname.slice(0, -'/index.html'.length) + url.search });
+        return response.end();
+      }
       const body = await readFile(file);
       response.writeHead(route?.statusCode || 200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream', ...config.globalHeaders, ...route?.headers });
       response.end(request.method === 'HEAD' ? undefined : body);

@@ -77,7 +77,7 @@ export function renderHead(page: PageId) {
         description:pick.deck, author:{'@id':site.origin+'/#organization'},
         publisher:{'@id':site.origin+'/#organization'},
         mainEntityOfPage:{'@id':url+'#webpage'}, inLanguage:'en-GB',
-        image:pick.films.map(film=>new URL(pickPosterPath(film),site.origin).href),
+        image:pick.films.map(pickPosterPath).filter(Boolean).map(path=>new URL(path,site.origin).href),
         ...(pick.publishedAt?{datePublished:pick.publishedAt}:{}),...(pick.updatedAt?{dateModified:pick.updatedAt}:{}),
       });
       graph.find(entity=>entity['@type']==='WebPage')!.mainEntity={'@id':url+'#article'};
@@ -173,7 +173,7 @@ export function renderHead(page: PageId) {
   // Private invitations and error responses have no public canonical/entity graph.
   if (isIndexable(page)) tags.push(`<link rel="canonical" href="${url}">`);
   for (const [property, value] of Object.entries({
-    "og:type": "website",
+    "og:type": pick ? "article" : "website",
     "og:site_name": site.name,
     "og:locale": "en_GB",
     "og:title": metadata.title,

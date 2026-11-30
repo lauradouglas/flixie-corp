@@ -18,8 +18,8 @@ const basePages = {
   pickReader: {path:'/picks-reader',title:'Flixie Picks',description:'Read a Flixie Pick.',label:'Flixie Picks',noindex:true},
   picks: {
     path: '/picks',
-    title: 'Flixie Picks: Film Lists & Rewatch Guides',
-    description: 'Film lists, double bills and spoiler-free rewatch guides from Flixie. Find something good for your next film night.',
+    title: 'Flixie Picks | UK Cinema Releases, Film Lists & Guides',
+    description: 'Find out what’s coming to UK cinemas, plan a double bill or revisit a favourite with Flixie’s spoiler-free film guides.',
     label: 'Flixie Picks',
   },
   personShare: {

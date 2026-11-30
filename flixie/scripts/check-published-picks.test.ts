@@ -76,7 +76,7 @@ test('same-number movie and show references link to their own media; API posters
 });
 
 
-test('hosting serves poster files before the new-post reader fallback', () => {
+test('hosting serves physical posts and original posters without a blanket noindex rewrite', () => {
   const config = JSON.parse(readFileSync(new URL('../public/staticwebapp.config.json', import.meta.url), 'utf8')) as {routes: Array<{route: string; rewrite?: string; headers?: Record<string, string>}>};
   const firstMatch = (path: string) => config.routes.find(rule => rule.route.endsWith('*') ? path.startsWith(rule.route.slice(0, -1)) : path === rule.route);
   for (const film of flixiePicks[0].films) {
@@ -84,6 +84,6 @@ test('hosting serves poster files before the new-post reader fallback', () => {
     assert.equal(rule?.route, '/picks/posters/*');
     assert.equal(rule?.rewrite, undefined, 'Poster artwork must stay an image response');
   }
-  assert.equal(firstMatch('/picks/brand-new-post')?.rewrite, '/picks-reader.html');
-  assert.equal(firstMatch('/picks/brand-new-post')?.headers?.['X-Robots-Tag'], 'noindex');
+  assert.equal(firstMatch('/picks/brand-new-post'), undefined);
+  assert.equal(config.routes.some(rule => rule.route === '/picks/*'), false);
 });
