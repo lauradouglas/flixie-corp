@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile, access, readdir } from 'node:fs/promises';
-import { pages, site, isIndexable } from '../.ssr/entry-server.js';
+import { pages, site, isIndexable, flixiePicks } from '../.ssr/entry-server.js';
 
 const config = JSON.parse(await readFile('dist/staticwebapp.config.json', 'utf8'));
 assert.equal(config.navigationFallback, undefined, 'Unknown paths must not become the homepage');
@@ -18,7 +18,7 @@ assert.deepEqual(listed, Object.keys(pages).filter(isIndexable).map(key => site.
 assert.match(await readFile('dist/robots.txt', 'utf8'), /Sitemap: https:\/\/www\.flixie\.co\.uk\/sitemap\.xml/);
 const documents = new Map();
 for (const [key, page] of Object.entries(pages)) {
-  const file = key === 'home' ? 'index.html' : `${page.path.slice(1)}.html`;
+  const file = key === 'home' ? 'index.html' : page.path.slice(1) + (key.startsWith('pick-') ? '/index.html' : '.html');
   const html = await readFile(`dist/${file}`, 'utf8');
   documents.set(page.path, html);
   if (['home','webApp','mediaShare','personShare'].includes(key) || key.startsWith('title-') || key.startsWith('person-')) {
@@ -68,6 +68,8 @@ for (const [key, page] of Object.entries(pages)) {
     if (key === 'notFound') {
       assert.equal(rule.statusCode, 404);
       assert.equal(rule.rewrite, undefined);
+    } else if (key.startsWith('pick-')) {
+      assert.equal(rule, undefined, 'Azure serves the article directory at its canonical URL');
     } else {
       assert.equal(rule.rewrite, `/${file}`);
     }
@@ -76,6 +78,18 @@ for (const [key, page] of Object.entries(pages)) {
   for (const match of html.matchAll(/(?:src|href)="(\/(?:assets|images)\/[^"?#]+)"/g)) await access(`dist${match[1]}`);
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
   assert.equal(new Set(ids).size, ids.length, `${key}: duplicate element IDs`);
+}
+for (const pick of flixiePicks) {
+  const path = '/picks/' + pick.slug;
+  const html = documents.get(path);
+  const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'];
+  const article = graph.find(entity => entity['@type'] === 'BlogPosting');
+  assert.match(html, /property="og:type" content="article"/);
+  assert.equal(article.headline, pick.title);
+  assert.equal(article.dateModified, pick.updatedAt);
+  assert.equal(article.datePublished, pick.publishedAt);
+  assert.ok(documents.get('/picks').includes('href="' + path + '"'), 'Hub must link to ' + path);
+  assert.ok(sitemap.includes('<loc>' + site.origin + path + '</loc><lastmod>' + new Date(pick.updatedAt ?? pick.publishedAt).toISOString() + '</lastmod>'));
 }
 // Every indexed title is reachable from real server-rendered browse links.
 const catalogHtml=documents.get('/films');

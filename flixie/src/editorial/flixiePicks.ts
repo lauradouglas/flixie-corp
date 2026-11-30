@@ -82,7 +82,7 @@ export const pickCoverFilms = (pick: FlixiePick) =>
     .map((id) => pick.films.find((film) => film.id === id)!)
     .filter(Boolean);
 export const pickPages = Object.fromEntries(
-  flixiePicks.slice(0, 4).map((pick) => [
+  flixiePicks.map((pick) => [
     `pick-${pick.slug}`,
     {
       path: pickPath(pick),

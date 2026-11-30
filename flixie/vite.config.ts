@@ -3,12 +3,15 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
+        ...(command === 'build' ? {
+          './flixie-picks.json': path.resolve(__dirname, '.generated/published-picks.json'),
+        } : {}),
       },
     },
     server: {

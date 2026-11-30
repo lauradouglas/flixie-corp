@@ -84,13 +84,6 @@
       "allowedRoles": [
         "anonymous"
       ]
-    },
-    {
-      "route": "/picks/*",
-      "rewrite": "/picks-reader.html",
-      "headers": {
-        "X-Robots-Tag": "noindex"
-      }
     }
   ]
 }

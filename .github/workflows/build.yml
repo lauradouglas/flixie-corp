@@ -8,6 +8,8 @@ on:
     types: [opened, synchronize, reopened, closed]
     branches:
       - main
+  schedule:
+    - cron: '37 * * * *'
   workflow_dispatch:
     inputs:
       notify_slack:
@@ -16,8 +18,26 @@ on:
         default: false
 
 jobs:
+  editorial_changes:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.compare.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: compare
+        name: Compare published articles with the live sitemap
+        run: node flixie/scripts/sync-picks.mjs --check-live >> "$GITHUB_OUTPUT"
+
   build_and_deploy_job:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action != 'closed')
+    needs: editorial_changes
+    if: >-
+      always() && !cancelled() &&
+      (needs.editorial_changes.outputs.changed == 'true' ||
+      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.action != 'closed'))
     runs-on: ubuntu-latest
     name: Build and Deploy Job
     concurrency:
@@ -104,7 +124,7 @@ jobs:
 
   notify_slack:
     needs: build_and_deploy_job
-    if: always() && github.ref == 'refs/heads/main' && (vars.SLACK_RELEASE_NOTIFICATIONS_ENABLED == 'true' || (github.event_name == 'workflow_dispatch' && inputs.notify_slack == true))
+    if: always() && github.event_name != 'schedule' && github.ref == 'refs/heads/main' && (vars.SLACK_RELEASE_NOTIFICATIONS_ENABLED == 'true' || (github.event_name == 'workflow_dispatch' && inputs.notify_slack == true))
     runs-on: ubuntu-latest
     permissions:
       contents: read

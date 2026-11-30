@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { pages, isIndexable } from '../.ssr/entry-server.js';
+import { pages, isIndexable, flixiePicks } from '../.ssr/entry-server.js';
 import { createPreviewServer } from './preview.mjs';
 const server = await createPreviewServer();
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -64,7 +64,17 @@ try {
     assert.equal(response.status, 301);
     assert.equal(response.headers.get('location'), path);
   }
-  for (const path of ['/not-a-real-page', '/missing.js', '/404']) {
+  for (const pick of flixiePicks) {
+    const path = '/picks/' + pick.slug;
+    const response = await fetch(base + path, { redirect: 'manual' });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-robots-tag'), null);
+    assert.match(await response.text(), /"@type":"BlogPosting"/);
+    const alias = await fetch(base + path + '/index.html', {redirect:'manual'});
+    assert.equal(alias.status, 301);
+    assert.equal(alias.headers.get('location'), path);
+  }
+  for (const path of ['/not-a-real-page', '/picks/no-such-editorial-post', '/missing.js', '/404']) {
     const response = await fetch(base + path);
     assert.equal(response.status, 404, path);
     assert.match(await response.text(), /This page could not be found/);

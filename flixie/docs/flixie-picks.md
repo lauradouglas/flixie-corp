@@ -11,19 +11,23 @@ API without deleting the writing. The approved rewatch post is the first entry.
 `src/editorial/publishedPicks.ts` reads anonymous `/picks?page=1` summaries and
 `/picks/:slug` details. Browser refreshes bypass stale browser response caches;
 an authoritative 404 removes an old article instead of reviving bundled content.
-Readers support new slugs immediately through the shared noindex reader; no
-website rebuild or app-source change is needed for public API availability.
+Readers open newly published posts through the live API. Every published article
+also gets a static HTML document at its canonical URL on the next website build.
+Azure serves `picks/<slug>/index.html` directly. The initial HTML includes the
+article, film links, publication dates, canonical URL and BlogPosting metadata.
+The hub links to the articles, and the sitemap records the last publication edit.
 
-`scripts/sync-picks.mjs` runs before builds and refreshes the checked-in published
-snapshot from the public API. Set FLIXIE_PICKS_API_URL=http://127.0.0.1:3000 for
-local builds. API failure preserves the prior snapshot and prints a warning;
-authoritative empty results remove old entries. Four recent posts receive full
-prerendered BlogPosting pages and actual publication dates within Azure Free's
-routing budget. Other post slugs use the live reader. Full static content and
-search metadata reflect the last website build, including after edits/archive;
-automatic rebuild-on-publish is not configured. Plan a normal website build when
-updating crawler-visible content. Generic unknown/new paths return a200/noindex
-shell, while the public API returns genuine404 for unpublished/archived slugs.
+The production workflow checks the public feed against the deployed sitemap
+hourly. It rebuilds for additions, publication changes and withdrawals. A failed
+API read stops a production build before deployment. Development builds can
+reuse the last local snapshot or the checked-in fixture. Generated data lives
+under `.generated/` so publishing an article does not modify a tracked file
+during the weekly movie catalogue refresh.
+
+Between publication and the static update, an unbuilt URL can return the custom
+404 document. The browser still opens the live article through the public reader.
+After the website refresh, archived and unknown slugs return 404 and are absent
+from the sitemap. Google determines when to crawl and index a published URL.
 
 The app's old JSON is a provenance/test fixture, not the content authority. The
 eight approved full posters remain under public/picks/posters; existing post
