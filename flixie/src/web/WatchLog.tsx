@@ -7,12 +7,14 @@ import { errorMessage } from "./hooks";
 import type { Film } from "./models";
 import { navigate } from "./routing";
 import { saveWatchDraft, WatchDraftError, type WatchDraft, type WatchCheckpoint } from "./watchLogSubmission";
+import { WatchRatingOptions } from "./WatchRatingOptions";
+import { WatchCompanions } from "./WatchCompanions";
+import { localCalendarDay } from "./watchPlanCreation";
 import "./watch-log.css";
 
 function initialDraft(initialRating?: number): WatchDraft {
-  const now = new Date();
   return {
-    date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
+    date: localCalendarDay(), noDate: false, companions: [], externalName: "",
     rating: initialRating ?? null, recommended: null, notes: "", cinema: false,
     reviewTitle: "", reviewBody: "", spoilers: false, includeReview: true,
   };
@@ -26,7 +28,7 @@ export function WatchLog({ film, initialRating, onClose, onSaved }: {
 }) {
   const { api, user } = useSession();
   const [draft, setDraft] = useState(() => initialDraft(initialRating));
-  const [checkpoint] = useState<WatchCheckpoint>(() => ({ actorUid: user?.externalId ?? "", owner: user?.id ?? "", movieId: film.id, watchEntryId: null }));
+  const [checkpoint] = useState<WatchCheckpoint>(() => ({ draftId: crypto.randomUUID(), actorUid: user?.externalId ?? "", owner: user?.id ?? "", movieId: film.id, watchEntryId: null }));
   const [busy, setBusy] = useState(false), [watchSaved, setWatchSaved] = useState(false);
   const [uncertain, setUncertain] = useState(false), [error, setError] = useState("");
   const [invalidField, setInvalidField] = useState("");
@@ -77,18 +79,16 @@ export function WatchLog({ film, initialRating, onClose, onSaved }: {
         <fieldset className="fx-watch-entry" disabled={busy || watchSaved || uncertain}>
           <legend>Watch entry</legend>
           <div className="fx-watch-date">
-            <label htmlFor="fx-watch-date">Watched on</label>
-            <input id="fx-watch-date" type="date" value={draft.date} onChange={e => change("date", e.target.value)} required />
+            <span>Watched on</span>
+            <div className="fx-watch-date-options">
+              <label className="fx-watch-check"><input type="checkbox" checked={draft.noDate} onChange={e => change("noDate", e.target.checked)} />No date</label>
+              {!draft.noDate && <input id="fx-watch-date" aria-label="Watched on" type="date" max={localCalendarDay()} value={draft.date} onChange={e => change("date", e.target.value)} />}
+            </div>
           </div>
           <fieldset className="fx-watch-rating">
             <legend>Your rating</legend>
             <output className="fx-watch-score" aria-live="polite" aria-label={draft.rating ? `${draft.rating} out of 10` : "No rating"}>{draft.rating ?? "—"}<small>/10</small></output>
-            <div className="fx-watch-rating-grid">
-              {Array.from({ length: 10 }, (_, index) => index + 1).map(value => <label key={value} className="fx-watch-rating-option">
-                <input id={`fx-rating-${value}`} type="radio" name="watch-rating" value={value} checked={draft.rating === value} onChange={() => change("rating", value)} aria-label={`Rate ${value} out of 10`} />
-                <span>{value}</span>
-              </label>)}
-            </div>
+            <WatchRatingOptions name="watch-rating" rating={draft.rating} onChange={value => change("rating", value)} />
             <div className="fx-watch-scale"><span>Not for me</span><button className="fx-text-button" type="button" onClick={() => change("rating", null)}>Clear rating</button><span>Loved it</span></div>
           </fieldset>
           <div className="fx-watch-recommend">
@@ -99,10 +99,12 @@ export function WatchLog({ film, initialRating, onClose, onSaved }: {
             </div>
           </div>
           <label className="fx-watch-check fx-watch-cinema"><input type="checkbox" checked={draft.cinema} onChange={e => change("cinema", e.target.checked)} />Watched at the cinema</label>
+          <WatchCompanions selected={draft.companions} externalName={draft.externalName}
+            onChange={(companions, externalName) => setDraft(previous => ({ ...previous, companions, externalName }))} />
           <details className="fx-watch-private">
             <summary><LockKeyhole size={16} aria-hidden="true" />Add a private diary note<ChevronDown size={16} aria-hidden="true" /></summary>
             <label className="fx-sr-only" htmlFor="fx-watch-notes">Private diary note</label>
-            <textarea id="fx-watch-notes" value={draft.notes} onChange={e => change("notes", e.target.value)} maxLength={2000} rows={3} placeholder="Who you watched with, where you were…" />
+            <textarea id="fx-watch-notes" value={draft.notes} onChange={e => change("notes", e.target.value)} maxLength={2000} rows={3} placeholder="What do you want to remember?" />
             <p>Only you can see this note.</p>
           </details>
         </fieldset>

@@ -1,7 +1,12 @@
 import { FlixieApi, type MovieWatchInput, type MovieReviewInput } from "./api";
 
+import { localCalendarDay } from "./watchPlanCreation";
+
 export interface WatchDraft {
   date: string;
+  noDate: boolean;
+  companions: string[];
+  externalName: string;
   rating: number | null;
   recommended: boolean | null;
   notes: string;
@@ -12,6 +17,7 @@ export interface WatchDraft {
   includeReview: boolean;
 }
 export interface WatchCheckpoint {
+  draftId: string;
   actorUid: string;
   owner: string;
   movieId: number;
@@ -24,12 +30,16 @@ export function prepareWatchDraft(movieId: number, draft: WatchDraft): {
   watch: MovieWatchInput;
   review: MovieReviewInput | null;
 } {
-  const watchedAt = new Date(draft.date + "T12:00:00");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date) || Number.isNaN(watchedAt.getTime()) ||
-      watchedAt.getFullYear() !== Number(draft.date.slice(0, 4)) ||
-      watchedAt.getMonth() + 1 !== Number(draft.date.slice(5, 7)) ||
-      watchedAt.getDate() !== Number(draft.date.slice(8)))
-    throw new WatchDraftError("Choose a valid watch date.", "fx-watch-date");
+  let watchedAt: string | null = null;
+  if (!draft.noDate) {
+    const now = new Date();
+    const date = new Date(draft.date + "T12:00:00");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date) || !Number.isFinite(date.getTime()) || localCalendarDay(date) !== draft.date)
+      throw new WatchDraftError("Choose a watch date or select No date.", "fx-watch-date");
+    if (draft.date > localCalendarDay(now))
+      throw new WatchDraftError("Choose today or an earlier date.", "fx-watch-date");
+    watchedAt = new Date(Math.min(date.getTime(), now.getTime())).toISOString();
+  }
   if (draft.rating !== null && (!Number.isInteger(draft.rating) || draft.rating < 1 || draft.rating > 10))
     throw new WatchDraftError("Choose a rating between 1 and 10.", "fx-rating-1");
   if (draft.notes.length > 2000) throw new WatchDraftError("Keep your private note under 2,000 characters.", "fx-watch-notes");
@@ -44,7 +54,10 @@ export function prepareWatchDraft(movieId: number, draft: WatchDraft): {
     review = { title, body, rating: draft.rating, recommended: draft.recommended, containsSpoilers: draft.spoilers };
   }
   return {
-    watch: { movieId, watchedAt: watchedAt.toISOString(), rating: draft.rating, recommended: draft.recommended, notes: draft.notes, watchedAtCinema: draft.cinema },
+    watch: { movieId, watchedAt, rating: draft.rating, recommended: draft.recommended, notes: draft.notes, watchedAtCinema: draft.cinema,
+      ...(draft.companions.length ? { companionIds: draft.companions } : {}),
+      ...(draft.externalName.trim() ? { externalCompanionName: draft.externalName.trim() } : {}),
+    },
     review,
   };
 }
@@ -59,7 +72,7 @@ export async function saveWatchDraft(
   const { watch, review } = prepareWatchDraft(checkpoint.movieId, draft);
   api.assertIdentity(checkpoint.actorUid);
   if (!checkpoint.watchEntryId) {
-    const receipt = await api.log(checkpoint.owner, watch);
+    const receipt = await api.log(checkpoint.owner, watch, checkpoint.draftId);
     checkpoint.watchEntryId = receipt.id;
     onWatchSaved();
   }

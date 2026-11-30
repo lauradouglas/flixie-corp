@@ -19,6 +19,8 @@ import {
   number,
   pick,
   plan,
+  person,
+  type Person,
   review,
   text,
   watchlist,
@@ -46,9 +48,22 @@ export interface Identity {
   uid: string;
   token(force?: boolean): Promise<string>;
 }
+export interface PickWatchMemory {
+  watchedAt: string | null;
+  watchedAtCinema: boolean;
+  notes: string;
+  companions: Person[];
+  externalName: string;
+}
+export interface PickReaderDetails {
+  ratings: Record<string, number>;
+  watches: Record<string, PickWatchMemory>;
+}
 export interface MovieWatchInput {
   movieId: number;
-  watchedAt: string;
+  watchedAt: string | null;
+  companionIds?: string[];
+  externalCompanionName?: string;
   rating: number | null;
   recommended: boolean | null;
   notes: string;
@@ -316,19 +331,35 @@ export class FlixieApi {
       directors: directorPeople(raw),
     };
   }
-  async pickRatings(uid: string, slug: string, signal?: AbortSignal): Promise<Record<string, number>> {
+  async pickReaderDetails(uid: string, slug: string, signal?: AbortSignal): Promise<PickReaderDetails> {
     this.assertIdentity(uid);
-    const raw = await this.request(`/users/me/picks/${encodeURIComponent(slug)}/ratings`, { signal });
+    const raw = await this.request(`/users/me/picks/${encodeURIComponent(slug)}/ratings?include=latest-watch`, { signal });
     this.assertIdentity(uid);
     if (!raw || typeof raw !== 'object' || Array.isArray(raw))
       throw new ApiError('Your ratings could not be loaded.');
     const scores: Record<string, number> = {};
-    for (const [key, value] of Object.entries(raw)) {
+    for (const [key, value] of Object.entries('ratings' in raw ? object(raw.ratings) : raw)) {
       if (!/^(movie|show):[1-9]\d*$/.test(key) || typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 10)
         throw new ApiError('Your ratings could not be loaded.');
       scores[key] = value;
     }
-    return scores;
+    const watches: Record<string, PickWatchMemory> = {};
+    for (const [key, value] of Object.entries(object(object(raw).watches))) {
+      if (!/^movie:[1-9]\d*$/.test(key) || !value || typeof value !== 'object') continue;
+      const entry = object(value);
+      watches[key] = {
+        watchedAt: text(entry.watchedAt) || null, watchedAtCinema: entry.watchedAtCinema === true,
+        notes: text(entry.notes), externalName: text(entry.externalName),
+        companions: list(entry.companions).map(person).filter(friend => friend.id),
+      };
+    }
+    return { ratings: scores, watches };
+  }
+  async watchCompanionChoices(uid: string, owner: string, signal: AbortSignal) {
+    this.assertIdentity(uid);
+    const raw = object(await this.request(`/friends/${encodeURIComponent(owner)}`, { signal }));
+    this.assertIdentity(uid);
+    return list(raw.friendships).map(row => person(object(row).friend)).filter(friend => friend.id && friend.id !== owner);
   }
   async movieRating(uid: string, ownerId: string, movieId: number, signal?: AbortSignal): Promise<number | null> {
     this.assertIdentity(uid);
@@ -492,10 +523,11 @@ export class FlixieApi {
   async log(
     owner: string,
     input: MovieWatchInput,
+    draftId: string,
   ) {
-    const raw = object(await this.request(`/users/${encodeURIComponent(owner)}/movie/watches`, {
+    const raw = object(await this.request("/watch-requests/log-watch", {
       method: "POST",
-      body: input,
+      body: { ...input, draftId, userId: owner },
     }));
     if (!text(raw.id)) throw new ApiError("We could not confirm the saved watch. Check your diary before logging again.", 0, "WATCH_RECEIPT_MISSING");
     return { id: text(raw.id) };

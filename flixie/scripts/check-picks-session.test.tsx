@@ -55,6 +55,8 @@ async function fixture({ member = true, index = false, deferProfile = false, def
   const post = { ...initial, films: initial.films.map((film, index) => ({ ...film, founderRating: index === 0 ? 8 : null })) };
   dom.window.history.replaceState(null, '', index ? '/picks' : '/picks/' + post.slug);
   let profileCalls = 0, saves = 0, saved = false, score = 6, ratingReads = 0;
+  const companion = { id: 'fixture-sam', username: 'Sam', avatar: {}, profileBadges: [{ badge: 'BORDER_CHRISTMAS_LIGHTS' }] };
+  let latestWatch = { watchedAt: '2026-11-15T12:00:00Z' as string | null, watchedAtCinema: true, notes: 'That last scene.', companions: [companion], externalName: null };
   let releaseProfile = () => {};
   const profileReady = deferProfile ? new Promise<void>(resolve => { releaseProfile = resolve; }) : Promise.resolve();
   let releaseRatings = () => {};
@@ -71,11 +73,15 @@ async function fixture({ member = true, index = false, deferProfile = false, def
     if (url.pathname === '/users/me/picks/' + post.slug + '/ratings') {
       ratingReads++;
       await ratingsReady;
-      return Response.json({ 'movie:329865': score, 'show:11324': 4 });
+      assert.equal(url.searchParams.get('include'), 'latest-watch');
+      return Response.json({ ratings: { 'movie:329865': score, 'show:11324': 4 }, watches: { 'movie:329865': latestWatch } });
     }
-    if (url.pathname === '/users/fixture-reader/movie/watches') {
+    if (url.pathname === '/friends/fixture-reader') return Response.json({ friendships: [{ friend: companion }], pendingFriends: [{ friend: { id: 'pending', username: 'Pending' } }] });
+    if (url.pathname === '/watch-requests/log-watch') {
       assert.equal(options?.method, 'POST');
-      score = JSON.parse(String(options.body)).rating;
+      const body = JSON.parse(String(options.body));
+      score = body.rating;
+      latestWatch = { watchedAt: body.watchedAt, watchedAtCinema: body.watchedAtCinema, notes: body.notes, companions: body.companionIds?.includes(companion.id) ? [companion] : [], externalName: body.externalCompanionName ?? null };
       return Response.json({ id: 'fictional-watch' });
     }
     if (url.pathname === '/users/fixture-reader/watchlists') return Response.json({ movieWatchlist: saved ? [{ movie: { id: 329865, title: 'Arrival' } }] : [] });
@@ -162,23 +168,42 @@ test('the article shows distinct personal and founder scores, saves a new rating
     const doc = f.dom.window.document;
     const arrival = () => doc.getElementById('pick-film-arrival')!;
     assert.match(arrival().textContent!, /Flixie Founder 8\/10/);
-    assert.match(arrival().textContent!, /Your rating · 6\/10/);
+    assert.match(arrival().textContent!, /Your rating 6\/10/);
+    assert.match(arrival().textContent!, /15 November 2026/);
+    assert.match(arrival().textContent!, /At the cinema/);
+    assert.match(arrival().textContent!, /Private noteThat last scene/);
+    assert.match(arrival().textContent!, /Watched with.*Sam/);
+    assert.ok(arrival().querySelector('[data-badges="BORDER_CHRISTMAS_LIGHTS"]'));
     assert.equal(f.ratingReads(), 1, 'One private request serves the whole article');
     const shutter = doc.getElementById('pick-film-shutter-island')!;
     assert.doesNotMatch(shutter.textContent!, /Flixie Founder|Your rating/, 'A show with the same ID is a different title');
     await f.click('Your rating: 6 out of 10. Rate and review Arrival');
     assert.equal(doc.querySelector<HTMLInputElement>('#fx-rating-6')?.checked, true);
+    assert.equal(doc.querySelectorAll('.fx-watch-rating-grid svg').length, 6);
+    await act(async () => doc.querySelector<HTMLInputElement>('#fx-rating-2')!.click());
+    assert.equal(doc.querySelectorAll('.fx-watch-rating-grid svg').length, 2);
+    await act(async () => doc.querySelector<HTMLButtonElement>('.fx-watch-scale button')!.click());
+    assert.equal(doc.querySelectorAll('.fx-watch-rating-grid svg').length, 0);
     await act(async () => doc.querySelector<HTMLInputElement>('#fx-rating-7')!.click());
+    assert.equal(doc.querySelectorAll('.fx-watch-rating-grid svg').length, 7);
+    await act(async () => doc.querySelector<HTMLInputElement>('.fx-watch-date input[type=checkbox]')!.click());
+    assert.equal(doc.getElementById('fx-watch-date'), null);
+    await act(async () => doc.querySelector<HTMLButtonElement>('.fx-watch-people-toggle')!.click());
+    assert.doesNotMatch(doc.querySelector('.fx-watch-people')!.textContent!, /Pending/);
+    await act(async () => doc.querySelector<HTMLInputElement>('.fx-watch-friend-list input')!.click());
     await act(async () => doc.querySelector<HTMLButtonElement>('dialog button[type=submit]')!.click());
-    assert.match(arrival().textContent!, /Your rating · 7\/10/);
+    assert.match(arrival().textContent!, /Your rating 7\/10/);
     assert.match(arrival().textContent!, /Flixie Founder 8\/10/);
+    assert.match(arrival().textContent!, /No date/);
+    assert.match(arrival().textContent!, /Watched with.*Sam/);
+    assert.doesNotMatch(arrival().textContent!, /That last scene/);
     await f.click('Save Arrival to Watchlist');
     await f.refresh();
     assert.equal(arrival().querySelector('[aria-pressed="true"]')?.textContent, 'In Watchlist');
-    assert.match(arrival().textContent!, /Your rating · 7\/10/);
+    assert.match(arrival().textContent!, /Your rating 7\/10/);
     await f.click('Sign out');
     assert.match(arrival().textContent!, /Flixie Founder 8\/10/);
-    assert.doesNotMatch(arrival().textContent!, /Your rating|In Watchlist/);
+    assert.doesNotMatch(arrival().textContent!, /Your rating|In Watchlist|latest diary entry|Watched with|Private note/);
     assert.match(arrival().textContent!, /Rate & review/);
   } finally { await f.close(); }
 });

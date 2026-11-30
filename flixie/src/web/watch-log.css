@@ -90,3 +90,35 @@
   .flixie-web .fx-watch-footer .fx-button { flex: 1; padding: 12px; }
   .flixie-web .fx-watch-error { padding: 12px 18px; }
 }
+.flixie-web .fx-watch-rating-option .fx-star-filled {
+  color: var(--fx-gold);
+  background: color-mix(in srgb, var(--fx-gold) 6%, var(--fx-surface));
+}
+.flixie-web .fx-watch-rating-option input:checked + .fx-star-filled {
+  color: var(--fx-gold);
+  background: color-mix(in srgb, var(--fx-gold) 15%, var(--fx-surface));
+  border-color: var(--fx-gold);
+}
+.flixie-web .fx-watch-date-options { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.flixie-web .fx-watch-date > span { color: var(--fx-muted); font-size: .875rem; }
+.flixie-web .fx-watch-companions { margin-block: 3px; }
+.flixie-web .fx-watch-people-toggle {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 0;
+  background: transparent; color: var(--fx-purple); font: inherit; font-size: .875rem;
+  text-align: start; border: 0; cursor: pointer;
+}
+.flixie-web .fx-watch-people-toggle svg { flex: none; }
+.flixie-web .fx-watch-people-toggle > span:first-of-type { font-weight: 700; }
+.flixie-web .fx-watch-people-toggle[aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
+.flixie-web .fx-watch-people-value { margin-inline-start: auto; overflow-wrap: anywhere; }
+.flixie-web .fx-watch-people { padding: 10px 12px 12px; background: var(--fx-lift); border-radius: 8px; }
+.flixie-web .fx-watch-people > label { display: block; font-size: .875rem; font-weight: 700; }
+.flixie-web .fx-watch-people input[type=search] {
+  width: 100%; background: var(--fx-surface); color: var(--fx-ink); border-radius: 8px;
+  min-height: 44px; padding: 8px 12px; border: 1px solid var(--fx-line); font: inherit;
+}
+.flixie-web .fx-watch-people input:is([type=search], [type=text]) { margin-top: 5px; }
+.flixie-web .fx-watch-friend-list { max-height: 160px; overflow-y: auto; }
+.flixie-web .fx-watch-friend-list label { overflow-wrap: anywhere; }
+.flixie-web .fx-watch-people > :not(:first-child).fx-watch-external { margin-top: 10px; }
+.flixie-web .fx-watch-people p { font-size: .8125rem; color: var(--fx-muted); margin-block: 6px; }

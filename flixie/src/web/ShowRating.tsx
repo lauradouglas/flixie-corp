@@ -5,6 +5,7 @@ import { ErrorState, FilmMeta, Loading, Sheet } from './components';
 import { errorMessage, useLoad } from './hooks';
 import type { ShowRatingValue } from './api';
 import type { Film } from './models';
+import { WatchRatingOptions } from './WatchRatingOptions';
 import './watch-log.css';
 
 export default function ShowRating({
@@ -157,23 +158,7 @@ function RatingForm({
             {rating ?? '—'}
             <small>/10</small>
           </output>
-          <div className="fx-watch-rating-grid">
-            {Array.from({ length: 10 }, (_, index) => index + 1).map(
-              (value) => (
-                <label key={value} className="fx-watch-rating-option">
-                  <input
-                    type="radio"
-                    name="show-rating"
-                    value={value}
-                    checked={rating === value}
-                    onChange={() => setRating(value)}
-                    aria-label={`Rate ${value} out of 10`}
-                  />
-                  <span>{value}</span>
-                </label>
-              )
-            )}
-          </div>
+          <WatchRatingOptions name="show-rating" rating={rating} onChange={setRating} />
           <div className="fx-watch-scale">
             <span>Not for me</span>
             <span>Loved it</span>

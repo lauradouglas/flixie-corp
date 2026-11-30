@@ -142,7 +142,7 @@ test("network failure never automatically repeats a diary write", async () => {
       recommended: true,
       notes: "Private",
       watchedAtCinema: false,
-    }),
+    }, crypto.randomUUID()),
     ApiError,
   );
   assert.equal(count, 1);
@@ -153,7 +153,7 @@ test("successful diary receipt does not need nested movie data", async () => {
     local,
     () => identity,
     async (url, init) => {
-      assert.equal(String(url), local + "/users/alex/movie/watches");
+      assert.equal(String(url), local + "/watch-requests/log-watch");
       body = JSON.parse(String(init?.body));
       return reply({ id: "watch-1" }, 201);
     },
@@ -165,7 +165,7 @@ test("successful diary receipt does not need nested movie data", async () => {
     recommended: true,
     notes: "Private",
     watchedAtCinema: true,
-  });
+  }, crypto.randomUUID());
   assert.equal(body.movieId, 348);
   assert.equal(body.rating, 9);
   assert.equal(body.notes, "Private");

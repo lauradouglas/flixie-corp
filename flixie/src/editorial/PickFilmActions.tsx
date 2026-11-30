@@ -12,6 +12,8 @@ import { BookmarkCheck, BookmarkPlus, Star } from 'lucide-react';
 import { AuthProvider, useSession } from '../web/auth';
 import AuthForm from '../web/AuthForm';
 import { Sheet } from '../web/components';
+import { PickWatchDetails } from './PickWatchDetails';
+import type { PickReaderDetails } from '../web/api';
 import { useLoad, errorMessage } from '../web/hooks';
 import { film as makeFilm, type Film } from '../web/models';
 import {
@@ -24,7 +26,7 @@ import {
 type Request = { film: Film; type: 'save' | 'rate'; owner: string | null };
 type ProviderProps = { children: ReactNode; slug?: string; onRated?: () => void };
 type Controls = {
-  ratings: Record<string, number> | undefined;
+  details: PickReaderDetails | undefined;
   request: (film: PickFilm, type: Request['type']) => void;
   saved: (key: string) => boolean;
   canSave: boolean;
@@ -78,12 +80,12 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
   const library = useLoad(`pick-library:${owner}:${revision}`, () =>
     user ? api.watchlist(user.id) : Promise.resolve([])
   );
-  const ratings = useLoad<Record<string, number>>(`pick-ratings:${owner}:${slug ?? ''}`, signal =>
-    user && slug ? api.pickRatings(user.externalId, slug, signal) : Promise.resolve({})
+  const personal = useLoad<PickReaderDetails>(`pick-details:${owner}:${slug ?? ''}`, signal =>
+    user && slug ? api.pickReaderDetails(user.externalId, slug, signal) : Promise.resolve({ ratings: {}, watches: {} })
   );
   function refreshAfterRating() {
     refresh();
-    ratings.retry();
+    personal.retry();
     onRated?.();
   }
   const saved = (key: string) => library.data?.some(film => mediaKey(film) === key) ?? false;
@@ -146,7 +148,7 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
   }
   const active = request?.owner === owner ? request : null;
   return (
-    <PickActions.Provider value={{ request: open, saved, canSave, canRate, busy, ratings: ratings.data }}>
+    <PickActions.Provider value={{ request: open, saved, canSave, canRate, busy, details: personal.data }}>
       {user && library.error && (
         <p className="fx-pick-action-error" role="alert">
           Your Watchlist couldn’t be loaded.{' '}
@@ -155,10 +157,10 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
           </button>
         </p>
       )}
-      {user && ratings.error && (
+      {user && personal.error && (
         <p className="fx-pick-action-error" role="alert">
-          Your ratings couldn’t be loaded.{' '}
-          <button className="fx-text-button" onClick={ratings.retry}>Try again</button>
+          Your ratings and diary entries couldn’t be loaded.{' '}
+          <button className="fx-text-button" onClick={personal.retry}>Try again</button>
         </p>
       )}
       {children}
@@ -194,13 +196,13 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
                 setNotice('Your changes have been saved');
               }}
             />
-          ) : ratings.loading ? (
+          ) : personal.loading ? (
             <p role="status">Loading your rating…</p>
           ) : (
             <WatchLog
               key={`${owner}:${active.film.id}`}
               film={active.film}
-              initialRating={ratings.data?.[mediaKey(active.film)]}
+              initialRating={personal.data?.ratings[mediaKey(active.film)]}
               onClose={() => setRequest(null)}
               onSaved={(review) => {
                 setRequest(null);
@@ -234,7 +236,8 @@ export function PickFilmActions({
   const controls = useContext(PickActions);
   const key = `${pickMediaKind(film)}:${pickMediaId(film)}`;
   const saved = controls?.saved(key) ?? false;
-  const score = controls?.ratings?.[key];
+  const score = controls?.details?.ratings[key];
+  const watch = controls?.details?.watches[key];
   const signIn = '/app/sign-in?next=' + encodeURIComponent(returnTo);
   const content = (type: Request['type']) =>
     type === 'save' ? (
@@ -247,19 +250,20 @@ export function PickFilmActions({
         {saved ? 'In Watchlist' : 'Watchlist'}
       </>
     ) : (
-      <>
-        <Star size={18} aria-hidden="true" fill={score != null ? 'currentColor' : 'none'} />
-        {score != null ? `Your rating · ${score}/10` : 'Rate & review'}
-      </>
+      score != null ? <>
+        <span className="fx-pick-score-star"><Star size={16} fill="currentColor" aria-hidden="true" /></span>
+        <span>Your rating</span>{' '}<strong>{score}<small>/10</small></strong>
+      </> : <><Star size={18} aria-hidden="true" />Rate &amp; review</>
     );
   return (
+    <>
     <div className="fx-pick-film-actions">
       {(['save', 'rate'] as const).map((type) =>
         controls ? (
           <button
             key={type}
             type="button"
-            className="fx-button"
+            className={type === 'rate' && score != null ? "fx-button fx-pick-rated" : "fx-button"}
             disabled={
               type === 'save' ? !controls.canSave || controls.busy.has(key) : !controls.canRate
             }
@@ -280,5 +284,7 @@ export function PickFilmActions({
         )
       )}
     </div>
+    {watch && <PickWatchDetails watch={watch} />}
+    </>
   );
 }

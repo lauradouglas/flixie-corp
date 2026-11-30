@@ -5,8 +5,8 @@ import { diaryEntry } from "../src/web/models";
 import { prepareWatchDraft, saveWatchDraft, WatchDraftError, type WatchDraft, type WatchCheckpoint } from "../src/web/watchLogSubmission";
 
 const identity: Identity = { uid: "dev-web-alex", token: async () => "local-token" };
-const checkpoint = (): WatchCheckpoint => ({ actorUid: identity.uid, owner: "alex", movieId: 1339713, watchEntryId: null });
-const draft = (): WatchDraft => ({ date: "2026-11-14", rating: 8, recommended: true, notes: "Private: watched with a friend", cinema: true, reviewTitle: "", reviewBody: " A fictional LOCAL review. ", spoilers: true, includeReview: true });
+const checkpoint = (): WatchCheckpoint => ({ draftId: crypto.randomUUID(), actorUid: identity.uid, owner: "alex", movieId: 1339713, watchEntryId: null });
+const draft = (): WatchDraft => ({ date: "2026-11-14", noDate: false, companions: [], externalName: "", rating: 8, recommended: true, notes: "Private: watched with a friend", cinema: true, reviewTitle: "", reviewBody: " A fictional LOCAL review. ", spoilers: true, includeReview: true });
 const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
 
 test("all-in-one save links the review to its watch, keeps the title optional and never publishes diary notes", async () => {
@@ -17,7 +17,7 @@ test("all-in-one save links the review to its watch, keeps the title optional an
     return calls.length === 1 ? reply({ id: "watch-local" }, 201) : reply({ id: "review-local" });
   });
   assert.deepEqual(await saveWatchDraft(api, checkpoint(), draft()), { includedReview: true });
-  assert.equal(calls[0].path, "http://127.0.0.1:3000/users/alex/movie/watches");
+  assert.equal(calls[0].path, "http://127.0.0.1:3000/watch-requests/log-watch");
   assert.equal(calls[0].body.notes, "Private: watched with a friend");
   assert.equal(calls[0].body.watchedAtCinema, true);
   assert.equal(calls[1].path, "http://127.0.0.1:3000/users/add/MOVIE/review");
@@ -50,7 +50,7 @@ test("a failed review retries against the same watch without duplicating its dia
   let watches = 0, reviews = 0;
   const linkedIds: unknown[] = [];
   const api = new FlixieApi("http://127.0.0.1:3000", () => identity, async (url, options) => {
-    if (String(url).endsWith("/watches")) { watches++; return reply({ id: "saved-watch" }, 201); }
+    if (String(url).endsWith("/log-watch")) { watches++; return reply({ id: "saved-watch" }, 201); }
     reviews++; linkedIds.push(JSON.parse(String(options?.body)).review.watchEntryId);
     return reviews === 1 ? reply({ error: "Try another phrase." }, 400) : reply({ id: "saved-review" });
   });
@@ -92,4 +92,20 @@ test("owner diary exposes the linked review, but ignores another watch's or acco
   assert.equal(diaryEntry({ ...base, reviews: [review] }).review?.containsSpoilers, true);
   assert.equal(diaryEntry({ ...base, reviews: [{ ...review, userId: "jamie" }] }).review, null);
   assert.equal(diaryEntry({ ...base, reviews: [{ ...review, watchEntryId: "other" }] }).review, null);
+});
+
+test("an undated watch keeps its companions and private note when saving, including a named guest", async () => {
+  const calls: Record<string, unknown>[] = [];
+  const api = new FlixieApi("http://127.0.0.1:3000", () => identity, async (_url, options) => {
+    calls.push(JSON.parse(String(options?.body))); return reply({ id: "watch" });
+  });
+  const state = checkpoint();
+  await saveWatchDraft(api, state, { ...draft(), noDate: true, date: "", includeReview: false, companions: ["sam", "jo"] });
+  assert.equal(calls[0].watchedAt, null);
+  assert.deepEqual(calls[0].companionIds, ["sam", "jo"]);
+  assert.equal(calls[0].draftId, state.draftId);
+  assert.equal(calls[0].userId, state.owner);
+  await saveWatchDraft(api, checkpoint(), { ...draft(), includeReview: false, externalName: "  Nan " });
+  assert.equal(calls[1].externalCompanionName, "Nan");
+  assert.equal(calls[1].companionIds, undefined);
 });
