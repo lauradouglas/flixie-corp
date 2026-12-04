@@ -37,7 +37,7 @@ export function PublicTitleShell({ title }: { title: CatalogTitle }) {
             <div className="fx-detail-lower">
             <section className="fx-title-about"><h2>About {title.kind === 'movie' ? 'the film' : 'the show'}</h2><p className="fx-synopsis">{title.overview}</p></section>
             <CommunityRating film={value} compactOnMobile pending/>
-            <ProviderOverviewLoading/>
+            <ProviderOverviewLoading film={value}/>
             <GuestTitleActions film={value}/>
             <TitleAppLink/>
             </div>
