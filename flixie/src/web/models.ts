@@ -80,7 +80,8 @@ export interface ContinuedShow {
 export interface Plan {
   id: string;
   films: Film[];
-  people: (Person & { response: "joined" | "pending" | "declined" | "included" | null })[];
+  people: (Person & { response: "joined" | "pending" | "declined" | "included" | null; logged?: boolean; missed?: boolean })[];
+  reportedMissed?: string[];
   date: string;
   dateOnly: boolean;
   location: string;
@@ -264,19 +265,20 @@ export function plan(value: unknown): Plan {
   const people = list(row.people).map((value) => {
     const participant = object(value), user = person(participant.user);
     const response = text(participant.response);
-    return { ...user, response: ["joined", "pending", "declined", "included"].includes(response) ? response as Plan["people"][number]["response"] : null };
+    return { ...user, response: ["joined", "pending", "declined", "included"].includes(response) ? response as Plan["people"][number]["response"] : null, logged: participant.logged === true, missed: participant.missed === true };
   }).filter((user, index, all) => user.id && all.findIndex(p => p.id === user.id) === index);
   const date = text(schedule.date, text(schedule.at, text(schedule.dateTime)));
   return {
     id: text(row.id),
     films: list(row.films).map((f) => film(f)),
     people,
+    reportedMissed: [...new Set(Object.values(object(row.attendance)).flatMap(report => Object.entries(object(report)).filter(([, value]) => value === 'missed').map(([id]) => id)))],
     date,
     dateOnly: schedule.dateOnly === true || /^\d{4}-\d{2}-\d{2}$/.test(date),
     location: text(where.venue).trim(),
     placeKind: text(where.kind),
     hostId: text(where.hostId) || null,
-    status: text(row.status, text(row.phase, "Planned")),
+    status: text(row.status, text(row.phase, "active")),
     confirmed: row.confirmed === true,
     changesProposed: row.proposal != null,
     selectedMovieId: number(row.selectedMovieId),
