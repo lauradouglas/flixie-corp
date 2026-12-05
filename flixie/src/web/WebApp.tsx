@@ -8,6 +8,8 @@ import {
 } from "lucide-react";
 import { AuthProvider, useSession } from "./auth";
 import AuthForm from "./AuthForm";
+import { PendingSaveNotice, usePendingSave, useSaveLink, useSignupJourney } from "./SignupContinuation";
+import { pendingFilm, signupEntry, signupJourney, signupOwner } from "./signupJourney";
 import ShowRating from './ShowRating';
 import AccountGate from "./AccountGate";
 import Footer from "../components/Footer";
@@ -93,6 +95,13 @@ export function ConnectedApp() {
   const library = useLoad(`library:${user?.id ?? "guest"}:${revision}`, () =>
     user ? api.watchlist(user.id) : Promise.resolve([]),
   );
+  const { pending } = useSignupJourney();
+  const saveLink = useSaveLink(route.page);
+  usePendingSave(library, (film, alreadySaved) => {
+    refresh();
+    setAction(previous => previous?.type === 'login' ? null : previous);
+    setToast(`${film.title} ${alreadySaved ? 'is already in' : 'saved to'} your Watchlist`);
+  });
   useEffect(() => {
     // A guest's pending save belongs to the public title and must survive sign-in.
     setAction(previous=>previous?.type==='login'?previous:null);
@@ -110,14 +119,14 @@ export function ConnectedApp() {
     return () => clearTimeout(timeout);
   }, [toast]);
   useEffect(() => {
-    if (user && ["sign-in", "join"].includes(route.page))
+    if (user && saveLink.ready && ["sign-in", "join"].includes(route.page))
       navigate(
-        safeNext(new URLSearchParams(window.location.search).get("next")),
+        signupJourney().getSnapshot().pending?.returnTo ?? safeNext(new URLSearchParams(window.location.search).get("next")),
         true,
       );
-  }, [user, route.page]);
+  }, [user, route.page, saveLink.ready]);
   useEffect(()=>{
-    if(user&&window.location.pathname==='/')navigate('/app',true);
+    if(user&&window.location.pathname==='/')navigate(signupJourney().getSnapshot().pending?'/app/explore':'/app',true);
   },[user?.id]);
   useEffect(()=>{
     const intent=new URLSearchParams(window.location.search).get('pick');
@@ -148,9 +157,12 @@ export function ConnectedApp() {
   const refresh = () => setRevision((n) => n + 1);
   async function save(film: Film, enabled: boolean) {
     if (!user) {
+      signupJourney().select(film, signupEntry(window.location.pathname), window.location.pathname==='/'?'/app/explore':window.location.pathname+window.location.search+window.location.hash);
       setAction({ type: "login", save: film });
       return;
     }
+    const continuing = signupJourney().getSnapshot().pending;
+    if (continuing?.phase==='saving' && continuing.film.id===film.id && continuing.film.kind===film.kind) return;
     const owner = user.id,
       key = `${film.kind}:${film.id}`;
     if (busyIds.has(key)) return;
@@ -159,6 +171,7 @@ export function ConnectedApp() {
       await api.save(owner, film, enabled);
       if (currentOwner.current !== owner) return;
       refresh();
+      if (enabled) signupJourney().firstSaved(signupOwner(identity?.uid ?? user.externalId, owner));
       setToast(
         enabled ? "Saved to your watchlist" : "Removed from your watchlist",
       );
@@ -180,7 +193,7 @@ export function ConnectedApp() {
       (library.data ?? []).some(
         (item) => item.id === film.id && item.kind === film.kind,
       ),
-    busyIds,
+    busyIds: pending?.phase==='saving' ? new Set([...busyIds, `${pending.film.kind}:${pending.film.id}`]) : busyIds,
     refresh,
     toast: setToast,
   };
@@ -194,6 +207,8 @@ export function ConnectedApp() {
       navigate("/app/search?q=" + encodeURIComponent(query.trim()));
   }
   function content() {
+    if(['join','sign-in'].includes(route.page)&&!saveLink.ready)
+      return saveLink.error ? <ErrorState message={saveLink.error} retry={saveLink.retry}/> : <StartupLoading/>;
     // /app must not flash the public guest Home while a saved sign-in is
     // being restored. Keep the same neutral startup state until we know.
     if(route.page==='home'&&window.location.pathname!=='/'&&session.loading&&!user)return <StartupLoading/>;
@@ -213,7 +228,7 @@ export function ConnectedApp() {
     return <AccountGate key={route.page} authDialogOpen={action?.type === "login"}
       initialJoin={route.page === "join"}
       onComplete={() => navigate(route.page === "sign-in" || route.page === "join"
-        ? safeNext(new URLSearchParams(window.location.search).get("next")) : window.location.pathname, true)}>
+        ? signupJourney().getSnapshot().pending?.returnTo ?? safeNext(new URLSearchParams(window.location.search).get("next")) : window.location.pathname, true)}>
       {user ? memberContent() : null}
     </AccountGate>;
   }
@@ -377,12 +392,16 @@ export function ConnectedApp() {
               </button>
             </div>
           )}
+          <PendingSaveNotice hidden={action?.type==='login' || authPage} libraryError={library.error} retryLibrary={library.retry} onContinue={()=>{
+            const selected=signupJourney().getSnapshot().pending;
+            if (selected && !user) setAction({type:'login',save:pendingFilm(selected)});
+          }}/>
           {content()}
           {user && activePage === 'profile' && <div className="fx-mobile-account-tools"><button type="button" className="fx-button" onClick={() => void signOut()}><LogOut size={18} aria-hidden="true"/>Sign out</button></div>}
         </main>
       </div>
       <Footer year={new Date().getFullYear()} compact />
-      {!user&&!identity&&route.page==='home'&&publicDiscovery&&<WebsiteAnalyticsChoice page="home" inline/>}
+      <WebsiteAnalyticsChoice page={pageFromPath(window.location.pathname)} inline/>
       {action?.type === "terms" && user && (
         <TermsSheet
           version={action.version}
@@ -438,10 +457,9 @@ export function ConnectedApp() {
           onClose={() => setAction(null)}
         >
           <AuthForm
+            initialJoin={Boolean(pending)}
             onComplete={() => {
-              const pending = action.save;
               setAction(null);
-              if (pending) void save(pending, true);
             }}
           />
         </Sheet>

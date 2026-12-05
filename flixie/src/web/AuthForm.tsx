@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { authMessage, useSession } from "./auth";
 import { navigate, safeNext } from "./routing";
 import { ErrorState } from "./components";
+import { SelectedFilm, useSignupJourney } from "./SignupContinuation";
 export function AuthProgress({ provider }: { provider?: "google" | "apple" }) {
   const name = provider === "apple" ? "Apple" : "Google";
   return (
@@ -24,6 +25,8 @@ export default function AuthForm({
   onComplete?: () => void;
 }) {
   const session = useSession();
+  const { pending, journey } = useSignupJourney();
+  const viewed = useRef(false);
   const [join, setJoin] = useState(
     initialJoin ||
       Boolean(session.identity && !session.user && !session.loading),
@@ -64,7 +67,14 @@ export default function AuthForm({
   }, [session.user]);
   const isJoining =
     join || Boolean(session.identity && !session.user && !session.loading);
+  useEffect(() => {
+    if (isJoining && !session.loading && !session.user && !viewed.current) {
+      viewed.current = true;
+      journey.event('website_signup_viewed');
+    }
+  }, [isJoining, session.loading, session.user, journey]);
   const email = session.identity?.email || name;
+  const submitLabel=(isJoining?'Create account':'Sign in')+(pending?` and save ${pending.film.kind==='show'?'show':'film'}`:'');
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (submitLock.current) return;
@@ -104,7 +114,7 @@ export default function AuthForm({
     setBusy(true);
     setPendingProvider(provider);
     try {
-      await session.provider(provider);
+      await session.provider(provider, isJoining ? 'signup' : 'sign_in');
     } catch (e) {
       setError(authMessage(e, provider));
     } finally {
@@ -136,8 +146,8 @@ export default function AuthForm({
     return (
       <div className="fx-auth">
         <ErrorState
-          message={session.error}
-          retry={() => void session.reloadProfile()}
+          message={error || session.error}
+          retry={() => void session.reloadProfile().catch(e=>setError(authMessage(e)))}
         />
         <button
           type="button"
@@ -150,12 +160,46 @@ export default function AuthForm({
     );
   return (
     <div className="fx-auth">
-      <h1>{isJoining ? "Make Flixie yours" : "Welcome back."}</h1>
+      <h1>{pending ? `Keep ${pending.film.title} for later.` : isJoining ? "Start your watchlist." : "Welcome back."}</h1>
       <p className="fx-muted">
         {isJoining
-          ? "Keep your films, shows and people together."
+          ? "Save the films you mean to watch. Keep your list close, wherever you’re choosing."
           : "Your watchlist and diary are waiting for you."}
       </p>
+      {pending && <SelectedFilm pending={pending}/>}
+      {!session.identity && (
+        <>
+          <div className="fx-provider-buttons">
+            <button
+              ref={node => { providerButtons.current.google = node; }}
+              type="button"
+              className="fx-provider-button fx-provider-google"
+              disabled={busy || session.local}
+              onClick={() => void continueWithProvider("google")}
+            >
+              <img src="/web/providers/google-icon.svg" alt="" width={44} height={44} />
+              <span>Sign in with Google</span>
+            </button>
+            <button
+              ref={node => { providerButtons.current.apple = node; }}
+              type="button"
+              className="fx-provider-button fx-provider-apple"
+              disabled={busy || session.local}
+              onClick={() => void continueWithProvider("apple")}
+            >
+              <img src="/web/providers/apple-logo-white.png" alt="" width={44} height={44} />
+              <span>Sign in with Apple</span>
+            </button>
+          </div>
+          {session.local && (
+            <p className="fx-small fx-muted">
+              In this local preview, use the demo email and password. Google and
+              Apple sign-in are disabled.
+            </p>
+          )}
+        </>
+      )}
+      {!session.identity && <p className="fx-auth-divider">Or continue with email</p>}
       <form onSubmit={submit} aria-busy={busy}>
         {isJoining && (
           <>
@@ -247,41 +291,9 @@ export default function AuthForm({
         )}
         {error && <ErrorState message={error} />}
         <button type="submit" className="fx-button fx-primary" disabled={busy}>
-          {busy ? "Please wait…" : isJoining ? "Create account" : "Sign in"}
+          {busy ? "Please wait…" : submitLabel}
         </button>
       </form>
-      {!session.identity && (
-        <>
-          <div className="fx-provider-buttons">
-            <button
-              ref={node => { providerButtons.current.google = node; }}
-              type="button"
-              className="fx-provider-button fx-provider-google"
-              disabled={busy || session.local}
-              onClick={() => void continueWithProvider("google")}
-            >
-              <img src="/web/providers/google-icon.svg" alt="" width={44} height={44} />
-              <span>Sign in with Google</span>
-            </button>
-            <button
-              ref={node => { providerButtons.current.apple = node; }}
-              type="button"
-              className="fx-provider-button fx-provider-apple"
-              disabled={busy || session.local}
-              onClick={() => void continueWithProvider("apple")}
-            >
-              <img src="/web/providers/apple-logo-white.png" alt="" width={44} height={44} />
-              <span>Sign in with Apple</span>
-            </button>
-          </div>
-          {session.local && (
-            <p className="fx-small fx-muted">
-              In this local preview, use the demo email and password. Google and
-              Apple sign-in are disabled.
-            </p>
-          )}
-        </>
-      )}
       {!session.identity && (
         <button
           type="button"

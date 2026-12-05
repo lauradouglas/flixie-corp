@@ -106,7 +106,7 @@ test("an Apple identity without a Flixie profile requires explicit setup and unc
   try {
     await act(async () => t.button("Sign in with Apple").click());
     await act(async () => t.control.pending[0].complete());
-    assert.match(t.dom.window.document.body.textContent!, /Make Flixie yours/);
+    assert.match(t.dom.window.document.body.textContent!, /Start your watchlist/);
     const checks = t.dom.window.document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
     assert.equal(checks.length, 2); assert.equal(checks[1].checked, false);
     assert.equal(t.dom.window.document.querySelectorAll("form").length, 1);

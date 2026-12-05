@@ -2,6 +2,7 @@ import {useContext, useEffect, useRef, useState, type FormEventHandler} from 're
 import {Home, LogOut, Menu, Search} from 'lucide-react';
 import { Avatar, Link, Wordmark } from './components';
 import { SessionContext } from './auth';
+import { signupEntry, signupJourney } from './signupJourney';
 
 export default function PublicBrowseHeader({returnTo='/films',query,onQueryChange,onSearch,authPage,fullPageNavigation=false}: {
   returnTo?:string;
@@ -19,7 +20,10 @@ export default function PublicBrowseHeader({returnTo='/films',query,onQueryChang
   const input=useRef<HTMLInputElement>(null),searchToggle=useRef<HTMLButtonElement>(null),menu=useRef<HTMLDetailsElement>(null);
   useEffect(()=>{setSearchOpen(returnTo.startsWith('/app/search'));if(menu.current)menu.current.open=false;},[returnTo]);
   useEffect(()=>{if(searchOpen)input.current?.focus();},[searchOpen]);
-  return <header className="fx-top fx-public-top" data-auth-page={Boolean(authPage)} onKeyDown={event=>{
+  return <header className="fx-top fx-public-top" data-auth-page={Boolean(authPage)} onClickCapture={event=>{
+    const link=(event.target as Element).closest('a');
+    if(link?.getAttribute('href')?.startsWith('/app/join'))signupJourney().entry(signupEntry(returnTo));
+  }} onKeyDown={event=>{
     if(event.key==='Escape'){
       if(menu.current?.open){menu.current.open=false;menu.current.querySelector('summary')?.focus();}
       else if(searchOpen){setSearchOpen(false);searchToggle.current?.focus();}
@@ -48,7 +52,7 @@ export default function PublicBrowseHeader({returnTo='/films',query,onQueryChang
         <Link to="/app/profile" reloadDocument={fullPageNavigation} className="fx-header-profile" aria-label="Your profile"><Avatar person={user}/></Link>
       </> : session?.loading ? <span className="fx-text-button" role="status">Checking account…</span> : session?.identity ? <Link to="/app" reloadDocument={fullPageNavigation} className="fx-text-button">Your account</Link> : <>
         <Link to={`/app/sign-in?next=${next}`} reloadDocument={fullPageNavigation} className="fx-text-button fx-guest-sign-in" aria-current={authPage==='sign-in'?'page':undefined}>Sign in</Link>
-        <Link to={`/app/join?next=${next}`} reloadDocument={fullPageNavigation} className="fx-button fx-primary fx-guest-join" aria-current={authPage==='join'?'page':undefined}>Join Flixie</Link>
+        <Link to={`/app/join?next=${next}`} reloadDocument={fullPageNavigation} className="fx-button fx-primary fx-guest-join" aria-current={authPage==='join'?'page':undefined}>Start my watchlist</Link>
       </>}
       <a href="/download" className="fx-button fx-primary fx-public-use-app">Use app</a>
     </div>

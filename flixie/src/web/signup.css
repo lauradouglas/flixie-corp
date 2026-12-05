@@ -1,0 +1,36 @@
+.flixie-web .fx-signup-selection { display:flex; align-items:center; gap:16px; margin:20px 0 24px; padding:16px; background:var(--fx-bg); border-radius:12px; }
+.flixie-web .fx-signup-selection > .fx-poster { width:72px; height:108px; aspect-ratio:2/3; object-fit:contain; flex:none; border-radius:6px; }
+.flixie-web .fx-signup-selection > div { min-width:0; }
+.flixie-web .fx-signup-selection strong { display:block; font-size:1rem; margin:4px 0; overflow-wrap:anywhere; }
+.flixie-web .fx-signup-selection p { margin:0; font-size:.875rem; line-height:1.5; color:var(--fx-muted); }
+.flixie-web .fx-auth h1 { overflow-wrap:anywhere; text-wrap:balance; }
+.flixie-web .fx-auth-divider { display:flex; align-items:center; gap:12px; font-size:.875rem; color:var(--fx-muted); margin:22px 0 12px; }
+.flixie-web .fx-auth-divider::before, .flixie-web .fx-auth-divider::after { content:''; height:1px; flex:1; background:var(--fx-line); }
+.flixie-web .fx-pending-save { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:20px 0; padding:20px; border:1px solid var(--fx-purple); border-radius:12px; background:var(--fx-surface); }
+.flixie-web .fx-pending-save > div:first-child { flex:1 1 240px; min-width:0; overflow-wrap:anywhere; }
+.flixie-web .fx-pending-save p { margin:6px 0 0; font-size:.875rem; line-height:1.5; color:var(--fx-muted); }
+.flixie-web .fx-pending-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; }
+.flixie-web .fx-discovery-promise { flex:1 1 55%; min-width:0; }
+.flixie-web .fx-discovery-promise h1 { max-width:18ch; }
+.flixie-web .fx-discovery-promise .fx-discovery-join { flex-direction:row; flex-wrap:wrap; align-items:center; gap:12px 22px; margin:24px 0 20px; }
+.flixie-web .fx-example-watchlist { flex:0 1 340px; min-width:0; padding:20px; border:1px solid var(--fx-line); border-radius:16px; background:var(--fx-surface); }
+.flixie-web .fx-example-watchlist > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:16px 0; }
+.flixie-web .fx-example-watchlist a { min-width:0; }
+.flixie-web .fx-example-watchlist .fx-poster { width:100%; height:auto; aspect-ratio:2/3; object-fit:contain; border-radius:6px; }
+.flixie-web .fx-example-watchlist strong { display:block; margin-top:8px; font-size:.875rem; overflow-wrap:anywhere; }
+.flixie-web .fx-example-watchlist p { font-size:.875rem; line-height:1.5; margin-bottom:4px; }
+.flixie-web .fx-discovery-benefit { display:flex; align-items:center; gap:16px; padding:20px 0; border-block:1px solid var(--fx-line); }
+.flixie-web .fx-discovery-benefit img { flex:none; object-fit:contain; }
+.flixie-web .fx-discovery-benefit p { margin:5px 0 0; font-size:.875rem; line-height:1.5; color:var(--fx-muted); }
+.flixie-web .fx-pick-save-benefit { margin:32px auto; padding:24px; max-width:850px; border:1px solid var(--fx-line); border-radius:14px; background:var(--fx-surface); }
+.flixie-web .fx-pick-save-benefit h2 { margin:0 0 8px; font-size:1.25rem; line-height:1.35; }
+.flixie-web .fx-pick-save-benefit p { font-size:.875rem; line-height:1.5; color:var(--fx-muted); }
+.flixie-web .fx-pick-save-benefit a { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:var(--fx-purple); font-weight:700; }
+.flixie-web .fx-guest-title-actions { flex-wrap:wrap; }
+.flixie-web .fx-save-benefit { flex-basis:100%; margin:0; font-size:.875rem; line-height:1.5; color:var(--fx-muted); }
+@media(max-width:680px) {
+  .flixie-web .fx-example-watchlist { margin:20px 0; max-width:340px; }
+  .flixie-web .fx-title-view .fx-film-detail .fx-guest-title-actions > .fx-title-watchlist { flex-direction:row; min-height:48px; padding:12px; font-size:.875rem; color:white; background:var(--fx-accent); }
+  .flixie-web .fx-title-view .fx-film-detail .fx-guest-title-actions .fx-title-rate { min-height:56px; font-size:.75rem; padding:4px; background:transparent; color:var(--fx-purple); }
+}
+@media(max-width:360px) { .flixie-web .fx-signup-selection { padding:12px; gap:12px; } .flixie-web .fx-signup-selection > .fx-poster { width:56px; height:84px; } }

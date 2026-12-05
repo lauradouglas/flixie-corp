@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { posterGrid } from './posterGrid';
 import { usePublishedPicks } from './publishedPicks';
 import { ArrowLeft, ArrowRight, ChevronDown, Star } from 'lucide-react';
 import { Poster as PosterFallback } from '../web/components';
@@ -122,6 +123,8 @@ export function PicksHomeSection() {
 }
 
 export function PickArticle({ pick }: { pick: FlixiePick }) {
+  const compactGrid = posterGrid(pick.films.length, 4);
+  const wideGrid = posterGrid(pick.films.length, 8);
   const accent =
     pick.titleAccent && pick.title.endsWith(pick.titleAccent)
       ? pick.titleAccent
@@ -150,19 +153,33 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
         <Metadata pick={pick} />
       </header>
       {pick.films.length > 0 && (
-        <div className="fx-pick-ribbon" aria-label="Titles in this pick">
-          {pick.films.map((film) => (
+        <div
+          className="fx-pick-ribbon"
+          aria-label="Titles in this pick"
+          style={{
+            '--pick-tracks': compactGrid.columns * 2,
+            '--pick-tracks-wide': wideGrid.columns * 2,
+          } as CSSProperties}
+        >
+          {pick.films.map((film, index) => (
             <a
               key={film.id}
               href={pickMediaPath(film)}
               aria-label={`View ${film.title}`}
+              style={{
+                '--pick-row': compactGrid.positions[index].row,
+                '--pick-column': compactGrid.positions[index].column,
+                '--pick-row-wide': wideGrid.positions[index].row,
+                '--pick-column-wide': wideGrid.positions[index].column,
+              } as CSSProperties}
             >
               <Poster film={film} eager />
             </a>
           ))}
         </div>
       )}
-      <div className="fx-pick-reading">
+      <aside className="fx-pick-save-benefit"><h2>{pick.slug==='december-2026-uk-cinema-picks'?'Make a shortlist for your next cinema trip.':'Keep your next watches together.'}</h2><p>Save a film from the guide to your watchlist. It’ll be there when you’re making plans.</p><a href="#pick-save-start">Choose a film below <ArrowRight size={17} aria-hidden="true"/></a></aside>
+      <div className="fx-pick-reading" id="pick-save-start">
         <div className="fx-pick-intro">
           {pick.intro.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>

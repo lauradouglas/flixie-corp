@@ -27,6 +27,7 @@ import {
 import { FlixieApi, ApiError, type Identity } from "./api";
 import { webConfig, type WebConfig } from "./config";
 import type { Account, JsonObject } from "./models";
+import { signupJourney } from './signupJourney';
 
 export interface Session {
   user: Account | null;
@@ -37,7 +38,7 @@ export interface Session {
   local: boolean;
   signIn: (name: string, password: string) => Promise<void>;
   join: (email: string, password: string, data: JsonObject) => Promise<void>;
-  provider: (name: "google" | "apple") => Promise<void>;
+  provider: (name: "google" | "apple", mode?: 'signup' | 'sign_in') => Promise<void>;
   signOut: () => Promise<void>;
   reset: (email: string) => Promise<void>;
   reloadProfile: () => Promise<void>;
@@ -107,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const current = useRef<Identity | null>(null),
     generation = useRef(0),
     lastUid = useRef<string | null>(null);
+  const creatingProfile = useRef(false);
   const api = useMemo(
     () => new FlixieApi(config.apiUrl, () => current.current),
     [config.apiUrl],
@@ -133,11 +135,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       uid: active.uid,
       token: (force) => active.getIdToken(force),
     };
-    const profile = await api.profile(active.uid);
+    let profile:Account | null;
+    try { profile=await api.profile(active.uid); }
+    catch (failure) {
+      if(ticket===generation.current && auth?.currentUser?.uid===active.uid){
+        setError(failure instanceof ApiError ? failure.message : 'Your profile could not be loaded. Please retry.');
+        setLoading(false);
+      }
+      throw failure;
+    }
     if (
       ticket === generation.current &&
       auth?.currentUser?.uid === active.uid
     ) {
+      if (profile) signupJourney().profileReady(active.uid, profile.id);
       setUser(profile);
       setError("");
       setLoading(false);
@@ -155,6 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const ticket = ++generation.current;
       const changed = lastUid.current !== active?.uid;
       lastUid.current = active?.uid ?? null;
+      if (changed) signupJourney().identityChanged(active?.uid ?? null);
       current.current = active
         ? { uid: active.uid, token: (force) => active.getIdToken(force) }
         : null;
@@ -170,7 +182,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void api
         .profile(active.uid)
         .then((profile) => {
-          if (mounted && ticket === generation.current) setUser(profile);
+          if (mounted && ticket === generation.current && !creatingProfile.current) {
+            if (profile) signupJourney().profileReady(active.uid, profile.id);
+            setUser(profile);
+          }
         })
         .catch((e) => {
           if (mounted && ticket === generation.current)
@@ -207,45 +222,59 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     local: config.local,
     reloadProfile,
     signIn: async (name, password) => {
-      const sdk = requireAuth();
-      await ensureLocal();
-      const email = name.includes("@")
-        ? name.trim()
-        : await api.usernameEmail(
-            name.trim(),
-            password,
-            config.firebase.apiKey,
-          );
-      await signInWithEmailAndPassword(sdk, email, password);
+      const journey = signupJourney();
+      journey.beginAuth('email','sign_in');
+      try {
+        const sdk = requireAuth();
+        await ensureLocal();
+        const email = name.includes("@")
+          ? name.trim()
+          : await api.usernameEmail(
+              name.trim(),
+              password,
+              config.firebase.apiKey,
+            );
+        await signInWithEmailAndPassword(sdk, email, password);
+      } catch (error) { journey.authFailed(); throw error; }
     },
     join: async (email, password, data) => {
-      const sdk = requireAuth();
-      await ensureLocal();
-      const credential =
-        sdk.currentUser ??
-        (await createUserWithEmailAndPassword(sdk, email.trim(), password))
-          .user;
-      current.current = {
-        uid: credential.uid,
-        token: (force) => credential.getIdToken(force),
-      };
-      await api.createProfile({
-        ...data,
-        email: credential.email,
-        termsAccepted: true,
-      });
-      await reloadProfile();
+      const journey = signupJourney();
+      journey.beginAuth(auth?.currentUser ? journey.getSnapshot().auth?.method ?? 'email' : 'email','signup');
+      creatingProfile.current = true;
+      try {
+        const sdk = requireAuth();
+        await ensureLocal();
+        const credential =
+          sdk.currentUser ??
+          (await createUserWithEmailAndPassword(sdk, email.trim(), password))
+            .user;
+        current.current = {
+          uid: credential.uid,
+          token: (force) => credential.getIdToken(force),
+        };
+        if (journey.getSnapshot().auth?.createdUid !== credential.uid) {
+          await api.createProfile({ ...data, email:credential.email, termsAccepted:true });
+          journey.profileCreated(credential.uid);
+        }
+        await reloadProfile();
+      } catch (error) { journey.authFailed(); throw error; }
+      finally { creatingProfile.current = false; }
     },
-    provider: async (name) => {
-      const sdk = requireAuth();
-      if (config.local)
-        throw new ApiError("Use the local email and password to test sign-in.");
-      // Firebase owns the whole exchange, as in the user-verified Apple flow.
-      await signInWithPopup(sdk, name === "google"
-        ? new GoogleAuthProvider()
-        : new OAuthProvider("apple.com"));
+    provider: async (name, mode = 'sign_in') => {
+      const journey = signupJourney();
+      journey.beginAuth(name,mode);
+      try {
+        const sdk = requireAuth();
+        if (config.local)
+          throw new ApiError("Use the local email and password to test sign-in.");
+        // Firebase owns the whole exchange, as in the user-verified Apple flow.
+        await signInWithPopup(sdk, name === "google"
+          ? new GoogleAuthProvider()
+          : new OAuthProvider("apple.com"));
+      } catch (error) { journey.authFailed(); throw error; }
     },
     signOut: async () => {
+      signupJourney().signOut();
       generation.current++;
       current.current = null;
       setUser(null);

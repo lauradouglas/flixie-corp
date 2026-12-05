@@ -28,6 +28,6 @@ test('public film, show and person headers expose Home, working guest search and
 test('auth-page headers identify the active account route and retain the original destination',()=>{
  const {document}=new JSDOM(renderToStaticMarkup(<PublicBrowseHeader returnTo="/people/5090" query="Alien" authPage="join"/>)).window;
  assert.equal(document.querySelector('input')?.getAttribute('value'),'Alien');
- assert.equal(document.querySelector('a[aria-current=page]')?.textContent,'Join Flixie');
+ assert.equal(document.querySelector('a[aria-current=page]')?.textContent,'Start my watchlist');
  assert.equal(document.querySelectorAll('a[aria-current=page]').length,1);
 });

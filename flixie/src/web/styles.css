@@ -17,5 +17,6 @@
 @import './provider-overview.css';
 @import './watchlist.css';
 @import '../editorial/flixie-picks.css';
+@import './signup.css';
 
 .fx-pick-pagination{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.fx-pick-pagination button:disabled{opacity:.45;cursor:default}
