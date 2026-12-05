@@ -6,13 +6,17 @@ import { JSDOM } from 'jsdom';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { usePublicPageMetadata } from '../src/web/publicPageMetadata';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { UkViewingNote } from '../src/web/UkViewingNote';
+
+const alien = { kind: 'movie' as const, id: 348, title: 'Alien', releaseDate: '1979-05-25' };
 
 test('movie and show metadata keeps year, search intent and complete descriptions', () => {
-  const metadata = titleMetadata({ title: 'Alien', releaseDate: '1979-05-25' });
+  const metadata = titleMetadata(alien);
   assert.equal(metadata.title, 'Alien (1979): Watchlist & Where to Watch | Flixie');
   assert.equal(metadata.description, 'Find where to watch Alien (1979), explore its cast and read public reviews. Save it to your Flixie watchlist.');
-  assert(!titleMetadata({ title: 'Upcoming show', releaseDate: '' }).title.includes('()'));
-  assert(!titleMetadata({ title: 'Unknown', releaseDate: 'TBA' }).title.includes('TBA'));
+  assert(!titleMetadata({ ...alien, title: 'Upcoming show', releaseDate: '' }).title.includes('()'));
+  assert(!titleMetadata({ ...alien, title: 'Unknown', releaseDate: 'TBA' }).title.includes('TBA'));
 });
 
 test('prerendered catalog metadata uses the same formatter as hydrated title pages', () => {
@@ -21,8 +25,22 @@ test('prerendered catalog metadata uses the same formatter as hydrated title pag
     const page = catalogPages[catalogKey(title) as keyof typeof catalogPages];
     assert.equal(page.title, metadata.title);
     assert.equal(page.description, metadata.description);
-    assert(page.description.endsWith('watchlist.'));
+    if (title.kind !== 'movie' || title.id !== 1311031) assert(page.description.endsWith('watchlist.'));
   }
+});
+
+test('Infinity Castle has a UK streaming answer in search and on the UK viewing panel', () => {
+  const film = catalogTitles.find(t => t.id === 1311031 && t.kind === 'movie')!;
+  assert.match(titleMetadata(film).title, /Infinity Castle \(2025\).*UK/);
+  assert.match(titleMetadata(film).description, /Crunchyroll in the UK/);
+  const note = (title: typeof film, country: string) =>
+    renderToStaticMarkup(createElement(UkViewingNote, { film: title, country }));
+  const html = note(film, 'GB');
+  assert.match(html, /Japanese audio with English subtitles or the English dub/);
+  assert.match(html, /href="https:\/\/www\.crunchyroll\.com\/series\/G8DHV7809\//);
+  assert.equal(note(film, 'US'), '');
+  assert.equal(note({ ...film, kind: 'show' }, 'GB'), '');
+  assert.match(titleMetadata({ ...film, kind: 'show' }).title, /Watchlist/);
 });
 
 test('loading a title preserves its year and updates search and social descriptions', async () => {
@@ -32,7 +50,7 @@ test('loading a title preserves its year and updates search and social descripti
   globalThis.window = dom.window as unknown as Window & typeof globalThis;
   globalThis.document = dom.window.document;
   const root = createRoot(document.getElementById('root')!);
-  const metadata = titleMetadata({ title: 'Alien', releaseDate: '1979-05-25' });
+  const metadata = titleMetadata(alien);
   function Page() {
     usePublicPageMetadata('/movies/348', metadata.title, metadata.description);
     return null;
