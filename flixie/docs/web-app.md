@@ -918,3 +918,27 @@ returning-member and failed-save controls are confined to this fixture; none is
 part of the deployed site. `demo@example.invalid` and any fictional password
 work in the fixture. No production seed, real-account creation or deployment is
 needed. Focused journey coverage is in `scripts/check-signup-journey.test.tsx`.
+
+
+## In-place episode progress — 5 December 2026
+
+Episode names, stills and descriptions now start visible for members and guests.
+The viewer can uncheck Show unwatched episode details to hide unwatched titles,
+artwork and synopses; watched episodes stay visible. Explicit choices reset across
+account/show boundaries. Review spoilers and native app defaults are independent.
+
+The episode section retains its loaded catalogue on revision/retry, rather than
+replacing it with loading placeholders. Confirmed progress writes patch the row
+and watched count immediately, then the parent revision refreshes data once.
+Reads begun before a confirmed write are cancelled; account/show changes remount
+the section and ignore late writes. Errors offer recovery alongside retained rows.
+Action widths reserve space across Mark watched, Saving… and Watched.
+
+Run `node --import tsx --test scripts/check-show-episodes.test.tsx
+scripts/check-website-library.test.ts scripts/check-mobile-title.test.tsx
+scripts/check-loading-states.test.tsx` and `npm run lint`. For a local-only visual
+review, `node scripts/preview-show-episodes-fixture.mjs` serves the real section at
+http://127.0.0.1:4199 with fictional data, 700ms writes and 1800ms refreshes; all
+API I/O is replaced. The fixture uses a labelled generic cinema image and does not
+write to a database or real account. The user authorised website publication on
+5 December 2026; the exact release receipt is recorded after deployment.

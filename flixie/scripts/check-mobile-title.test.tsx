@@ -165,8 +165,10 @@ test('show keeps episode tracking and spoiler controls; guests see public episod
       assert.equal(doc.querySelector('.fx-title-home')!.getAttribute('href'), guest ? '/' : '/app');
       assert(doc.querySelector('a[href="#title-episodes"]'));
       const spoilers = doc.querySelector('input[type="checkbox"]') as HTMLInputElement;
-      assert.equal(spoilers.checked, guest);
-      if (!guest) await t.click('input[type="checkbox"]');
+      assert.equal(spoilers.checked, true);
+      await t.click('input[type="checkbox"]');
+      assert.equal(doc.querySelector('.fx-episode-copy h3')!.textContent, 'Episode 1');
+      await t.click('input[type="checkbox"]');
       assert.match(doc.querySelector('.fx-episode-copy')!.textContent!, /Pilot/);
       await t.click('.fx-episode-list button');
       if (guest) { assert.equal(t.opens.at(-1)?.type, 'login'); assert.equal(t.changes.length, 0); }

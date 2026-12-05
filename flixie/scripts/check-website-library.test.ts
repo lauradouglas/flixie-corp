@@ -9,15 +9,15 @@ const favourite=(id:number,kind='movie',rank=1)=>({id:`favourite-${id}`,userId:'
 const preferences:PickPreferences={viewer:{type:'solo'},mood:'any',maxMinutes:120,venue:'streaming',watching:'together',openToRent:false,request:'',allowRewatches:false,avoid:[]};
 const seasonData={id:76331,seasons:[{id:10,seasonNumber:1,name:'Season 1',episodes:[{id:101,showId:76331,seasonNumber:1,episodeNumber:1,name:'Pilot',overview:'A spoiler',airDate:'2024-01-01',runtime:45,stillPath:'/still.jpg',userState:{watched:true},privateNote:'PRIVATE'}]}],privateNotes:'PRIVATE'};
 
-test('guest episode details default visible, hiding is reversible and choices do not transfer to another account',()=>{
+test('episode details default visible for everyone, hiding is reversible and choices stay with their account',()=>{
  assert.equal(showEpisodeSpoilers(null),true);
  assert.equal(showEpisodeSpoilers(null,{viewer:null,show:false}),false);
  assert.equal(showEpisodeSpoilers(null,{viewer:null,show:true}),true);
- assert.equal(showEpisodeSpoilers('alex'),false);
- assert.equal(showEpisodeSpoilers('alex',{viewer:null,show:true}),false);
+ assert.equal(showEpisodeSpoilers('alex'),true);
+ assert.equal(showEpisodeSpoilers('alex',{viewer:null,show:false}),true);
  assert.equal(showEpisodeSpoilers('alex',{viewer:'alex',show:true}),true);
  assert.equal(showEpisodeSpoilers('alex',{viewer:'alex',show:false}),false);
- assert.equal(showEpisodeSpoilers('robin',{viewer:'alex',show:true}),false);
+ assert.equal(showEpisodeSpoilers('robin',{viewer:'alex',show:false}),true);
  assert.equal(showEpisodeSpoilers(null,{viewer:'alex',show:false}),true);
 });
 
