@@ -4,8 +4,25 @@ import { pageFromPath, site, type PageId } from './site';
 export type AnalyticsChoice = 'accepted' | 'declined' | 'unknown';
 const choiceKey = 'flixie_website_analytics_v1';
 const campaignKey = 'flixie_website_campaign_v1';
-const events = new Set(['website_page_viewed', 'website_campaign_landed', 'website_store_clicked']);
-const safeProperties = new Set(['token', 'distinct_id', '$device_id', '$session_id', '$window_id', '$lib', '$lib_version', '$insert_id', '$process_person_profile', 'page', 'store', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content']);
+export type SignupEvent = 'website_join_cta_clicked' | 'website_signup_viewed' | 'website_signup_started' | 'website_signup_completed' | 'website_signin_completed' | 'website_intent_completed' | 'website_intent_failed' | 'website_first_action_completed';
+export interface SignupProperties {
+  entry_point?: 'home' | 'catalog' | 'movie_detail' | 'show_detail' | 'picks_article' | 'picks_index' | 'navigation' | 'unknown';
+  intent?: 'save' | 'browse';
+  auth_method?: 'email' | 'google' | 'apple';
+  action?: 'join' | 'watchlist_add';
+  reason?: 'save_failed';
+  outcome?: 'saved' | 'already_saved';
+}
+const signupEvents = new Set<SignupEvent>(['website_join_cta_clicked','website_signup_viewed','website_signup_started','website_signup_completed','website_signin_completed','website_intent_completed','website_intent_failed','website_first_action_completed']);
+const events = new Set(['website_page_viewed', 'website_campaign_landed', 'website_store_clicked', ...signupEvents]);
+const controlled: Record<string, readonly string[]> = {
+  entry_point:['home','catalog','movie_detail','show_detail','picks_article','picks_index','navigation','unknown'],
+  intent:['save','browse'], auth_method:['email','google','apple'], action:['join','watchlist_add'], reason:['save_failed'], outcome:['saved','already_saved'], store:['ios','android'],
+};
+const safeProperties = new Set(['token', 'distinct_id', '$device_id', '$session_id', '$window_id', '$lib', '$lib_version', '$insert_id', '$process_person_profile', 'page', 'store', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', ...Object.keys(controlled)]);
+function sanitized(properties: Record<string, unknown>) {
+  return Object.fromEntries(Object.entries(properties).filter(([key,value]) => safeProperties.has(key) && (!controlled[key] || controlled[key].includes(String(value)))));
+}
 export const websiteAnalyticsConfig: Partial<PostHogConfig> = {
   api_host: 'https://eu.i.posthog.com', autocapture: false, capture_pageview: false,
   capture_pageleave: false, rageclick: false, disable_session_recording: true,
@@ -16,7 +33,7 @@ export const websiteAnalyticsConfig: Partial<PostHogConfig> = {
   opt_out_capturing_by_default: true,
   before_send: event => {
     if (!events.has(event.event)) return null;
-    event.properties = Object.fromEntries(Object.entries(event.properties ?? {}).filter(([key]) => safeProperties.has(key)));
+    event.properties = sanitized(event.properties ?? {});
     return event;
   },
 };
@@ -29,6 +46,7 @@ export class WebsiteAnalytics {
   private sdk: Sdk | null = null;
   private loading: Promise<void> | null = null;
   private viewed = new Set<PageId>();
+  private consentVersion = 0;
   constructor(private storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
     location: { search: string; pathname: string },
     private loadSdk: () => Promise<Sdk>, private production: boolean) {
@@ -74,6 +92,7 @@ export class WebsiteAnalytics {
     if (this.arrival) { this.capture('website_campaign_landed'); this.arrival = null; }
   }
   async choose(choice: Exclude<AnalyticsChoice, 'unknown'>) {
+    this.consentVersion++;
     this.choice = choice;
     try { this.storage.setItem(choiceKey, choice); } catch { /* Choice still applies this visit. */ }
     if (choice === 'declined') {
@@ -85,9 +104,18 @@ export class WebsiteAnalytics {
       await this.start(this.page);
     }
   }
-  capture(event: string, properties: { store?: 'ios' | 'android' } = {}) {
-    if (!events.has(event) || this.choice !== 'accepted' || !this.sdk) return;
-    try { this.sdk.capture(event, { page: this.page, ...this.campaign, ...properties }, { transport: 'sendBeacon', send_instantly: true }); } catch { /* Analytics never interrupts navigation. */ }
+  capture(event: string, properties: SignupProperties & { store?: 'ios' | 'android' } = {}) {
+    if (!events.has(event) || this.choice !== 'accepted' || !this.production) return;
+    const version = this.consentVersion;
+    // Conversion events contain categories only, never title/profile IDs or form values.
+    const page = signupEvents.has(event as SignupEvent) ? properties.entry_point ?? 'unknown' : this.page;
+    const payload = sanitized({ page, ...this.campaign, ...properties });
+    const send = () => {
+      if (this.choice !== 'accepted' || version !== this.consentVersion || !this.sdk) return;
+      try { this.sdk.capture(event, payload, { transport:'sendBeacon', send_instantly:true }); } catch { /* Analytics never interrupts navigation. */ }
+    };
+    if (this.sdk) send();
+    else void this.start(this.page).then(send);
   }
   storeClicked(href: string) {
     const store = storeFromLink(href);
@@ -103,13 +131,15 @@ export function storeFromLink(href: string): 'ios' | 'android' | null {
   return null;
 }
 let instance: WebsiteAnalytics | null = null;
+let ownerWindow: Window | undefined;
 export function websiteAnalytics() {
-  if (!instance) {
+  if (!instance || ownerWindow !== window) {
+    ownerWindow = window;
     // Accessing localStorage itself may throw in restricted webviews.
     let storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
     try { storage = window.localStorage; } catch { storage = { getItem: () => null, setItem: () => {}, removeItem: () => {} }; }
     instance = new WebsiteAnalytics(storage, window.location, async () => (await import('posthog-js')).default,
-      import.meta.env.PROD && window.location.origin === site.origin);
+      Boolean(import.meta.env?.PROD) && window.location.origin === site.origin);
   }
   return instance;
 }

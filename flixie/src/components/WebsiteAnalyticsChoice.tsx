@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { websiteAnalytics, type AnalyticsChoice } from '../websiteAnalytics';
 import type { PageId } from '../site';
+import { signupJourney } from '../web/signupJourney';
 export default function WebsiteAnalyticsChoice({ page, inline = false }: { page: PageId; inline?:boolean }) {
   const [choice, setChoice] = useState<AnalyticsChoice | null>(null);
   const [open, setOpen] = useState(false);
@@ -28,6 +29,7 @@ export default function WebsiteAnalyticsChoice({ page, inline = false }: { page:
     return () => observer.disconnect();
   }, [open,inline]);
   const choose = (next: 'accepted' | 'declined') => {
+    if(next==='declined')signupJourney().stopMeasuring();
     void websiteAnalytics().choose(next);
     setChoice(next); setOpen(false);
     settings.current?.focus({ preventScroll: true });
@@ -41,7 +43,7 @@ export default function WebsiteAnalyticsChoice({ page, inline = false }: { page:
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-4">
         <div className="min-w-0 flex-1 basis-80">
           <h2 className="font-display text-base font-bold text-text-primary">Help improve Flixie?</h2>
-          <p className="mt-2 max-w-prose text-sm leading-relaxed text-text-secondary">Allow optional analytics to measure page visits, campaign links and app-store clicks. You can download Flixie either way. <a href="/privacy" className="text-flixie-light underline">Privacy policy</a></p>
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-text-secondary">Allow optional analytics to measure page visits, campaign links, app-store clicks and whether signup and saving work. You can use Flixie either way. <a href="/privacy" className="text-flixie-light underline">Privacy policy</a></p>
         </div>
         <div className="flex flex-wrap gap-3">
           <button type="button" onClick={() => choose('declined')} className="min-h-11 rounded-xl border border-border-custom px-5 py-3 text-sm font-bold text-text-primary hover:bg-bg-elevated">No thanks</button>

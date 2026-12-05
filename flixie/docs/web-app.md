@@ -863,3 +863,58 @@ restores all 60 fixture titles. The user authorised publication of both the rati
 November 2026. The website release preserves the newer Avengers catalogue at
 0fb6158 and follows the compatible watchlist API release. Exact deployment
 receipts and live checks are recorded after the workflows complete.
+# Website signup and selected-film continuation — 5 December 2026
+
+The user approved the homepage, film-page and December-guide mockups and asked
+for implementation. Home now explains the Watchlist benefit and uses “Start my
+watchlist”; guest film pages lead with saving, and guides explain making a
+shortlist. Existing discovery, country selection, ratings and social features
+remain connected. No production publication is part of this change.
+
+`src/web/signupJourney.ts` owns one selected film/show per browser tab. It keeps
+only the media reference, display title, safe poster, release date and safe
+internal return route, for two hours. Closing auth, changing auth mode, navigation
+and reload retain the selection. Explicit clearing, expiry and account-bound
+cleanup discard it. Storage failure leaves a memory-only flow usable. Pending
+saves wait for the account profile and Watchlist, bind to that identity, avoid
+already-saved writes and block duplicate taps. A failed save retains an explicit
+retry; account success and save success are separate outcomes. A confirmed
+profile creation is retained through a failed profile lookup, so retry does not
+create another profile or leave an endless loading screen.
+
+Server-rendered save links carry `save=movie:<id>` or `save=show:<id>` to the auth
+page. Public title data is resolved before showing the form. URL state alone
+never authorises a Watchlist write for an already signed-in member: they must
+confirm the save. A visible contextual auth submission also confirms the save.
+No title text or arbitrary return URL is trusted from query parameters.
+
+Optional PostHog events use the existing anonymous, consent-gated integration:
+
+| Event | Trigger |
+| --- | --- |
+| `website_join_cta_clicked` | Explicit join or guest save CTA |
+| `website_signup_viewed` | Registration form becomes available |
+| `website_signup_started` | Valid registration submission or chosen provider |
+| `website_signup_completed` | New Flixie profile is created and loaded |
+| `website_signin_completed` | Explicit authentication loads an existing profile |
+| `website_intent_completed` | Selected save succeeds, or is already saved |
+| `website_intent_failed` | Selected save fails; retry remains available |
+| `website_first_action_completed` | First successful Watchlist addition within 24 hours of signup, in this tab |
+
+Only controlled `entry_point`, `intent`, `auth_method`, `action`, `reason` and
+`outcome` labels accompany conversion events, plus consented campaign labels.
+No film title/ID, account identifier, form input, raw error or full URL is sent
+with these events. Passive auth restoration/token refresh is not a signup or
+sign-in completion. Consent-off events are dropped, including while the SDK
+loads. The first-save measurement marker is stored only with consent and cleared
+on revocation. Functional selection retention does not depend on analytics.
+Session replay, autocapture, person profiles and account identification remain
+disabled. Consent and Privacy Policy copy describe the new measurement.
+
+Local review: `npm run build`, then `node scripts/preview-signup-fixture.mjs`.
+This binds only to `127.0.0.1:4197`, renders the real website components, and
+replaces Firebase/API/analytics I/O with fictional local state. New-member,
+returning-member and failed-save controls are confined to this fixture; none is
+part of the deployed site. `demo@example.invalid` and any fictional password
+work in the fixture. No production seed, real-account creation or deployment is
+needed. Focused journey coverage is in `scripts/check-signup-journey.test.tsx`.

@@ -11,6 +11,8 @@ import {
 import { BookmarkCheck, BookmarkPlus, Star } from 'lucide-react';
 import { AuthProvider, useSession } from '../web/auth';
 import AuthForm from '../web/AuthForm';
+import { PendingSaveNotice, usePendingSave, useSignupJourney } from '../web/SignupContinuation';
+import { pendingFilm, saveSignupHref, signupEntry, signupJourney } from '../web/signupJourney';
 import { Sheet } from '../web/components';
 import { PickWatchDetails } from './PickWatchDetails';
 import type { PickReaderDetails } from '../web/api';
@@ -27,7 +29,7 @@ type Request = { film: Film; type: 'save' | 'rate'; owner: string | null };
 type ProviderProps = { children: ReactNode; slug?: string; onRated?: () => void };
 type Controls = {
   details: PickReaderDetails | undefined;
-  request: (film: PickFilm, type: Request['type']) => void;
+  request: (film: PickFilm, type: Request['type'], returnTo:string) => void;
   saved: (key: string) => boolean;
   canSave: boolean;
   canRate: boolean;
@@ -51,7 +53,7 @@ const asFilm = (film: PickFilm) =>
     },
     pickMediaKind(film)
   );
-const mediaKey = (film: Film) => `${film.kind}:${film.id}`;
+const mediaKey = (film: Pick<Film,'kind'|'id'>) => `${film.kind}:${film.id}`;
 const ShowRating = lazy(() => import('../web/ShowRating'));
 
 /** Reading stays server-rendered and public; account state starts after mount. */
@@ -80,6 +82,12 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
   const library = useLoad(`pick-library:${owner}:${revision}`, () =>
     user ? api.watchlist(user.id) : Promise.resolve([])
   );
+  const { pending } = useSignupJourney();
+  usePendingSave(library, (film, alreadySaved) => {
+    refresh();
+    setRequest(previous => previous?.type==='save'?null:previous);
+    setNotice(`${film.title} ${alreadySaved?'is already in':'saved to'} Watchlist`);
+  });
   const personal = useLoad<PickReaderDetails>(`pick-details:${owner}:${slug ?? ''}`, signal =>
     user && slug ? api.pickReaderDetails(user.externalId, slug, signal) : Promise.resolve({ ratings: {}, watches: {} })
   );
@@ -102,6 +110,8 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
 
   async function save(film: Film, enabled: boolean) {
     if (!user || !owner) return;
+    const continuing=signupJourney().getSnapshot().pending;
+    if(continuing?.phase==='saving' && mediaKey(continuing.film)===mediaKey(film))return;
     const actor = owner,
       key = `${actor}:${mediaKey(film)}`;
     if (lock.current.has(key)) return;
@@ -111,6 +121,7 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
       await api.save(user.id, film, enabled);
       if (current.current !== actor) return;
       refresh();
+      if (enabled) signupJourney().firstSaved(actor);
       setNotice(
         enabled
           ? `${film.title} saved to Watchlist`
@@ -134,21 +145,24 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
     if (!user || !owner || request?.owner !== null) return;
     if (request.type === 'save') {
       setRequest(null);
-      void save(request.film, true);
+      // The durable continuation owns saving this film.
     } else setRequest({ ...request, owner });
   }, [owner, request]);
 
-  function open(film: PickFilm, type: Request['type']) {
+  function open(film: PickFilm, type: Request['type'], returnTo:string) {
     if (type === 'save' ? !canSave : !canRate) return;
     const value = asFilm(film);
     setNotice('');
-    if (!user) setRequest({ film: value, type, owner: null });
+    if (!user) {
+      if (type==='save') signupJourney().select(value,signupEntry(window.location.pathname),returnTo);
+      setRequest({ film: value, type, owner: null });
+    }
     else if (type === 'save') void save(value, !saved(mediaKey(value)));
     else setRequest({ film: value, type, owner });
   }
   const active = request?.owner === owner ? request : null;
   return (
-    <PickActions.Provider value={{ request: open, saved, canSave, canRate, busy, details: personal.data }}>
+    <PickActions.Provider value={{ request: open, saved, canSave, canRate, busy:pending?.phase==='saving'?new Set([...busy,mediaKey(pending.film)]):busy, details: personal.data }}>
       {user && library.error && (
         <p className="fx-pick-action-error" role="alert">
           Your Watchlist couldn’t be loaded.{' '}
@@ -163,6 +177,10 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
           <button className="fx-text-button" onClick={personal.retry}>Try again</button>
         </p>
       )}
+      <PendingSaveNotice hidden={Boolean(request)||Boolean(user&&pending?.phase==='ready'&&!pending.requiresConfirmation&&!library.error)} libraryError={library.error} retryLibrary={library.retry} onContinue={()=>{
+        const selected=signupJourney().getSnapshot().pending;
+        if(selected&&!user)setRequest({film:pendingFilm(selected),type:'save',owner:null});
+      }}/>
       {children}
       {request?.owner === null && !user && (
         <Sheet
@@ -174,6 +192,7 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
           onClose={() => setRequest(null)}
         >
           <AuthForm
+            initialJoin={request.type==='save'}
             onComplete={() => {
               /* Session promotion above retains the intent. */
             }}
@@ -247,7 +266,7 @@ export function PickFilmActions({
         ) : (
           <BookmarkPlus size={18} aria-hidden="true" />
         )}
-        {saved ? 'In Watchlist' : 'Watchlist'}
+        {saved ? 'In Watchlist' : 'Save film'}
       </>
     ) : (
       score != null ? <>
@@ -273,12 +292,12 @@ export function PickFilmActions({
                 ? `${saved ? 'Remove' : 'Save'} ${film.title} ${saved ? 'from' : 'to'} Watchlist`
                 : score != null ? `Your rating: ${score} out of 10. Rate and review ${film.title}` : `Rate and review ${film.title}`
             }
-            onClick={() => controls.request(film, type)}
+            onClick={() => controls.request(film, type, returnTo)}
           >
             {content(type)}
           </button>
         ) : (
-          <a key={type} className="fx-button" href={signIn}>
+          <a key={type} className="fx-button" href={type==='save'?saveSignupHref({id:pickMediaId(film),kind:pickMediaKind(film)},returnTo):signIn}>
             {content(type)}
           </a>
         )

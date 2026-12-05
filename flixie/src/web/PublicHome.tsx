@@ -12,8 +12,11 @@ import type {Film} from './models';
 import type {PageActions} from './pages';
 import {PicksHomeSection} from '../editorial/PicksPage';
 import {titlePath} from './routing';
+import {signupJourney,saveSignupHref} from './signupJourney';
+import {catalogTitles} from '../catalog';
 
 type Feed={data?:Film[];loading:boolean;error:string;retry:()=>void};
+const exampleWatchlist=catalogTitles.filter(film=>film.title==='The Odyssey'||film.title==='Arrival').slice(0,2);
 const pickHref=(mood='tonight',member=false)=>member?'/app?pick='+mood:'/app/sign-in?next='+encodeURIComponent('/app?pick='+mood);
 const browseSnapshotDate=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(discoverySnapshot.updatedAt+'T12:00:00Z'));
 
@@ -21,7 +24,7 @@ function DiscoveryCard({film,onSave}:{film:Film;onSave?:(film:Film)=>void}) {
   return <article className="fx-discovery-film"><div className="fx-discovery-art">
     <Link to={titlePath(film.id,film.kind)} aria-label={`View ${film.title}`}><Poster film={film}/></Link>
     {onSave?<button type="button" className="fx-discovery-save" aria-label={`Save ${film.title} to watchlist`} onClick={()=>onSave(film)}><BookmarkPlus size={18} aria-hidden="true"/></button>:
-      <a href={`/app/sign-in?next=${encodeURIComponent(titlePath(film.id,film.kind))}`} className="fx-discovery-save" aria-label={`Sign in to save ${film.title}`}><BookmarkPlus size={18} aria-hidden="true"/></a>}
+      <a href={saveSignupHref(film,titlePath(film.id,film.kind))} className="fx-discovery-save" aria-label={`Sign in to save ${film.title}`}><BookmarkPlus size={18} aria-hidden="true"/></a>}
     </div><h3><Link to={titlePath(film.id,film.kind)}>{film.title}</Link></h3>
     <p>{[discoveryYear(film.releaseDate),film.kind==='movie'?'Film':'TV'].filter(Boolean).join(' · ')}</p>
   </article>;
@@ -37,7 +40,11 @@ export function PublicHomeContent({movies=discoverySnapshot.movies,shows=discove
   const countryName=discoveryCountries.find(([id])=>id===region)?.[1]??'United Kingdom';
   return <>
     <nav className="fx-discovery-nav" aria-label="Explore Flixie"><a href="/" aria-current="page">Home</a><a href="#public-films">Films</a><a href="#public-shows">TV shows</a><a href="#public-cinema">In cinemas</a><a href="/picks">Flixie Picks</a><span/><a href="/features">Features</a><a href="/about">About Flixie</a></nav>
-    <div className="fx-discovery-intro"><div><h1>Your next good watch.</h1><p>Explore films and TV. Keep a watchlist, remember what you loved and make film nights happen.</p><label className="fx-discovery-country"><Globe size={18} aria-hidden="true"/><span>Country</span><select aria-label="Browsing country" value={region} onChange={e=>onRegion?.(e.target.value)}>{discoveryCountries.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><p className="fx-discovery-note fx-discovery-country-status" role="status">{countryHint||"Choose a country for local films and cinema listings."}</p></div><div className="fx-discovery-join"><Link to={member?'/app':'/app/join?next=%2Fapp'} className="fx-button fx-primary">{member?'Your home':'Join Flixie'} <ArrowRight size={18} aria-hidden="true"/></Link><a href="/features" className="fx-text-button">See how it works</a></div></div>
+    <div className="fx-discovery-intro"><div className="fx-discovery-promise"><h1>Save the films you mean to watch.</h1><p>Keep your watchlist close, log what you’ve watched and find your next film through friends.</p>
+      <div className="fx-discovery-join"><Link to={member?'/app/watchlist':'/app/join?next=%2Fapp%2Fwatchlist'} onNavigate={()=>{if(!member)signupJourney().entry('home');}} className="fx-button fx-primary">{member?'My watchlist':'Start my watchlist'} <ArrowRight size={18} aria-hidden="true"/></Link><a href="#public-films" className="fx-text-button">Explore films first</a></div>
+      <label className="fx-discovery-country"><Globe size={18} aria-hidden="true"/><span>Country</span><select aria-label="Browsing country" value={region} onChange={e=>onRegion?.(e.target.value)}>{discoveryCountries.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><p className="fx-discovery-note fx-discovery-country-status" role="status">{countryHint||"Choose a country for local films and cinema listings."}</p>
+    </div><aside className="fx-example-watchlist" aria-label="Example watchlist"><span className="fx-small fx-muted">A watchlist for your next film night</span><div>{exampleWatchlist.map(film=><Link key={film.id} to={titlePath(film.id,film.kind)}><Poster film={film}/><strong>{film.title}</strong></Link>)}</div><p>Save it now. Find it when you’re choosing.</p><span className="fx-small fx-muted">Example watchlist</span></aside></div>
+    <aside className="fx-discovery-benefit"><img src="/web/pip-hoodie.png" alt="" width={44} height={58}/><div><strong>Useful on your own. Better with your people.</strong><p>Start with your films and shows. Add friends to see what they recommend.</p></div></aside>
     <section id="public-films" className="fx-discovery-section" aria-labelledby="public-films-heading"><div className="fx-discovery-heading"><h2 id="public-films-heading">Popular films</h2>{movies.length>6&&<button type="button" className="fx-text-button" aria-expanded={allFilms} onClick={()=>setAllFilms(value=>!value)}>{allFilms?'Show fewer films':'Explore films'} <ArrowRight size={17} aria-hidden="true"/></button>}</div>
       <p className="fx-discovery-note fx-discovery-region">Popular films for {countryName}</p><RefreshNote feed={movieFeed} label={`Popular films for ${countryName}`} showSaved={region===discoverySnapshot.region}/>
       {movies.length?<div className="fx-discovery-grid">{movies.slice(0,allFilms?12:6).map(f=><DiscoveryCard key={f.id} film={f} onSave={onSave}/>)}</div>:movieFeed?.loading?<Loading layout="discovery" label={`Loading popular films for ${countryName}…`}/>:!movieFeed?.error&&<p>No films are available right now.</p>}

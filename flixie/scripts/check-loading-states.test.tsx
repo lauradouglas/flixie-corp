@@ -110,7 +110,10 @@ test('first title HTML and the pending hydrated view keep the same hero rows and
   }
   const labels=(doc:Document)=>[...doc.querySelectorAll('.fx-detail-actions :is(a,button)')].map(e=>e.textContent?.replace(/\s+/g,' ').trim());
   assert.deepEqual(labels(initial),labels(t.doc));
-  assert(initial.querySelector('.fx-title-watchlist')?.getAttribute('href')?.includes('/app/sign-in?next='));
+  const continuation=new URL(initial.querySelector('.fx-title-watchlist')!.getAttribute('href')!,'https://www.flixie.co.uk');
+  assert.equal(continuation.pathname,'/app/join');
+  assert.equal(continuation.searchParams.get('next'),'/movies/348');
+  assert.equal(continuation.searchParams.get('save'),'movie:348');
   assert.equal(initial.querySelector('.fx-rating-number'),null,'the snapshot must not invent a community score');
  }finally{await t.close();}
 });

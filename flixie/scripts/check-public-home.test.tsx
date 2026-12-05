@@ -34,7 +34,7 @@ test('public film, TV and selected-country cinema feeds never read identity, sen
 test('server homepage has crawlable films/shows and working account/company/legal links, without a stale cinema claim',()=>{
   const {document}=new JSDOM(renderToStaticMarkup(<PublicHomeShell/>)).window;
   assert.equal(document.querySelectorAll('h1').length,1);
-  assert.equal(document.querySelector('h1')?.textContent,'Your next good watch.');
+  assert.equal(document.querySelector('h1')?.textContent,'Save the films you mean to watch.');
   assert.equal(document.querySelectorAll('.fx-discovery-film').length,10);
   assert(document.querySelector('.fx-discovery-film a[href^="/movies/"]'));
   assert(document.querySelector('#public-shows a[href^="/shows/"]'));
