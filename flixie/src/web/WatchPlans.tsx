@@ -32,6 +32,34 @@ export function PlanCard({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
   </article>;
 }
 
+/** The plans page keeps its featured night and supporting rows in one reading order. */
+export function PlanOverview({ plan, onOpen, featured = false, pastLabel }: { plan: Plan; onOpen: () => void; featured?: boolean; pastLabel?: string }) {
+  const film = planFilm(plan), when = planSchedule(plan);
+  const names = plan.people.slice(0, 3).map(person => person.firstName || person.username);
+  const company = names.join(', ') + (plan.people.length > 3 ? ` +${plan.people.length - 3}` : '');
+  const year = film?.releaseDate.match(/^\d{4}/)?.[0];
+  return <article className={`fx-plan-overview ${featured ? 'fx-plan-featured' : ''}`}>
+    <button className="fx-plan-overview-art fx-plan-art" onClick={onOpen} aria-label={`View plan for ${planTitle(plan)}`}>
+      {film ? <Poster film={film} /> : <span className="fx-plan-no-art"><CalendarDays size={26} aria-hidden="true" /><span>{plan.films.length ? `${plan.films.length} film ${plan.films.length === 1 ? 'option' : 'options'}` : 'Film to be decided'}</span></span>}
+    </button>
+    <div className="fx-plan-overview-copy">
+      {pastLabel ? <span className="fx-plan-status" data-tone="quiet">{pastLabel}</span> : <Status plan={plan} />}
+      <h3>{planTitle(plan)}{year && <span className="fx-plan-year">{year}</span>}</h3>
+      <div className="fx-plan-overview-facts">
+        <p><CalendarDays size={17} aria-hidden="true" /><span><time dateTime={when.dateTime}>{when.shortDate}</time>{!plan.dateOnly && when.dateTime && <> · {when.time}</>}</span></p>
+        <p><MapPin size={17} aria-hidden="true" /><span>{planPlace(plan)}</span></p>
+      </div>
+      <div className="fx-plan-overview-bottom">
+        <div className="fx-plan-overview-people">
+          <div>{plan.people.slice(0, 4).map(person => <AvatarLink key={person.id} person={person} small />)}</div>
+          <span>{company || 'People to be decided'}</span>
+        </div>
+        <button className={`fx-button ${featured ? 'fx-primary' : 'fx-soft'}`} onClick={onOpen}>View plan <ArrowRight size={18} aria-hidden="true" /></button>
+      </div>
+    </div>
+  </article>;
+}
+
 export function WatchPlanPreview({ plan, onClose, created = false, onViewPlans }: { plan: Plan; onClose: () => void; created?: boolean; onViewPlans?: () => void }) {
   const film = planFilm(plan), when = planSchedule(plan);
   const shortlist = !film && plan.films.length > 0;

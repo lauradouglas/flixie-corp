@@ -451,62 +451,7 @@ export function FriendsPage({
     </>
   );
 }
-export function PlansPage({
-  owner,
-  revision,
-  actions,
-  planId,
-}: {
-  owner: string;
-  revision: number;
-  actions: PageActions;
-  planId?: string;
-}) {
-  const { api, user } = useSession();
-  const result = useLoad(`plans:${owner}:${revision}`, () => api.plans());
-  const linked = useLoad(`linked-plan:${owner}:${planId ?? ''}`, signal => planId ? api.watchPlan(user!.externalId, planId, signal) : Promise.resolve(null));
-  const opened = useRef('');
-  useEffect(() => {
-    if (!planId) { opened.current = ''; return; }
-    if (linked.data && opened.current !== planId) { opened.current = planId; actions.open({type:'plan',plan:linked.data}); }
-  }, [planId, linked.data, actions]);
-  return (
-    <>
-      <div className="fx-welcome">
-        <div>
-          <h1>Your Watch Plans</h1>
-          <p>Make room for your next film night.</p>
-        </div>
-      </div>
-      {planId && linked.loading && <Loading layout="plans" count={1} label="Opening your Watch Plan…" />}
-      {linked.error && <ErrorState message={linked.error} retry={linked.retry} />}
-      {result.loading ? (
-        <Loading layout="plans" label="Loading your plans…" />
-      ) : result.error ? (
-        <ErrorState message={result.error} retry={result.retry} />
-      ) : result.data?.length ? (
-        <div className="fx-plans-list">
-          {result.data.map((plan) => (
-              <PlanCard
-                key={plan.id}
-                plan={plan}
-                onOpen={() =>
-                  actions.open({
-                    type: "plan",
-                    plan: plan,
-                  })
-                }
-              />
-          ))}
-        </div>
-      ) : (
-        <Empty title="A film night to look forward to">
-          Plans you arrange with friends in Flixie will appear here.
-        </Empty>
-      )}
-    </>
-  );
-}
+export { PlansPage } from './PlansPage';
 export function SearchPage({
   query,
   actions,
