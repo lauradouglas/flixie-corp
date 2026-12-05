@@ -7,6 +7,8 @@
 .flixie-web .fx-episode-list { list-style: none; padding: 0; margin-top: 20px; }
 .flixie-web .fx-episode-list > li { display: grid; grid-template-columns: 160px minmax(0,1fr) auto; align-items: start; gap: 20px; padding-block: 22px; }
 .flixie-web .fx-episode-list > li + li { border-top: 1px solid var(--fx-line); }
+.flixie-web .fx-episode-list > li > button { inline-size: 12rem; min-inline-size: 0; max-inline-size: 100%; }
+.flixie-web .fx-show-seasons > .fx-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .flixie-web .fx-episode-still { aspect-ratio: 16/9; background: var(--fx-lift); border-radius: 8px; display: grid; place-items: center; color: var(--fx-muted); font-size: var(--fx-type-label); overflow: hidden; }
 .flixie-web .fx-episode-still img { width: 100%; height: 100%; object-fit: contain; }
 .flixie-web .fx-episode-copy { min-width: 0; }
