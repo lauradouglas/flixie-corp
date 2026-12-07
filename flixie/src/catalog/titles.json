@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-28",
+  "updatedAt": "2026-12-07",
   "coverage": {
     "mode": "weekly-popular",
     "maximumMovies": 202,
@@ -3067,33 +3067,6 @@
       ]
     },
     {
-      "id": 15621,
-      "kind": "show",
-      "title": "The Newsroom",
-      "posterPath": "/pOC3DmU47X98Sv5vaPnmgjG30eY.jpg",
-      "releaseDate": "2012-06-24",
-      "runtime": null,
-      "overview": "A behind-the-scenes look at the people who make a nightly cable-news program. Focusing on a network anchor, his new executive producer, the newsroom staff and their boss, the series tracks their quixotic mission to do the news well in the face of corporate and commercial obstacles-not to mention their own personal entanglements.",
-      "tagline": "More as the story develops.",
-      "genres": [
-        "Drama"
-      ]
-    },
-    {
-      "id": 76331,
-      "kind": "show",
-      "title": "Succession",
-      "posterPath": "/7HW47XbkNQ5fiwQFYGWdw9gs144.jpg",
-      "releaseDate": "2018-06-03",
-      "runtime": null,
-      "overview": "Follow the lives of the Roy family as they contemplate their future once their aging father begins to step back from the media and entertainment conglomerate they control.",
-      "tagline": "Make your move.",
-      "genres": [
-        "Comedy",
-        "Drama"
-      ]
-    },
-    {
       "id": 24428,
       "kind": "movie",
       "title": "The Avengers",
@@ -3136,6 +3109,33 @@
         "Action",
         "Adventure",
         "Science Fiction"
+      ]
+    },
+    {
+      "id": 15621,
+      "kind": "show",
+      "title": "The Newsroom",
+      "posterPath": "/pOC3DmU47X98Sv5vaPnmgjG30eY.jpg",
+      "releaseDate": "2012-06-24",
+      "runtime": null,
+      "overview": "A behind-the-scenes look at the people who make a nightly cable-news program. Focusing on a network anchor, his new executive producer, the newsroom staff and their boss, the series tracks their quixotic mission to do the news well in the face of corporate and commercial obstacles-not to mention their own personal entanglements.",
+      "tagline": "More as the story develops.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 76331,
+      "kind": "show",
+      "title": "Succession",
+      "posterPath": "/7HW47XbkNQ5fiwQFYGWdw9gs144.jpg",
+      "releaseDate": "2018-06-03",
+      "runtime": null,
+      "overview": "Follow the lives of the Roy family as they contemplate their future once their aging father begins to step back from the media and entertainment conglomerate they control.",
+      "tagline": "Make your move.",
+      "genres": [
+        "Comedy",
+        "Drama"
       ]
     }
   ]
