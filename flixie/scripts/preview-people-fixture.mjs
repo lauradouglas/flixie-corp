@@ -33,6 +33,7 @@ else if(path.pathname.endsWith('/watchlists'))data={movieWatchlistWithWatchedSta
 else if(path.pathname.startsWith('/notifications/'))data={items:[],unreadCount:0,nextCursor:null};
 else if(path.pathname==='/people/204')data=kate;
 else if(path.pathname==='/people/204/credits')data={allCredits:personMovies.map(credit),crewCredits:[],knownForCredits:personMovies.map(credit)};
+else if(path.pathname==='/users/'+user.id)data={id:user.id,externalId:user.externalId,favoritePeople:saved?[kate]:[]};
 else if(path.pathname==='/profiles/me')data=profile();
 else if(path.pathname.match(/^\\/profiles\\/me\\/(activity|reviews)$/))data={items:[],nextCursor:null};
 else if(path.pathname==='/people/204/favorite/'+user.id){writes++;await pause(500);if(failNext){failNext=false;return new Response(JSON.stringify({error:'This fictional save failed. Please try again.'}),{status:400})}saved=init.method==='POST';data={id:'fictional-favourite',userId:user.id,personId:204};}

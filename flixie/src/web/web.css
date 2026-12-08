@@ -1180,7 +1180,8 @@
     padding: 10px;
   }
   .flixie-web .fx-sheet {
-    padding: 20px;
+    --fx-sheet-padding: 20px;
+    padding: var(--fx-sheet-padding);
   }
   .flixie-web .fx-footer {
     padding: 14px 18px;

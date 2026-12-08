@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Heart } from 'lucide-react';
 import { useSession } from './auth';
 import { errorMessage, useLoad } from './hooks';
 import type { Talent } from './personDetails';
 import type { PageActions } from './pages';
 
-export default function PersonFavourite({ person, actions, revision }: { person: Talent; actions: PageActions; revision: number }) {
+export default function PersonFavourite({ person, actions, revision, children }: { person: Talent; actions: PageActions; revision: number; children: (parts: { action: ReactNode; feedback: ReactNode }) => ReactNode }) {
   const { api, user } = useSession();
   const favourite = useLoad(`person-favourite:${user?.externalId}:${user?.id}:${person.id}:${revision}`,
     signal => user ? api.favouritePeople(user.externalId, user.id, signal) : Promise.resolve([]));
@@ -29,15 +29,16 @@ export default function PersonFavourite({ person, actions, revision }: { person:
       if (active.current) setBusy(false);
     }
   }
-  return <div className="fx-person-favourite">
-    <button type="button" className="fx-button" aria-pressed={enabled}
+  const action = <div className="fx-person-favourite">
+    <button type="button" className="fx-person-favourite-button" aria-pressed={enabled}
       aria-label={`${enabled ? 'Remove' : 'Add'} ${person.name} ${enabled ? 'from' : 'to'} favourite people`}
       disabled={busy || Boolean(user && (favourite.loading || favourite.error))} onClick={() => void toggle()}>
       <Heart size={18} fill={enabled ? 'currentColor' : 'none'} aria-hidden="true" />
       {busy ? 'Saving…' : user && favourite.loading ? 'Loading…' : enabled ? 'Favourited' : 'Favourite'}
     </button>
-    {(error || favourite.error) && <div className="fx-person-favourite-error"><p role="alert">{error || favourite.error}</p>
-      <button type="button" className="fx-text-button" disabled={busy} onClick={() => { setError(''); favourite.retry(); }}>Reload favourites</button>
-    </div>}
   </div>;
+  const feedback = (error || favourite.error) ? <div className="fx-person-favourite-error"><p role="alert">{error || favourite.error}</p>
+    <button type="button" className="fx-text-button" disabled={busy} onClick={() => { setError(''); favourite.retry(); }}>Reload favourites</button>
+  </div> : null;
+  return children({ action, feedback });
 }

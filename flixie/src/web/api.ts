@@ -392,10 +392,17 @@ export class FlixieApi {
   }
   async favouritePeople(ownerUid: string, ownerId: string, signal?: AbortSignal) {
     this.assertIdentity(ownerUid);
-    const raw = object(await this.request('/profiles/me', { signal }));
-    if (raw.id !== ownerId || raw.relationship !== 'self' || raw.detailsVisible !== true || !Array.isArray(raw.favouritePeople))
+    // Use the native owner-library contract already supported by the live API.
+    const raw = object(await this.request(`/users/${encodeURIComponent(ownerId)}`, { signal }));
+    if (raw.id !== ownerId || raw.externalId !== ownerUid || !Array.isArray(raw.favoritePeople))
       throw new ApiError('Your favourite people could not be loaded. Please try again.');
-    return userProfile(raw, ownerId).people;
+    const people = raw.favoritePeople.map(value => {
+      const row = object(value);
+      const id = number(typeof value === 'number' ? value : row.personId ?? object(row.person).id ?? row.id);
+      if (!validPersonId(id)) throw new ApiError('Your favourite people could not be loaded. Please try again.');
+      return { id };
+    });
+    return [...new Map(people.map(person => [person.id, person])).values()];
   }
   async setPersonFavourite(ownerUid: string, ownerId: string, personId: number, enabled: boolean) {
     this.assertIdentity(ownerUid);
