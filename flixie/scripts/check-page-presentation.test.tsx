@@ -16,7 +16,7 @@ await writeFile(output,compiled.outputFiles[0].contents);const runtime=await imp
 async function setup(path='/movies/348'){
  const dom=new JSDOM('<!doctype html><head></head><body><div id="root"></div></body>',{url:'https://www.flixie.co.uk'+path});
  dom.window.scrollTo=()=>{};dom.window.HTMLElement.prototype.scrollTo=()=>{};
- Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,history:dom.window.history,PopStateEvent:dom.window.PopStateEvent,ResizeObserver:class{observe(){}disconnect(){}},IS_REACT_ACT_ENVIRONMENT:true});
+ Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,Element:dom.window.Element,history:dom.window.history,PopStateEvent:dom.window.PopStateEvent,ResizeObserver:class{observe(){}disconnect(){}},IS_REACT_ACT_ENVIRONMENT:true});
  const {createRoot}=await import('react-dom/client');const root=createRoot(document.getElementById('root')!);
  return {dom,doc:dom.window.document,render:async(node:React.ReactNode)=>act(async()=>root.render(node)),close:async()=>{await act(async()=>root.unmount());dom.window.close();}};
 }
@@ -26,8 +26,8 @@ const apiDefaults={terms:async()=>({accepted:true}),credits:async()=>({cast:[],d
 test('app navigation gives each screen a readable tab label without copying private searches into metadata',async()=>{
  const t=await setup('/app/sign-in');
  try{
-  await t.render(createElement(runtime.SessionContext.Provider,{value:session({...apiDefaults,search:async()=>[]})},createElement(runtime.ConnectedApp)));
-  for(const [path,title] of [['/app/sign-in','Sign In | Flixie'],['/app/watchlist','Your Watchlist | Flixie'],['/app/diary','Your Film Diary | Flixie'],['/app/plans','Your Watch Plans | Flixie'],['/app/notifications','Notifications | Flixie'],['/app/search?q=private-fixture-query','Search Films & TV | Flixie']]){
+  await t.render(createElement(runtime.SessionContext.Provider,{value:session({...apiDefaults,searchCatalogue:async()=>({items:[],page:1,totalPages:1})})},createElement(runtime.ConnectedApp)));
+  for(const [path,title] of [['/app/sign-in','Sign In | Flixie'],['/app/watchlist','Your Watchlist | Flixie'],['/app/diary','Your Film Diary | Flixie'],['/app/plans','Your Watch Plans | Flixie'],['/app/notifications','Notifications | Flixie'],['/app/search?q=private-fixture-query','Search Films, TV & People | Flixie']]){
    await act(async()=>{t.dom.window.history.pushState(null,'',path);t.dom.window.dispatchEvent(new t.dom.window.PopStateEvent('popstate'));});
    assert.equal(t.doc.title,title);assert.equal(t.doc.querySelector('meta[property="og:title"]')?.getAttribute('content'),title);
    assert.match(t.doc.querySelector('meta[name="robots"]')?.getAttribute('content')??'',/noindex/);
@@ -77,7 +77,7 @@ test('late replies from an earlier title cannot rename the current browser tab',
 
 test('page switches show saved film and person details immediately while slow live requests remain pending',async()=>{
  const t=await setup('/app/search?q=Alien');let failPerson!:(reason:Error)=>void;
- const api={...apiDefaults,search:async()=>[],title:()=>new Promise(()=>{}),person:()=>new Promise((_resolve,reject)=>{failPerson=reject;}),personCredits:()=>new Promise(()=>{})};
+ const api={...apiDefaults,searchCatalogue:async()=>({items:[],page:1,totalPages:1}),title:()=>new Promise(()=>{}),person:()=>new Promise((_resolve,reject)=>{failPerson=reject;}),personCredits:()=>new Promise(()=>{})};
  const move=async(path:string)=>act(async()=>{t.dom.window.history.pushState(null,'',path);t.dom.window.dispatchEvent(new t.dom.window.PopStateEvent('popstate'));});
  try{
   await t.render(createElement(runtime.SessionContext.Provider,{value:session(api)},createElement(runtime.ConnectedApp)));
@@ -107,5 +107,25 @@ test('short biographies need no disclosure and the generic title fallback is a n
  const t=await setup('/people/525');
  try{await t.render(createElement(runtime.PersonContent,{person:talent({id:525,name:'Christopher Nolan',biography:'A short biography.',images:[]},525)}));assert.equal(t.doc.querySelector('.fx-person-biography button'),null);assert.equal(t.doc.querySelector('.fx-person-biography p')?.textContent,'A short biography.');
   assert(renderHead('mediaShare').includes('<title>Films &amp; TV | Flixie</title>'));
+ }finally{await t.close();}
+});
+
+
+test('member navigation keeps the sidebar and one complete footer available while changing the main page',async()=>{
+ const t=await setup('/app/search?q=Alien');
+ const member={...session({...apiDefaults,searchCatalogue:async()=>({items:[],page:1,totalPages:1}),watchlist:async()=>[],inbox:async()=>({items:[],unreadCount:0,nextCursor:null})}),user:{id:'fictional-alex',externalId:'fictional-alex-uid',username:'fictional_alex',firstName:'Alex',country:'GB',avatar:{},profileBadges:[],completedSetup:true},identity:{uid:'fictional-alex-uid'}};
+ try{
+  await t.render(createElement(runtime.SessionContext.Provider,{value:member},createElement(runtime.ConnectedApp)));
+  const navigation=t.doc.querySelector('nav[aria-label="Main navigation"]')!,note=t.doc.querySelector('.fx-sidebar-note')!;
+  assert.equal(t.doc.querySelectorAll('footer').length,1);
+  for(const path of ['/app/explore','/download','/about'])assert(note.querySelector(`a[href="${path}"]`));
+  const log=[...t.doc.querySelectorAll('button')].find(button=>button.textContent?.trim()==='Log a watch')!;
+  await act(async()=>log.click());
+  assert.equal(t.dom.window.location.pathname,'/app/search');
+  assert.match(t.doc.querySelector('main h1')?.textContent??'',/Search films, shows & people/);
+  assert.equal(t.doc.querySelector('nav[aria-label="Main navigation"]'),navigation);
+  assert.equal(t.doc.querySelector('.fx-sidebar-note'),note);
+  assert.equal(t.doc.querySelectorAll('footer').length,1);
+  assert(t.doc.querySelector('footer a[href="/privacy"]'));
  }finally{await t.close();}
 });

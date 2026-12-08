@@ -1,6 +1,6 @@
 import './styles.css';
 import { StartupLoading } from "./Loading";
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type CSSProperties } from "react";
 import {
   Clapperboard,
   LogOut,
@@ -86,6 +86,18 @@ export function ConnectedApp() {
     [query, setQuery] = useState(""),
     [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const memberHeader = useRef<HTMLElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(84);
+  useLayoutEffect(() => {
+    const header = memberHeader.current;
+    if (!header || !user) return;
+    const measure = () => { const height = header.getBoundingClientRect().height; if (height > 0) setHeaderHeight(height); };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [user?.id]);
   const searchField = useRef<HTMLInputElement>(null), searchToggle = useRef<HTMLButtonElement>(null);
   const currentOwner = useRef(user?.id);
   currentOwner.current = user?.id;
@@ -213,7 +225,7 @@ export function ConnectedApp() {
     // being restored. Keep the same neutral startup state until we know.
     if(route.page==='home'&&window.location.pathname!=='/'&&session.loading&&!user)return <StartupLoading/>;
     if(route.page==='explore'&&(!identity||user)||route.page==='home'&&!user&&!identity)return <PublicHomePage actions={actions}/>;
-    if (route.page === "person") return <PersonPage key={route.id} id={route.id} />;
+    if (route.page === "person") return <PersonPage key={route.id} id={route.id} actions={actions} revision={revision} />;
     if (route.page === "title")
       return (
         <TitlePage
@@ -224,7 +236,7 @@ export function ConnectedApp() {
         />
       );
     if (route.page === "search")
-      return <SearchPage query={route.query ?? ""} actions={actions} />;
+      return <SearchPage key={route.query} query={route.query ?? ""} actions={actions} />;
     return <AccountGate key={route.page} authDialogOpen={action?.type === "login"}
       initialJoin={route.page === "join"}
       onComplete={() => navigate(route.page === "sign-in" || route.page === "join"
@@ -272,15 +284,15 @@ export function ConnectedApp() {
           LOCAL · Development accounts and database
         </div>
       )}
-      {!user ? <PublicBrowseHeader returnTo={continuation} query={query} onQueryChange={setQuery} onSearch={search} authPage={authPage?route.page as 'join'|'sign-in':undefined}/> : <header className="fx-top" data-auth-page={authPage}>
+      {!user ? <PublicBrowseHeader returnTo={continuation} query={query} onQueryChange={setQuery} onSearch={search} authPage={authPage?route.page as 'join'|'sign-in':undefined}/> : <header ref={memberHeader} className="fx-top fx-member-top" data-auth-page={authPage}>
         <Wordmark />
           <form id="fx-header-search" className="fx-search" data-mobile-open={mobileSearchOpen} onSubmit={search} role="search" onKeyDown={event => { if(event.key === 'Escape') { setMobileSearchOpen(false); searchToggle.current?.focus(); } }}>
             <Search size={18} aria-hidden="true" />
             <input
               ref={searchField}
-              aria-label="Search films and shows"
+              aria-label="Search films, shows and people"
               type="search"
-              placeholder="Search films and shows"
+              placeholder="Search films, shows and people"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -289,7 +301,7 @@ export function ConnectedApp() {
             </button>
           </form>
         <div className="fx-top-actions">
-          {!authPage && <button ref={searchToggle} type="button" className="fx-icon-button fx-mobile-search-toggle" aria-label={mobileSearchOpen ? 'Close search' : 'Search films and shows'} aria-expanded={mobileSearchOpen} aria-controls="fx-header-search" onClick={() => setMobileSearchOpen(open => !open)}><Search size={21} aria-hidden="true"/></button>}
+          {!authPage && <button ref={searchToggle} type="button" className="fx-icon-button fx-mobile-search-toggle" aria-label={mobileSearchOpen ? 'Close search' : 'Search films, shows and people'} aria-expanded={mobileSearchOpen} aria-controls="fx-header-search" onClick={() => setMobileSearchOpen(open => !open)}><Search size={21} aria-hidden="true"/></button>}
           {user ? (
             <>
               <button
@@ -328,9 +340,10 @@ export function ConnectedApp() {
           )}
         </div>
       </header>}
-      <div className={user ? "fx-app-layout" : "fx-guest-layout"}>
+      <div className={user ? "fx-app-layout" : "fx-guest-layout"} style={{'--fx-header-height': `${headerHeight}px`} as CSSProperties}>
         {user && (
           <aside className="fx-sidebar">
+            <div className="fx-sidebar-menu">
             <nav aria-label="Main navigation">
               {appNavigation.map(({page, href:to, Icon, label}) => (
                 <Link
@@ -354,6 +367,7 @@ export function ConnectedApp() {
               <Clapperboard size={17} />
               Log a watch
             </button>
+            </div>
             <div className="fx-sidebar-note">
               <img src="/web/pip-hoodie.png" alt="Pip" />
               <p>
@@ -369,6 +383,7 @@ export function ConnectedApp() {
             </div>
           </aside>
         )}
+        <div className="fx-page-column">
         <main
           id="web-main"
           tabIndex={-1}
@@ -399,9 +414,10 @@ export function ConnectedApp() {
           {content()}
           {user && activePage === 'profile' && <div className="fx-mobile-account-tools"><button type="button" className="fx-button" onClick={() => void signOut()}><LogOut size={18} aria-hidden="true"/>Sign out</button></div>}
         </main>
+        {user && <><Footer year={new Date().getFullYear()} compact /><WebsiteAnalyticsChoice page={pageFromPath(window.location.pathname)} inline/></>}
+        </div>
       </div>
-      <Footer year={new Date().getFullYear()} compact />
-      <WebsiteAnalyticsChoice page={pageFromPath(window.location.pathname)} inline/>
+      {!user && <><Footer year={new Date().getFullYear()} compact /><WebsiteAnalyticsChoice page={pageFromPath(window.location.pathname)} inline/></>}
       {action?.type === "terms" && user && (
         <TermsSheet
           version={action.version}

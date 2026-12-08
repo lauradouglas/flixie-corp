@@ -472,3 +472,31 @@ The user accepted adapting the existing website to resemble the app; a Flutter
 web migration remains a feasibility option, not approved implementation. Public
 film/show/person HTML remains for search. Watch Plan creation and favourite-rank
 editing are suggested future full-screen candidates, not part of this change.
+
+
+## People search, person favourites and desktop shell — 8 December 2026
+
+The user requests searchable actors/filmmakers and person-page favourites on the
+website, illustrated with Kate Winslet. This extends the original information-only
+person scope above. Search now includes All, Films, Shows and People, with public
+person cards linking to existing biography/credits pages. Film-only picker and
+favourite-title searches retain their current results. The owner can add/remove a
+person through the native favourites API; guests sign in first. The same saved
+people are visible in the existing You profile. No new ten-person limit is added.
+
+Follow-up requests widen biographies to the available desktop column, put download
+actions to the right of copy where space permits, and use the official Apple/Google
+store badges. Smaller/enlarged layouts wrap. Original store links remain.
+
+The signed-in desktop sidebar remains visible while scrolling, with Pip and its
+Explore/Get the app/About links at its bottom. The footer follows the main page in
+the right column, so reaching it does not displace the sidebar. Header height is
+measured for wrapping/enlarged text; shorter sidebar sections can scroll. Existing
+phone navigation remains. These changes are prepared locally; publication is not
+authorised by this record. Fictional local account I/O supports immediate preview.
+
+
+The user subsequently authorised production deployment of this complete website
+scope on 8 December 2026. Release through the existing Azure workflow and verify
+the exact live revision; keep deployment notifications disabled. This supersedes
+the local-only publication status in the preceding record.

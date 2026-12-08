@@ -41,12 +41,12 @@ export default function PublicBrowseHeader({returnTo='/films',query,onQueryChang
     <div className="fx-public-search-row" data-mobile-open={searchOpen}>
       <a href="/" className="fx-public-home"><Home size={19} aria-hidden="true"/><span>Home</span></a>
       <form id="fx-public-search" className="fx-search" action="/app/search" method="get" role="search" onSubmit={onSearch}>
-        <input ref={input} name="q" type="search" aria-label="Search films and shows" placeholder="Search films & TV" value={query} onChange={onQueryChange?event=>onQueryChange(event.target.value):undefined}/>
+        <input ref={input} name="q" type="search" aria-label="Search films, shows and people" placeholder="Search films, shows & people" value={query} onChange={onQueryChange?event=>onQueryChange(event.target.value):undefined}/>
         <button type="submit" aria-label="Search"><Search size={19} aria-hidden="true"/></button>
       </form>
     </div>
     <div className="fx-top-actions">
-      <button ref={searchToggle} type="button" className="fx-icon-button fx-public-search-toggle" aria-label="Search films and shows" aria-expanded={searchOpen} aria-controls="fx-public-search" onClick={()=>{if(menu.current)menu.current.open=false;setSearchOpen(open=>!open);}}><Search size={22} aria-hidden="true"/></button>
+      <button ref={searchToggle} type="button" className="fx-icon-button fx-public-search-toggle" aria-label="Search films, shows and people" aria-expanded={searchOpen} aria-controls="fx-public-search" onClick={()=>{if(menu.current)menu.current.open=false;setSearchOpen(open=>!open);}}><Search size={22} aria-hidden="true"/></button>
       {user ? <>
         <button type="button" className="fx-icon-button fx-header-sign-out" aria-label="Sign out" onClick={()=>void session?.signOut()}><LogOut size={18} aria-hidden="true"/></button>
         <Link to="/app/profile" reloadDocument={fullPageNavigation} className="fx-header-profile" aria-label="Your profile"><Avatar person={user}/></Link>

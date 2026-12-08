@@ -1,0 +1,12 @@
+.flixie-web .fx-page-column { min-width: 0; }
+.flixie-web .fx-sidebar-menu { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.flixie-web .fx-sidebar-menu > .fx-primary { display: flex; justify-content: center; flex: none; }
+@media (min-width:681px) and (min-height:501px), (min-width:961px) {
+  .flixie-web .fx-member-top { position: sticky; top: 0; z-index: 40; }
+  .flixie-web .fx-app-layout { grid-template-columns: clamp(12rem,16vw,15rem) minmax(0,1fr); min-height: calc(100dvh - var(--fx-header-height,84px)); }
+  .flixie-web .fx-app-layout > .fx-sidebar { position: sticky; top: var(--fx-header-height,84px); height: calc(100dvh - var(--fx-header-height,84px)); align-self: start; min-height: 0; gap: 12px; }
+  .flixie-web .fx-app-layout > .fx-page-column > .fx-main { padding: clamp(1rem,2vw,2.5rem); }
+  .flixie-web .fx-sidebar-menu { flex: 1 1 auto; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--fx-line) transparent; }
+  .flixie-web .fx-sidebar-note { flex: 0 0 auto; margin-top: auto; max-width: none; max-height: 50%; overflow-wrap: anywhere; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--fx-line) transparent; }
+  .flixie-web .fx-sidebar-note a { min-height: 44px; display: flex; align-items: center; margin-top: 0; }
+}

@@ -1,6 +1,8 @@
+import PersonFavourite from './PersonFavourite';
+import type { PageActions } from './pages';
 import { usePublicPageMetadata } from './publicPageMetadata';
 import Footer from "../components/Footer";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ExternalLink, Users } from "lucide-react";
 import { useSession } from "./auth";
 import { Empty, ErrorState, Link, Loading, Poster, Sheet } from "./components";
@@ -87,12 +89,12 @@ function Photos({ person }: { person: Talent }) {
     </Sheet>}
   </section>;
 }
-export function PersonContent({ person, credits, creditState }: { person: Talent; credits?: TalentCredits; creditState?: { loading: boolean; error: string; retry: () => void } }) {
+export function PersonContent({ person, credits, creditState, favouriteAction }: { favouriteAction?: ReactNode; person: Talent; credits?: TalentCredits; creditState?: { loading: boolean; error: string; retry: () => void } }) {
   return <>
     <nav className="fx-breadcrumb" aria-label="Breadcrumb"><a href="/films">Films &amp; TV</a><ArrowRight size={13} aria-hidden="true" /><span>{person.name}</span></nav>
     <section className="fx-person-hero">
       <div className="fx-person-portrait"><PersonImage key={person.portrait} path={person.portrait} alt={person.name} /></div>
-      <div className="fx-person-summary"><h1>{person.name}</h1>{person.department && <p className="fx-person-department">{person.department}</p>}
+      <div className="fx-person-summary"><div className="fx-person-heading"><div><h1>{person.name}</h1>{person.department && <p className="fx-person-department">{person.department}</p>}</div>{favouriteAction}</div>
         <dl className="fx-person-facts">
           {person.birthDate && <div><dt>Born</dt><dd>{displayPersonDate(person.birthDate)}</dd></div>}
           {person.deathDate && <div><dt>Died</dt><dd>{displayPersonDate(person.deathDate)}</dd></div>}
@@ -112,8 +114,8 @@ export function PersonContent({ person, credits, creditState }: { person: Talent
 export function PublicPersonShell({ snapshot }: { snapshot: PersonSnapshot }) {
   return <><PublicBrowseHeader returnTo={`/people/${snapshot.person.id}`}/><main className="fx-public-main fx-person-page"><PersonContent person={snapshot.person} credits={snapshot.credits} /></main><Footer year={new Date().getFullYear()} compact /></>;
 }
-export default function PersonPage({ id }: { id: number }) {
-  const { api } = useSession();
+export default function PersonPage({ id, actions, revision = 0 }: { id: number; actions?: PageActions; revision?: number }) {
+  const { api, user } = useSession();
   const detail = useLoad(`person:${id}`, signal => api.person(id, signal));
   const credits = useLoad(`person-credits:${id}`, signal => api.personCredits(id, signal));
   const supplied = useContext(InitialPerson);
@@ -122,5 +124,5 @@ export default function PersonPage({ id }: { id: number }) {
   usePublicPageMetadata(`/people/${id}`, person ? `${person.name} | Flixie` : undefined,
     person ? `Explore ${person.name}'s biography, photos and film and TV credits on Flixie. ${person.biography}`.slice(0,157).trim() : undefined);
   if (!person) return detail.error ? <ErrorState message={detail.error} retry={detail.retry} /> : <Loading layout="person" label="Loading person…" />;
-  return <div className="fx-person-page"><PersonContent key={id} person={person} credits={credits.data ?? initial?.credits} creditState={{...credits,loading:credits.loading && !initial?.credits}} />{detail.error&&<ErrorState message="The latest person details could not be loaded. Showing saved public details." retry={detail.retry}/>}</div>;
+  return <div className="fx-person-page"><PersonContent key={id} person={person} favouriteAction={actions && <PersonFavourite key={`${id}:${user?.externalId}:${user?.id}`} person={person} actions={actions} revision={revision} />} credits={credits.data ?? initial?.credits} creditState={{...credits,loading:credits.loading && !initial?.credits}} />{detail.error&&<ErrorState message="The latest person details could not be loaded. Showing saved public details." retry={detail.retry}/>}</div>;
 }

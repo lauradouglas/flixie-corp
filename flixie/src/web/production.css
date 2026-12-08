@@ -431,7 +431,9 @@
   position: fixed;
   bottom: 20px;
   z-index: 100;
+  width: max-content;
   max-width: min(560px, calc(100% - 32px));
+  overflow-wrap: anywhere;
 }
 .flixie-web .fx-top-actions .fx-text-button {
   color: #b9a0ff;
@@ -553,7 +555,7 @@
   border-radius: 10px;
 }
 .flixie-web .fx-download-prompt p {
-  margin: 7px 0 16px;
+  margin: 7px 0 0;
   color: var(--fx-muted);
 }
 .flixie-web .fx-public-explainer {
@@ -669,3 +671,14 @@
 .flixie-web .fx-auth-progress > img { display:block; width:56px; height:56px; margin:0 auto 24px; }
 .flixie-web .fx-auth-progress h1 { font-size:1.5rem; line-height:1.35; text-wrap:balance; }
 .flixie-web .fx-auth-progress > p { max-width:34ch; margin:16px auto 0; }
+
+/* Store artwork includes each owner's original proportions and clear space. */
+.flixie-web .fx-download-content { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; min-width: 0; }
+.flixie-web .fx-download-copy { flex: 1 1 22rem; min-width: 0; }
+.flixie-web .fx-download-copy h2 { overflow-wrap: anywhere; }
+.flixie-web .fx-store-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.flixie-web .fx-store-badge { display: inline-flex; align-items: center; justify-content: center; min-height: 4.25rem; max-width: 100%; min-width: 0; border-radius: 8px; }
+.flixie-web .fx-store-badge img { display: block; object-fit: contain; max-width: 100%; }
+.flixie-web .fx-store-apple img { width: auto; height: 3rem; }
+.flixie-web .fx-store-google img { width: auto; height: 4.25rem; }
+.flixie-web .fx-store-badge:hover { opacity: .85; }
