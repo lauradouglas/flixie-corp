@@ -500,3 +500,18 @@ The user subsequently authorised production deployment of this complete website
 scope on 8 December 2026. Release through the existing Azure workflow and verify
 the exact live revision; keep deployment notifications disabled. This supersedes
 the local-only publication status in the preceding record.
+
+
+## Whole-website responsive check and favourite repair — 8 December 2026
+
+The user requested a width audit across the remaining website and reported both
+a failed favourite read (GET me returned404) and an oversized favourite button.
+Favourite reads now use the existing native owner-library GET /users/:id contract
+with its favoritePeople field, verified against the signed-in owner, instead of
+requiring the newer /profiles/me alias. Add/remove endpoints and receipt/readback
+checks remain. The button is compact and wraps beside the name; failures no
+longer expand the heading row. The audit also corrected4px horizontal overflow
+in generic phone dialog headers. Representative fictional member states, all
+nine feature pages, public/editorial/auth pages and open dialogs are checked at
+phone/tablet/laptop/wide/landscape widths and doubled root text size. See
+../docs/website-responsive-review-2026-12-08.md for scope, evidence and limitations.

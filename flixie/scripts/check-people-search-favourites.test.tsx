@@ -27,7 +27,7 @@ const searchRows = [
   { id: 115004, name: 'Mare of Easttown', media_type: 'tv', poster_path: '/mare.jpg' },
 ];
 const reply = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
-const profile = (saved: boolean) => ({ id: 'fictional-alex', username: 'Fictional Alex', relationship: 'self', detailsVisible: true, favouritePeople: saved ? [kate] : [] });
+const profile = (saved: boolean) => ({ id: 'fictional-alex', username: 'Fictional Alex', externalId: identity.uid, favoritePeople: saved ? [kate] : [] });
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>(yes => { resolve = yes; });
@@ -64,16 +64,18 @@ test('people filters and pagination use anonymous existing search endpoints; fil
   assert.deepEqual((await api.search('Kate')).map(item => item.kind), ['movie', 'show']);
 });
 
-test('person favourites use native authenticated POST/DELETE and confirm membership through the owner profile', async () => {
+test('person favourites use the native user-library contract and authenticated POST/DELETE, independent of profile aliases', async () => {
   let saved = false;
   const calls: { url: string; init?: RequestInit }[] = [];
   const api = new FlixieApi('https://example.invalid', () => identity, async (url, init) => {
     calls.push({ url: String(url), init });
-    if (new URL(String(url)).pathname === '/profiles/me') return reply(profile(saved));
+    if (String(url).includes('/profiles/')) return reply({error:'Not found'},404);
+    if (new URL(String(url)).pathname === '/users/fictional-alex') return reply(profile(saved));
     saved = init?.method === 'POST';
     return reply({ id: 'fixture-favourite', personId: 204, userId: 'fictional-alex' });
   });
   assert.equal((await api.setPersonFavourite(identity.uid, 'fictional-alex', 204, true))[0].id, 204);
+  assert.equal(calls[0].url, 'https://example.invalid/users/fictional-alex');
   const post = calls.find(call => call.init?.method === 'POST')!;
   assert.equal(post.url, 'https://example.invalid/people/204/favorite/fictional-alex');
   assert.equal(new Headers(post.init?.headers).get('Authorization'), 'Bearer fictional-token');
@@ -86,16 +88,30 @@ test('person favourites use native authenticated POST/DELETE and confirm members
 });
 
 test('denied reads, invalid people, malformed acknowledgements and unconfirmed writes never report success', async () => {
-  for (const variant of ['wrong-owner', 'missing-list', 'denied', 'receipt', 'readback']) {
+  for (const variant of ['wrong-owner', 'wrong-identity', 'missing-list', 'denied', 'receipt', 'readback']) {
     let writes = 0;
     const api = new FlixieApi('https://example.invalid', () => identity, async (_url, init) => {
       if (init?.method === 'POST') { writes++; return reply(variant === 'receipt' ? { personId: 525, userId: 'fictional-alex' } : { personId: 204, userId: 'fictional-alex' }); }
       if (variant === 'denied') return reply({ error: 'Sign in to continue.' }, 403);
-      return reply(variant === 'wrong-owner' ? { ...profile(false), id: 'fictional-robin' } : variant === 'missing-list' ? { ...profile(false), favouritePeople: null } : profile(false));
+      return reply(variant === 'wrong-owner' ? { ...profile(false), id: 'fictional-robin' } : variant === 'wrong-identity' ? { ...profile(false), externalId: 'fictional-robin-uid' } : variant === 'missing-list' ? { ...profile(false), favoritePeople: null } : profile(false));
     });
     await assert.rejects(api.setPersonFavourite(identity.uid, 'fictional-alex', 204, true));
     assert.equal(writes, ['receipt', 'readback'].includes(variant) ? 1 : 0);
     await assert.rejects(api.setPersonFavourite(identity.uid, 'fictional-alex', -1, true));
+  }
+});
+
+test('owner favourite reads project native list shapes to unique valid person IDs', async () => {
+  const controller = new AbortController();
+  let list: unknown[] = [204, { id: 204, name: 'Kate', private: 'not projected' }, { personId: 525 }, { person: { id: 287 } }];
+  const api = new FlixieApi('https://example.invalid', () => identity, async (_url, init) => {
+    assert.equal(init?.signal, controller.signal);
+    return reply({ ...profile(false), favoritePeople: list });
+  });
+  assert.deepEqual(await api.favouritePeople(identity.uid, 'fictional-alex', controller.signal), [{ id: 204 }, { id: 525 }, { id: 287 }]);
+  for (const invalid of [null, {}, { id: 0 }, { personId: -1 }, { id: 1.5 }, { id: 'invalid' }]) {
+    list = [invalid];
+    await assert.rejects(api.favouritePeople(identity.uid, 'fictional-alex', controller.signal));
   }
 });
 
@@ -124,7 +140,7 @@ async function setup(guest = false) {
     if (path.pathname === '/search') { reads.push(path.search); return reply({ page: Number(path.searchParams.get('page')), totalPages: 2, results: searchRows }); }
     if (path.pathname === '/people/204') return reply(kate);
     if (path.pathname.endsWith('/credits')) return reply({ allCredits: [], crewCredits: [], knownForCredits: [] });
-    if (path.pathname === '/profiles/me') return reply(profile(saved));
+    if (path.pathname === '/users/fictional-alex') return reply(profile(saved));
     writes++;
     if (pending.write) return pending.write;
     if (fail) return reply({ error: 'This favourite could not be saved.' }, 400);
@@ -191,6 +207,8 @@ test('guest hearts open sign-in without a write; failed saves keep retry and nev
     assert.match(t.doc.querySelector('[role=alert]')!.textContent!, /favourite could not be saved/);
     assert.equal(t.doc.querySelector('.fx-person-favourite button')?.getAttribute('aria-pressed'), 'false');
     assert.equal(t.toasts.length, 0);
+    assert.equal(t.doc.querySelector('.fx-person-heading [role=alert]'), null, 'feedback must not stretch the name/action row');
+    assert(t.doc.querySelector('.fx-person-summary > .fx-person-favourite-error'));
     t.fail(false); await t.click(t.button('Reload favourites')); await t.click(t.button('Favourite'));
     assert(t.button('Favourited'));
   } finally { await t.close(); }

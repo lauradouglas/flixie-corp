@@ -89,7 +89,7 @@ function Photos({ person }: { person: Talent }) {
     </Sheet>}
   </section>;
 }
-export function PersonContent({ person, credits, creditState, favouriteAction }: { favouriteAction?: ReactNode; person: Talent; credits?: TalentCredits; creditState?: { loading: boolean; error: string; retry: () => void } }) {
+export function PersonContent({ person, credits, creditState, favouriteAction, favouriteFeedback }: { favouriteAction?: ReactNode; favouriteFeedback?: ReactNode; person: Talent; credits?: TalentCredits; creditState?: { loading: boolean; error: string; retry: () => void } }) {
   return <>
     <nav className="fx-breadcrumb" aria-label="Breadcrumb"><a href="/films">Films &amp; TV</a><ArrowRight size={13} aria-hidden="true" /><span>{person.name}</span></nav>
     <section className="fx-person-hero">
@@ -101,6 +101,7 @@ export function PersonContent({ person, credits, creditState, favouriteAction }:
           {person.birthplace && <div><dt>Birthplace</dt><dd>{person.birthplace}</dd></div>}
         </dl>
         {person.imdbId && <a className="fx-text-button" href={`https://www.imdb.com/name/${person.imdbId}/`} target="_blank" rel="noopener noreferrer">IMDb<ExternalLink size={14} aria-hidden="true" /></a>}
+        {favouriteFeedback}
       </div>
       <Biography person={person} />
     </section>
@@ -124,5 +125,6 @@ export default function PersonPage({ id, actions, revision = 0 }: { id: number; 
   usePublicPageMetadata(`/people/${id}`, person ? `${person.name} | Flixie` : undefined,
     person ? `Explore ${person.name}'s biography, photos and film and TV credits on Flixie. ${person.biography}`.slice(0,157).trim() : undefined);
   if (!person) return detail.error ? <ErrorState message={detail.error} retry={detail.retry} /> : <Loading layout="person" label="Loading person…" />;
-  return <div className="fx-person-page"><PersonContent key={id} person={person} favouriteAction={actions && <PersonFavourite key={`${id}:${user?.externalId}:${user?.id}`} person={person} actions={actions} revision={revision} />} credits={credits.data ?? initial?.credits} creditState={{...credits,loading:credits.loading && !initial?.credits}} />{detail.error&&<ErrorState message="The latest person details could not be loaded. Showing saved public details." retry={detail.retry}/>}</div>;
+  const content = (action?: ReactNode, feedback?: ReactNode) => <PersonContent key={id} person={person} favouriteAction={action} favouriteFeedback={feedback} credits={credits.data ?? initial?.credits} creditState={{...credits,loading:credits.loading && !initial?.credits}} />;
+  return <div className="fx-person-page">{actions ? <PersonFavourite key={`${id}:${user?.externalId}:${user?.id}`} person={person} actions={actions} revision={revision}>{({action,feedback}) => content(action,feedback)}</PersonFavourite> : content()}{detail.error&&<ErrorState message="The latest person details could not be loaded. Showing saved public details." retry={detail.retry}/>}</div>;
 }

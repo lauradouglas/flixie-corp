@@ -926,3 +926,14 @@ have their own scrollable space above the bottom Pip/links area; the latter is
 also bounded/scrollable at very short or enlarged sizes. The member main/footer
 share the right column so the sidebar persists through the end of the page. Phone
 bottom tabs retain their existing breakpoints and behaviour.
+
+
+## Responsive review and person heart polish — 8 December 2026
+
+The person heart is a compact neutral control beside the name, with a 44px minimum
+target, 18px heart and the existing saved tint. It wraps below the name when
+needed. Read/save failures sit after the facts and IMDb link, outside the heading
+row, so they cannot stretch the name and action apart. Generic sheet headers
+share the sheet's responsive padding variable; negative margins now match the
+20px phone inset instead of retaining the 24px desktop inset. Desktop centring,
+phone presentation, full posters and avatar borders are preserved.
