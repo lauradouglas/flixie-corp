@@ -1,3 +1,5 @@
+import { catalogueSearchPage, type SearchScope } from './catalogueSearch';
+import { validPersonId } from './personDetails';
 import { connectionState, friendRequests, inboxPage, peopleSearch } from './social';
 import {discoveryFilms, discoveryCountry, validDiscoveryCountry} from './publicDiscovery';
 import { castMembers, friendOpinions, titlePhotos } from "./titleDetails";
@@ -387,6 +389,35 @@ export class FlixieApi {
       throw new ApiError('Choose a rating from 1 to 10.');
     await this.request(`/shows/${showId}/add/rating`, { method: 'POST', body: { userId: ownerId, rating, recommendation } });
     this.assertIdentity(uid);
+  }
+  async favouritePeople(ownerUid: string, ownerId: string, signal?: AbortSignal) {
+    this.assertIdentity(ownerUid);
+    const raw = object(await this.request('/profiles/me', { signal }));
+    if (raw.id !== ownerId || raw.relationship !== 'self' || raw.detailsVisible !== true || !Array.isArray(raw.favouritePeople))
+      throw new ApiError('Your favourite people could not be loaded. Please try again.');
+    return userProfile(raw, ownerId).people;
+  }
+  async setPersonFavourite(ownerUid: string, ownerId: string, personId: number, enabled: boolean) {
+    this.assertIdentity(ownerUid);
+    if (!validPersonId(personId)) throw new ApiError('Choose a valid person.');
+    const current = await this.favouritePeople(ownerUid, ownerId);
+    if (current.some(item => item.id === personId) === enabled) return current;
+    this.assertIdentity(ownerUid);
+    const saved = object(await this.request(`/people/${personId}/favorite/${encodeURIComponent(ownerId)}`, {
+      method: enabled ? 'POST' : 'DELETE', ...(enabled ? { body: {} } : {}),
+    }));
+    if (saved.userId !== ownerId || saved.personId !== personId)
+      throw new ApiError('The favourite change could not be confirmed. Reload your favourites before trying again.');
+    const updated = await this.favouritePeople(ownerUid, ownerId);
+    if (updated.some(item => item.id === personId) !== enabled)
+      throw new ApiError('The favourite change could not be confirmed. Reload your favourites before trying again.');
+    return updated;
+  }
+  async searchCatalogue(query: string, scope: SearchScope = 'all', page = 1, signal?: AbortSignal) {
+    if (!['all', 'movie', 'tv', 'person'].includes(scope) || !Number.isInteger(page) || page < 1 || page > 500)
+      throw new ApiError('Choose a valid search type and page.');
+    return catalogueSearchPage(await this.request(`/search?value=${encodeURIComponent(query)}&type=${scope}&page=${page}`,
+      { public: true, signal }), scope, page);
   }
   async person(id: number, signal?: AbortSignal) {
     return talent(await this.request(`/people/${id}`, { public: true, signal }), id);

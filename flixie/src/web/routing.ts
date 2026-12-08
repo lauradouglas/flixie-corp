@@ -36,7 +36,7 @@ export function appRouteTitle(route: WebRoute): string | undefined {
     case 'notifications': return 'Notifications | Flixie';
     case 'sign-in': return 'Sign In | Flixie';
     case 'join': return 'Join Flixie';
-    case 'search': return 'Search Films & TV | Flixie';
+    case 'search': return 'Search Films, TV & People | Flixie';
     default: return undefined;
   }
 }

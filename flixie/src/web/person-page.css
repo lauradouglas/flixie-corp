@@ -1,5 +1,5 @@
-.flixie-web .fx-person-page { max-width: 1200px; margin-inline: auto; min-width: 0; }
-.flixie-web .fx-person-hero { display: grid; grid-template-columns: 210px minmax(0,1fr); gap: 22px 32px; align-items: start; }
+.flixie-web .fx-person-page { container-type: inline-size; max-width: 90rem; margin-inline: auto; min-width: 0; }
+.flixie-web .fx-person-hero { display: grid; grid-template-columns: clamp(150px,20cqi,240px) minmax(0,1fr); gap: 22px clamp(16px,3cqi,32px); align-items: start; }
 .flixie-web .fx-person-portrait { grid-row: span 2; aspect-ratio: 2/3; background: var(--fx-lift); border-radius: 12px; overflow: hidden; }
 .flixie-web .fx-person-portrait img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .flixie-web .fx-person-no-photo { height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 16px; color: var(--fx-muted); font-size: var(--fx-type-label, .875rem); }
@@ -10,7 +10,7 @@
 .flixie-web .fx-person-facts dt { color: var(--fx-muted); font-size: var(--fx-type-label, .875rem); margin-bottom: 4px; }
 .flixie-web .fx-person-facts dd { margin: 0; max-width: 45ch; }
 .flixie-web .fx-person-summary .fx-text-button { min-height: 44px; }
-.flixie-web .fx-person-biography { min-width: 0; max-width: 65ch; font-size: var(--fx-type-body); line-height: 1.6; }
+.flixie-web .fx-person-biography { min-width: 0; font-size: var(--fx-type-body); line-height: 1.6; }
 .flixie-web .fx-person-biography h2 { font-size: var(--fx-type-section); margin-bottom: 10px; }
 .flixie-web .fx-person-biography p { white-space: pre-line; }
 /* One continuous paragraph becomes fully visible on expansion; the control stays after it. */
@@ -61,4 +61,20 @@
   .flixie-web .fx-person-credit-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .flixie-web .fx-person-credit-filters label:last-child { grid-column: 1/-1; }
   .flixie-web .fx-person-credit-filters :is(input,select) { font-size: var(--fx-type-control, 1rem); }
+}
+
+.flixie-web .fx-person-summary { min-width: 0; }
+.flixie-web .fx-person-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 16px; }
+.flixie-web .fx-person-heading > div:first-child { min-width: 0; }
+.flixie-web .fx-person-favourite { max-width: 100%; }
+.flixie-web .fx-person-favourite > button { min-height: 44px; }
+.flixie-web .fx-person-favourite > button[aria-pressed=true] { color: var(--fx-danger); background: color-mix(in srgb, var(--fx-danger) 13%, var(--fx-surface)); border-color: color-mix(in srgb, var(--fx-danger) 35%, var(--fx-line)); }
+.flixie-web .fx-person-favourite-error { max-width: 30ch; margin-top: 10px; font-size: var(--fx-type-label); overflow-wrap: anywhere; }
+.flixie-web .fx-person-favourite-error .fx-text-button { margin-top: 5px; }
+
+/* Reflow the summary instead of squeezing large text beside the portrait. */
+@container (max-width:20rem) {
+  .flixie-web .fx-person-hero { grid-template-columns: minmax(0,1fr); }
+  .flixie-web .fx-person-portrait { width: min(50%,180px); }
+  .flixie-web .fx-person-biography { grid-column: auto; }
 }

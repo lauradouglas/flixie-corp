@@ -898,3 +898,31 @@ It uses the shared full-screen phone task and centred desktop dialog treatment,
 with real focus/busy/error handling, fixed safe-area footer and enlarged-text
 reflow. Recommendation choices wrap. Movie watch/review remains the existing
 unified flow; no backend, native or authentication changes are required.
+
+
+## Person/search and desktop sidebar refinement — 8 December 2026
+
+Operate mode; preserve the existing website visual system. Person headings have a
+wrapping heart control in the available summary column, with saved hearts using
+the established danger tint and aria-pressed state. Biographies use the full grid
+column beside the complete portrait, then span the phone layout. Existing one-body
+Read full biography/Read less behaviour remains.
+
+Search uses the established wrapping filter-button treatment for All/Films/Shows/
+People. Person cards retain complete 2:3 photographs, full names, department and
+known-for names, with truthful missing-photo states. Search stays public and its
+app route remains noindex. Existing FilmCard save controls remain for titles.
+
+Download prompts keep the official F, copy and store actions. Unmodified local
+App Store SVG/Google Play PNG artwork is used with original proportions/colours
+and clear space; Google renders its transparent padding at a larger image height
+for an equal visible badge. Copy and badges share a row when they fit and wrap
+below when narrower; actions remain accessible links to the existing stores.
+Provenance: public/web/stores/README.md.
+
+The member desktop header/sidebar stay sticky. Header measurement handles actual
+wrapping rather than assuming a fixed toolbar size. Navigation and the log action
+have their own scrollable space above the bottom Pip/links area; the latter is
+also bounded/scrollable at very short or enlarged sizes. The member main/footer
+share the right column so the sidebar persists through the end of the page. Phone
+bottom tabs retain their existing breakpoints and behaviour.

@@ -452,53 +452,7 @@ export function FriendsPage({
   );
 }
 export { PlansPage } from './PlansPage';
-export function SearchPage({
-  query,
-  actions,
-}: {
-  query: string;
-  actions: PageActions;
-}) {
-  const { api } = useSession();
-  const result = useLoad(`search:${query}`, (signal) =>
-    query.trim() ? api.search(query, signal) : Promise.resolve([]),
-  );
-  return (
-    <>
-      <div className="fx-welcome">
-        <div>
-          <h1>Search films &amp; shows</h1>
-          <p>
-            {query
-              ? `Results for “${query}”`
-              : "Find something you want to watch."}
-          </p>
-        </div>
-      </div>
-      {result.loading ? (
-        <Loading layout="collection" label="Searching…" />
-      ) : result.error ? (
-        <ErrorState message={result.error} retry={result.retry} />
-      ) : result.data?.length ? (
-        <div className="fx-collection">
-          {result.data.map((f) => (
-            <FilmCard
-              key={`${f.kind}:${f.id}`}
-              film={f}
-              saved={actions.saved(f)}
-              onSave={actions.save}
-              busy={actions.busyIds.has(`${f.kind}:${f.id}`)}
-            />
-          ))}
-        </div>
-      ) : query ? (
-        <Empty title="No titles found">
-          Try another title or check the spelling.
-        </Empty>
-      ) : null}
-    </>
-  );
-}
+export { default as SearchPage } from './SearchPage';
 function ReviewCard({ review }: { review: PublicReview }) {
   const [revealed, setRevealed] = useState(false);
   return (

@@ -13,7 +13,7 @@ test('public film, show and person headers expose Home, working guest search and
   assert.equal(form?.getAttribute('method'),'get');
   const input=form?.querySelector('input');
   assert.equal(input?.getAttribute('name'),'q');
-  assert.equal(input?.getAttribute('aria-label'),'Search films and shows');
+  assert.equal(input?.getAttribute('aria-label'),'Search films, shows and people');
   assert.equal(document.querySelectorAll('input[type=search]').length,1);
   assert.equal(document.querySelector('.fx-public-use-app')?.getAttribute('href'),'/download');
   for(const href of ['/','/films','/features','/about','/contact'])assert(document.querySelector(`.fx-public-menu-panel a[href="${href}"]`));

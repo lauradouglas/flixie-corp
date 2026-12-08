@@ -77,12 +77,12 @@ test('title and person loading wrappers cannot inherit decorative text-bar dimen
 });
 test('search replaces pending poster placeholders with the requested result, then exposes retry on failure',async()=>{
   const t=await setup();let finish!:(films:unknown[])=>void;
-  const session={user:null,identity:null,api:{search:()=>new Promise(resolve=>{finish=resolve;})}};
+  const session={user:null,identity:null,api:{searchCatalogue:()=>new Promise(resolve=>{finish=items=>resolve({items,page:1,totalPages:1});})}};
   const render=(query:string)=>t.render(createElement(runtime.SessionContext.Provider,{value:session},createElement(runtime.SearchPage,{query,actions})));
   try{await render('Alien');assert(t.doc.querySelector('.fx-loading-collection'));assert.equal(t.doc.querySelectorAll('.fx-loading a').length,0);
     await act(async()=>finish([film({id:348,title:'Alien',posterPath:'/alien.jpg'},'movie')]));
     assert.equal(t.doc.querySelector('.fx-loading'),null);assert(t.doc.querySelector('a[href="/movies/348"]'));
-    session.api.search=async()=>{throw Error('The search is unavailable.');};await render('Obsession');
+    session.api.searchCatalogue=async()=>{throw Error('The search is unavailable.');};await render('Obsession');
     assert.equal(t.doc.querySelector('.fx-loading'),null);assert.match(t.doc.querySelector('[role=alert]')!.textContent!,/search is unavailable/);
     assert.equal(t.doc.querySelector('[role=alert] button')?.textContent,'Try again');
   }finally{await t.close();}
