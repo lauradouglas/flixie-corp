@@ -182,7 +182,11 @@ export function ConnectedApp() {
     try {
       await api.save(owner, film, enabled);
       if (currentOwner.current !== owner) return;
-      refresh();
+      if (!enabled && library.data && !library.loading) {
+        library.updateData(items => items.filter(item => item.id !== film.id || item.kind !== film.kind));
+      } else {
+        refresh();
+      }
       if (enabled) signupJourney().firstSaved(signupOwner(identity?.uid ?? user.externalId, owner));
       setToast(
         enabled ? "Saved to your watchlist" : "Removed from your watchlist",

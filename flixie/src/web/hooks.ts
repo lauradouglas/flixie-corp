@@ -45,6 +45,10 @@ export function useLoad<T>(
     ...(state.key === key
       ? state
       : { key, error: "", loading: true, data: undefined }),
+    updateData: (update: (data: T) => T) => setState(current =>
+      current.key === key && current.data !== undefined
+        ? {...current, data: update(current.data)}
+        : current),
     retry: () => setAttempt((n) => n + 1),
   };
 }
