@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=5174 --host=127.0.0.1 --strictPort",
-    "build": "node scripts/sync-picks.mjs && vite build && vite build --ssr src/entry-server.tsx --outDir .ssr && node scripts/prerender.mjs && node scripts/check-hosting-budget.mjs",
+    "build": "node scripts/sync-picks.mjs && npm run sync:discovery -- --shows-only && vite build && vite build --ssr src/entry-server.tsx --outDir .ssr && node scripts/prerender.mjs && node scripts/check-hosting-budget.mjs",
     "preview": "node scripts/preview.mjs",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",

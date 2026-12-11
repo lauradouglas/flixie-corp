@@ -10,11 +10,49 @@ import {SessionContext,type Session} from '../src/web/auth';
 import PublicHomePage,{PublicHomeContent,PublicHomeShell} from '../src/web/PublicHome';
 import {PicksHomeSection} from '../src/editorial/PicksPage';
 import {flixiePicks,pickPath} from '../src/editorial/flixiePicks';
-import {discoveryFilms,discoveryYear,discoveryCountry} from '../src/web/publicDiscovery';
+import {discoveryFilms,discoveryYear,discoveryCountry,discoverySnapshot} from '../src/web/publicDiscovery';
 import {safeNext} from '../src/web/routing';
 import type {PageActions} from '../src/web/pages';
 
 const row=(id:number,title=`Film ${id}`)=>({id,title,poster:'/poster.jpg',releaseDate:'13 Nov 2026'});
+
+test('fresh weekly TV replaces the saved first row in source order and Explore TV reveals the rest',async()=>{
+  let finish!:(response:Response)=>void;
+  const fresh=Array.from({length:6},(_,index)=>row(90001+index,`Current series ${index+1}`));
+  await countryPage(async url=>{
+    if(url.endsWith('/shows/trending'))return new Promise(resolve=>{finish=resolve;});
+    return url.endsWith('/guest/country')?countryResponse('GB'):countryTitles(url);
+  },async({dom,render})=>{
+    await render({});
+    const section=()=>dom.window.document.querySelector('#public-shows')!;
+    assert.equal(section().querySelector('h2')?.textContent,'Popular TV this week');
+    assert.equal(section().querySelectorAll('.fx-discovery-film').length,Math.min(4,discoverySnapshot.shows.length));
+    const films=dom.window.document.querySelector('#public-films')!.innerHTML;
+    await act(async()=>finish(Response.json(fresh)));
+    assert.deepEqual([...section().querySelectorAll('.fx-discovery-film h3')].map(heading=>heading.textContent),fresh.slice(0,4).map(show=>show.title));
+    assert.equal(section().querySelector('.fx-discovery-film a')?.getAttribute('href'),'/shows/90001');
+    assert.equal(dom.window.document.querySelector('#public-films')!.innerHTML,films,'TV refresh must not reorder the film shelf');
+    await act(async()=>section().querySelector<HTMLButtonElement>('.fx-discovery-heading button')!.click());
+    assert.equal(section().querySelectorAll('.fx-discovery-film').length,6);
+  });
+});
+
+test('weekly TV has a dated saved fallback on failure, retries, and accepts an authoritative empty chart',async()=>{
+  let attempt=0;
+  await countryPage(async url=>{
+    if(url.endsWith('/shows/trending'))return ++attempt===1?new Response('{}',{status:503}):Response.json([]);
+    return url.endsWith('/guest/country')?countryResponse('GB'):countryTitles(url);
+  },async({dom,render})=>{
+    await render({});
+    const section=dom.window.document.querySelector('#public-shows')!;
+    assert(section.textContent?.includes('Showing saved selections from'));
+    assert.equal(section.querySelectorAll('.fx-discovery-film').length,Math.min(4,discoverySnapshot.shows.length));
+    await act(async()=>section.querySelector<HTMLButtonElement>('.fx-discovery-refresh button')!.click());
+    assert.equal(section.querySelectorAll('.fx-discovery-film').length,0);
+    assert(section.textContent?.includes('No shows are available right now.'));
+    assert.equal(section.querySelector('.fx-discovery-refresh'),null);
+  });
+});
 
 test('signed-out Home shows the latest three published posts with article links and complete poster sets',async()=>{
   const dom=new JSDOM('<div id="picks-home-test"></div>',{url:'https://www.flixie.co.uk/'});
@@ -73,7 +111,7 @@ test('public film, TV and selected-country cinema feeds never read identity, sen
   const calls:{url:string;init?:RequestInit}[]=[];
   const api=new FlixieApi('https://example.invalid',()=>{throw Error('Identity must not be accessed');},async(url,init)=>{calls.push({url:String(url),init});return new Response(JSON.stringify([row(1)]),{status:200});});
   await api.discovery('movie');await api.discovery('show');await api.cinemaDiscovery('IE');
-  assert.deepEqual(calls.map(c=>new URL(c.url).pathname+new URL(c.url).search),['/movies/popular?region=GB','/shows/popular','/movies/now_playing?region=IE']);
+  assert.deepEqual(calls.map(c=>new URL(c.url).pathname+new URL(c.url).search),['/movies/popular?region=GB','/shows/trending','/movies/now_playing?region=IE']);
   for(const c of calls){assert.equal(c.init?.credentials,'omit');assert.equal((c.init?.headers as Record<string,string>).Authorization,undefined);}
   await assert.rejects(api.cinemaDiscovery('XX'));assert.equal(calls.length,3);
 });

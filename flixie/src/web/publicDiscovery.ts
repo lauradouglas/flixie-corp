@@ -20,7 +20,7 @@ export function discoveryFilms(value:unknown,kind:MediaKind,limit=12):Film[] {
   return result;
 }
 export const discoveryYear=(date:string)=>date.match(/\b(?:18|19|20|21)\d{2}\b/)?.[0]??'';
-export const discoverySnapshot={updatedAt:snapshot.updatedAt,region:"GB",
+export const discoverySnapshot={updatedAt:snapshot.updatedAt,showsUpdatedAt:snapshot.showsUpdatedAt,region:"GB",
   movies:discoveryFilms(snapshot.movies,'movie'),shows:discoveryFilms(snapshot.shows,'show')};
 export const discoveryCountries=countryRows as [string,string][];
 export function validDiscoveryCountry(value:unknown):string|null {
