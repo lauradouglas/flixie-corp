@@ -99,10 +99,10 @@ export function PickCard({
     </article>
   );
 }
-export function PicksHomeSection() {
+export function PicksHomeSection({ limit = 1 }: { limit?: number }) {
   const result = usePublishedPicks();
-  const pick = result.items[0];
-  if (!pick) return null;
+  const picks = result.items.slice(0, limit);
+  if (!picks.length) return null;
   return (
     <section
       className="fx-picks-home fx-discovery-section"
@@ -117,7 +117,9 @@ export function PicksHomeSection() {
       <p className="fx-picks-home-intro">
         Cinema releases and film guides for your next film night.
       </p>
-      <PickCard pick={pick} />
+      <div className={picks.length > 1 ? 'fx-picks-home-grid' : undefined}>
+        {picks.map((pick) => <PickCard key={pick.slug} pick={pick} />)}
+      </div>
     </section>
   );
 }
