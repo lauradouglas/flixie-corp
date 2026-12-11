@@ -7,12 +7,58 @@ import {act} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {FlixieApi} from '../src/web/api';
 import {SessionContext,type Session} from '../src/web/auth';
-import PublicHomePage,{PublicHomeShell} from '../src/web/PublicHome';
+import PublicHomePage,{PublicHomeContent,PublicHomeShell} from '../src/web/PublicHome';
+import {PicksHomeSection} from '../src/editorial/PicksPage';
+import {flixiePicks,pickPath} from '../src/editorial/flixiePicks';
 import {discoveryFilms,discoveryYear,discoveryCountry} from '../src/web/publicDiscovery';
 import {safeNext} from '../src/web/routing';
 import type {PageActions} from '../src/web/pages';
 
 const row=(id:number,title=`Film ${id}`)=>({id,title,poster:'/poster.jpg',releaseDate:'13 Nov 2026'});
+
+test('signed-out Home shows the latest three published posts with article links and complete poster sets',async()=>{
+  const dom=new JSDOM('<div id="picks-home-test"></div>',{url:'https://www.flixie.co.uk/'});
+  Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
+  const originalFetch=globalThis.fetch;
+  const posts=Array.from({length:4},(_,index)=>({...flixiePicks[0],slug:`fictional-published-pick-${index}`,title:`Published film guide ${index}`}));
+  let available=posts;
+  globalThis.fetch=async(input,init)=>{
+    assert.equal(new URL(String(input)).pathname,'/picks');
+    assert.equal(init?.credentials,'omit');
+    assert.equal(new Headers(init?.headers).has('Authorization'),false);
+    return Response.json({items:available,hasMore:false});
+  };
+  const {createRoot}=await import('react-dom/client');
+  const root=createRoot(dom.window.document.getElementById('picks-home-test')!);
+  try{
+    for(const count of [4,2,1,0]){
+      available=posts.slice(0,count);
+      await act(async()=>root.render(<PublicHomeContent key={count}/>));
+      const section=dom.window.document.querySelector('.fx-picks-home');
+      const cards=[...dom.window.document.querySelectorAll('.fx-picks-home .fx-pick-card')];
+      assert.equal(cards.length,Math.min(count,3));
+      assert.deepEqual(cards.map(card=>card.querySelector('h2')?.textContent),available.slice(0,3).map(post=>post.title));
+      for(const [index,card] of cards.entries()){
+        assert.equal(card.querySelector('a.fx-button')?.getAttribute('href'),pickPath(posts[index]));
+        const posters=[...card.querySelectorAll<HTMLImageElement>('img')];
+        assert.equal(posters.length,4);
+        assert.equal(new Set(posters.map(image=>image.src)).size,4);
+        assert(posters.every(image=>image.width===500&&image.height===750));
+      }
+      if(count){
+        assert(section?.querySelector('a[href="/picks"]'),'All picks keeps the complete archive available');
+        assert.equal(Boolean(section?.querySelector('.fx-picks-home-grid')),count>1);
+      }else assert.equal(section,null);
+    }
+    available=posts;
+    await act(async()=>root.render(<PicksHomeSection/>));
+    assert.equal(dom.window.document.querySelectorAll('.fx-pick-card').length,1,'The signed-in Home preview retains its current limit');
+  }finally{
+    await act(async()=>root.unmount());
+    globalThis.fetch=originalFetch;
+    dom.window.close();
+  }
+});
 test('public discovery retains source ordering and safe artwork/year, drops private data and duplicate or malformed rows',()=>{
   const result=discoveryFilms([{...row(2),reviews:['PRIVATE'],userId:'PRIVATE',voteAverage:10},row(2),row(1),{...row(3),poster:'https://other.invalid/private.jpg'},{...row(4),id:-1},{id:5}],'show');
   assert.deepEqual(result.map(f=>f.id),[2,1,3]);

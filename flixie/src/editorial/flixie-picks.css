@@ -18,6 +18,10 @@
 .flixie-web .fx-picks-home .fx-discovery-heading{margin-bottom:0}
 .flixie-web .fx-picks-home .fx-pick-card{max-width:1000px}
 .flixie-web .fx-picks-home .fx-pick-card h2{font-size:1.5625rem}
+.flixie-web .fx-picks-home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:24px;align-items:start}
+.flixie-web .fx-picks-home-grid .fx-pick-card{display:flex;flex-direction:column;max-width:none}
+.flixie-web .fx-picks-home-grid .fx-pick-card-art{grid-template-columns:repeat(4,minmax(0,1fr));padding:16px;gap:8px}
+.flixie-web .fx-picks-home-grid .fx-pick-card-copy{padding:24px;justify-content:flex-start}
 .flixie-web .fx-picks-back{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-bottom:24px;color:var(--fx-purple);font-weight:700;font-size:.875rem}
 .flixie-web .fx-pick-header .fx-pick-deck{font-size:1rem;line-height:1.7;color:var(--fx-muted);max-width:65ch;margin:20px 0}
 .flixie-web .fx-pick-byline{font-size:.75rem;color:var(--fx-muted);margin:0}
