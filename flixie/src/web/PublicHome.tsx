@@ -18,7 +18,8 @@ import {catalogTitles} from '../catalog';
 type Feed={data?:Film[];loading:boolean;error:string;retry:()=>void};
 const exampleWatchlist=catalogTitles.filter(film=>film.title==='The Odyssey'||film.title==='Arrival').slice(0,2);
 const pickHref=(mood='tonight',member=false)=>member?'/app?pick='+mood:'/app/sign-in?next='+encodeURIComponent('/app?pick='+mood);
-const browseSnapshotDate=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(discoverySnapshot.updatedAt+'T12:00:00Z'));
+const snapshotDate=(value:string)=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z'));
+const browseSnapshotDate=snapshotDate(discoverySnapshot.updatedAt),showsSnapshotDate=snapshotDate(discoverySnapshot.showsUpdatedAt);
 
 function DiscoveryCard({film,onSave}:{film:Film;onSave?:(film:Film)=>void}) {
   return <article className="fx-discovery-film"><div className="fx-discovery-art">
@@ -29,8 +30,8 @@ function DiscoveryCard({film,onSave}:{film:Film;onSave?:(film:Film)=>void}) {
     <p>{[discoveryYear(film.releaseDate),film.kind==='movie'?'Film':'TV'].filter(Boolean).join(' · ')}</p>
   </article>;
 }
-function RefreshNote({feed,label,showSaved=true}:{feed?:Feed;label:string;showSaved?:boolean}) {
-  return feed?.error?<div className="fx-discovery-refresh" role="status"><span>{label} could not be {showSaved?`refreshed. Showing saved selections from ${browseSnapshotDate}.`:"loaded."}</span><button type="button" className="fx-text-button" onClick={feed.retry}>Try again</button></div>:null;
+function RefreshNote({feed,label,showSaved=true,savedDate=browseSnapshotDate}:{feed?:Feed;label:string;showSaved?:boolean;savedDate?:string}) {
+  return feed?.error?<div className="fx-discovery-refresh" role="status"><span>{label} could not be {showSaved?`refreshed. Showing saved selections from ${savedDate}.`:"loaded."}</span><button type="button" className="fx-text-button" onClick={feed.retry}>Try again</button></div>:null;
 }
 export function PublicHomeContent({movies=discoverySnapshot.movies,shows=discoverySnapshot.shows,movieFeed,showFeed,cinema,region='GB',countryHint='',member=false,onRegion,onSave}: {
   movies?:Film[];shows?:Film[];movieFeed?:Feed;showFeed?:Feed;cinema?:Feed;region?:string;countryHint?:string;member?:boolean;onRegion?:(region:string)=>void;onSave?:(film:Film)=>void;
@@ -57,7 +58,7 @@ export function PublicHomeContent({movies=discoverySnapshot.movies,shows=discove
       </>}
       <p className="fx-discovery-note">Country listings from TMDB. Check local cinema showtimes.</p>
     </section>
-    <section id="public-shows" className="fx-discovery-section" aria-labelledby="public-shows-heading"><div className="fx-discovery-heading"><h2 id="public-shows-heading">Find your next series</h2>{shows.length>4&&<button type="button" className="fx-text-button" aria-expanded={allShows} onClick={()=>setAllShows(value=>!value)}>{allShows?'Show fewer shows':'Explore TV'} <ArrowRight size={17} aria-hidden="true"/></button>}</div><RefreshNote feed={showFeed} label="Popular shows"/>
+    <section id="public-shows" className="fx-discovery-section" aria-labelledby="public-shows-heading"><div className="fx-discovery-heading"><h2 id="public-shows-heading">Popular TV this week</h2>{shows.length>4&&<button type="button" className="fx-text-button" aria-expanded={allShows} onClick={()=>setAllShows(value=>!value)}>{allShows?'Show fewer shows':'Explore TV'} <ArrowRight size={17} aria-hidden="true"/></button>}</div><p className="fx-discovery-note">Weekly trends from TMDB.</p><RefreshNote feed={showFeed} label="Weekly TV trends" savedDate={showsSnapshotDate}/>
       <div className="fx-discovery-tv-layout"><div className="fx-discovery-shows-slot">{!shows.length&&showFeed?.loading?<Loading layout="shows" label="Loading popular shows…"/>:<div className="fx-discovery-grid fx-discovery-shows">{shows.slice(0,allShows?12:4).map(f=><DiscoveryCard key={f.id} film={f} onSave={onSave}/>)}{!shows.length&&<p>No shows are available right now.</p>}</div>}</div>
         <aside className="fx-discovery-pick"><div className="fx-discovery-pick-header"><h3>Can’t choose?<br/>We can.</h3><img src="/web/pip-hoodie.png" alt="Pip, Flixie’s mascot" width={68} height={90} loading="lazy"/></div><p>A film for your mood, your time and your people.</p><div className="fx-discovery-moods"><Link to={pickHref('laugh',member)}><Smile size={18} aria-hidden="true"/>Make me laugh</Link><Link to={pickHref('hooked',member)}><Flame size={18} aria-hidden="true"/>Get hooked</Link></div><Link to={pickHref('tonight',member)} className="fx-text-button"><Clapperboard size={18} aria-hidden="true"/>Pick for us tonight <ArrowRight size={18} aria-hidden="true"/></Link></aside>
       </div>
@@ -71,11 +72,11 @@ export default function PublicHomePage({actions}:{actions:PageActions}) {
   const {api,user}=useSession();
   const {country:region,source,ready,chooseCountry}=useBrowseCountry();
   const movieFeed=useLoad(`public-popular-movies:${region}:${ready}`,signal=>ready?api.discovery('movie',signal,region):Promise.resolve(undefined));
-  const showFeed=useLoad('public-popular-shows',signal=>api.discovery('show',signal));
+  const showFeed=useLoad('public-trending-shows',signal=>api.discovery('show',signal));
   const cinema=useLoad(`public-cinema:${region}:${ready}`,signal=>ready?api.cinemaDiscovery(region,signal):Promise.resolve(undefined));
   // Keep the same public GB cards through hydration/detection. Once a different
   // country is chosen, only that country's response may replace its placeholders.
   const movies=region===discoverySnapshot.region?stableDiscoverySelection(discoverySnapshot.movies,movieFeed.data,6):movieFeed.data??[];
   const hint=source==='loading'?'Choosing your country…':source==='account'?'Using your saved country.':source==='account-fallback'?'Your saved country is unavailable. Choose your country above.':source==='detected'?'Country estimated from your connection. You can change it.':source==='fallback'?'Country detection is unavailable. Choose your country above.':'';
-  return <PublicHomeContent movies={movies} shows={stableDiscoverySelection(discoverySnapshot.shows,showFeed.data,4)} movieFeed={{...movieFeed,loading:!ready||movieFeed.loading}} showFeed={showFeed} cinema={{...cinema,loading:!ready||cinema.loading}} region={region} countryHint={hint} member={Boolean(user)} onRegion={chooseCountry} onSave={f=>void actions.save(f,true)}/>;
+  return <PublicHomeContent movies={movies} shows={showFeed.data??discoverySnapshot.shows} movieFeed={{...movieFeed,loading:!ready||movieFeed.loading}} showFeed={showFeed} cinema={{...cinema,loading:!ready||cinema.loading}} region={region} countryHint={hint} member={Boolean(user)} onRegion={chooseCountry} onSave={f=>void actions.save(f,true)}/>;
 }

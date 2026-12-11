@@ -1,5 +1,5 @@
 import {useContext, useEffect, useRef, useState, type FormEventHandler} from 'react';
-import {Home, LogOut, Menu, Search} from 'lucide-react';
+import {LogOut, Menu, Search} from 'lucide-react';
 import { Avatar, Link, Wordmark } from './components';
 import { SessionContext } from './auth';
 import { signupEntry, signupJourney } from './signupJourney';
@@ -16,6 +16,14 @@ export default function PublicBrowseHeader({returnTo='/films',query,onQueryChang
   // session is present, reflect that same account used by the page's actions.
   const session=useContext(SessionContext),user=session?.user;
   const next=encodeURIComponent(returnTo);
+  const path=returnTo.split(/[?#]/,1)[0];
+  const picksPage=path==='/picks'||path.startsWith('/picks/');
+  const cataloguePage=path==='/films'||path==='/app/search'||/^\/(movies|shows|people)\//.test(path);
+  const navigation=[
+    {href:'/',label:'Home',active:!authPage&&path==='/'},
+    {href:'/films',label:'Films & TV',active:!authPage&&cataloguePage},
+    {href:'/picks',label:'Flixie Picks',active:!authPage&&picksPage},
+  ];
   const [searchOpen,setSearchOpen]=useState(returnTo.startsWith('/app/search'));
   const input=useRef<HTMLInputElement>(null),searchToggle=useRef<HTMLButtonElement>(null),menu=useRef<HTMLDetailsElement>(null);
   useEffect(()=>{setSearchOpen(returnTo.startsWith('/app/search'));if(menu.current)menu.current.open=false;},[returnTo]);
@@ -32,14 +40,17 @@ export default function PublicBrowseHeader({returnTo='/films',query,onQueryChang
     <details className="fx-public-menu" ref={menu} onToggle={event=>{if(event.currentTarget.open)setSearchOpen(false);}}>
       <summary aria-label="Open navigation menu"><Menu size={23} aria-hidden="true"/></summary>
       <nav className="fx-public-menu-panel" aria-label="Public navigation">
-        <a href="/">Home</a><a href="/films">Films &amp; TV</a><a href="/picks" aria-current={returnTo==='/picks'||returnTo.startsWith('/picks/')?'page':undefined}>Flixie Picks</a><a href="/features">Features</a><a href="/about">About Flixie</a><a href="/welcome">Meet Flixie</a><a href="/faqs">FAQs</a><a href="/contact">Contact &amp; support</a>
+        {navigation.map(item=><a key={item.href} href={item.href} aria-current={item.active?'page':undefined}>{item.label}</a>)}
+        <a href="/features">Features</a><a href="/about">About Flixie</a><a href="/welcome">Meet Flixie</a><a href="/faqs">FAQs</a><a href="/contact">Contact &amp; support</a>
         {user||session?.identity ? <Link to="/app/watchlist" reloadDocument={fullPageNavigation}>Your watchlist</Link> : !session?.loading && <Link to={`/app/join?next=${next}`} reloadDocument={fullPageNavigation}>Create an account</Link>}
       </nav>
     </details>
     <Wordmark to="/" reloadDocument={fullPageNavigation}/>
     <a className="fx-public-compact-brand-link" href="/" aria-label="Flixie Home"><img src="/web/flixie-f.png" alt="" width={32} height={32}/></a>
     <div className="fx-public-search-row" data-mobile-open={searchOpen}>
-      <a href="/" className="fx-public-home"><Home size={19} aria-hidden="true"/><span>Home</span></a>
+      <nav className="fx-public-nav" aria-label="Main navigation">
+        {navigation.map(item=><a key={item.href} href={item.href} className={item.href==='/'?'fx-public-home':undefined} aria-current={item.active?'page':undefined}>{item.label}</a>)}
+      </nav>
       <form id="fx-public-search" className="fx-search" action="/app/search" method="get" role="search" onSubmit={onSearch}>
         <input ref={input} name="q" type="search" aria-label="Search films, shows and people" placeholder="Search films, shows & people" value={query} onChange={onQueryChange?event=>onQueryChange(event.target.value):undefined}/>
         <button type="submit" aria-label="Search"><Search size={19} aria-hidden="true"/></button>

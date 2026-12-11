@@ -33,6 +33,7 @@ colors:
   chrome-muted: "#b7c2d0"
   chrome-line: "#3e4058"
   chrome-focus: "#b9a0ff"
+  public-header-sign-in: "#d4c4ff"
   mood-laugh: "light-dark(#916000,#ffca61)"
   mood-hooked: "light-dark(#b82e59,#ff6d85)"
   mood-feel-good: "light-dark(#a64a00,#ffb55c)"
@@ -158,6 +159,7 @@ rounded:
   watch-soon: "13px"
   sheet: "16px"
   avatar: "50%"
+  public-header-marker: "999px"
 spacing:
   tight: "6px"
   compact: "7px"
@@ -173,6 +175,26 @@ spacing:
   main-inset: "27px"
   section-break: "32px"
 components:
+  public-header-link:
+    textColor: "{colors.chrome-muted}"
+    padding: "8px 0 12px"
+  public-header-link-current:
+    textColor: "{colors.chrome-ink}"
+    padding: "8px 0 12px"
+  public-header-marker:
+    backgroundColor: "{colors.chrome-focus}"
+    rounded: "{rounded.public-header-marker}"
+    width: "24px"
+    height: "3px"
+  public-header-search:
+    backgroundColor: "{colors.chrome-surface}"
+    textColor: "{colors.chrome-ink}"
+    rounded: "{rounded.notice}"
+    padding: "0 12px"
+    width: "min(100%, 460px)"
+    height: "44px"
+  public-header-sign-in:
+    textColor: "{colors.public-header-sign-in}"
   button-primary:
     backgroundColor: "{colors.fx-brand}"
     textColor: "#fff"
@@ -433,6 +455,8 @@ The 15 November Home/diary/shared-footer refinement is extracted from `Footer.ts
 
 The subsequent user-directed button-color correction preserves the native primary fill and white button text; it does not deepen the primary purple. Parent-observed Chrome evidence found Dark Reader rewriting the Log a watch button background to `rgb(42,0,158)` despite the correct brand token, with rewritten off-white text. The source now declares its own OS-following `color-scheme: light dark` and an official `darkreader-lock` metadata opt-out. No global browser-extension setting is changed. Semantic danger/gold use the native palette; Share uses the native hero blue with a readable light-surface adaptation. This source-confirmed follow-up postdates the thirteen-capture finish review above; its final browser/build verification belongs to the parent’s follow-up evidence, not that earlier verdict.
 
+The 11 December approved public-header/Picks/weekly-TV extension is extracted from `PublicBrowseHeader.tsx`, `public-browse-header.css`, `PublicHome.tsx`, `publicDiscovery.ts`, `api.ts`, `editorial/flixie-picks.css`, `sync-home-discovery.ts` and the public snapshot. The supplied `navbar-a-implementation/finish-review.md` returns scoped **ship** with no material findings. Its adjacent `verification.json` records twelve configurations from (320px) to (1720px), compact landscape, (200%) document text and light/dark, with no horizontal overflow, aligned same-row card actions, actual search submission, current-section navigation and mobile search/menu Escape passing. The supplied checks report 260 website regressions, TypeScript, production build/hosting, SEO/HTTP and analytics passing. Evidence lives at `/Users/lauradouglas/.codex/visualizations/2026/12/11/01a2653c-9c13-7e80-8192-bc0685cf2acb/navbar-a-implementation/`; approved reference is the sibling `flixie-navbar-mockups/a-desktop.png`. Documentation reconciles source and saved evidence without rerunning browser, tests, build or detector. Backend workflow 48799428766 is still running and website deployment is pending at this record; **ship** is a local finish verdict, not a completed release. No new shipping raster is added. Pre-existing editorial typography/radius/gold detector advisories and older schema/sidecar drift are preserved, neither repaired nor adopted as new rules.
+
 ## Colors
 
 The existing purple identity sits on paired lavender and navy grounds. Frontmatter preserves the CSS `light-dark()` expressions: first branch light, second branch dark. Content-palette captures establish the light rendering; recording both branches does not claim app-wide dark-mode verification or a theme-switching control. The photo viewer deliberately uses fixed dark chrome in either content palette.
@@ -441,7 +465,8 @@ The existing purple identity sits on paired lavender and navy grounds. Frontmatt
 
 - **Flixie Brand Purple** (`fx-brand`): fixed primary action fill, saved poster control and the purple part of the wordmark.
 - **Readable Purple** (`fx-purple`): selected choices, active navigation, text actions, focus and TV progress. It adapts to the surrounding content palette rather than using the fixed brand fill for every role.
-- **Chrome Lavender** (`chrome-focus`): search focus and text actions against persistent dark chrome.
+- **Chrome Lavender** (`chrome-focus`): search focus, the public header’s active marker and text actions against persistent dark chrome.
+- **Public Header Sign-in Lavender** (`public-header-sign-in`): the approved Sign in text against dark public-header chrome only. It is a local component role, not an additional global accent palette.
 
 ### Secondary
 
@@ -550,6 +575,8 @@ Diary List keeps month-grouped compact rows, dates, (50px) full posters, flexibl
 
 The shared footer spans every website shell. Its inner region is bounded at (1760px), with (48px) top inset, responsive horizontal inset and (24px) bottom inset. Four wide columns become two through (1100px), with brand and download regions spanning both; store actions sit side by side. Through (560px), inset becomes (32px 20px 24px); through (360px), store actions stack. Explore and support/legal remain distinct navigation groups, with (44px) minimum text-link targets, wrapping text and no trailing list divider. The compact app/public variant omits only the feature-index row; corporate, support, legal/deletion and both store links remain. The footer follows the app layout and respects the measured phone navigation clearance.
 
+The 11 December public header uses a (460px) maximum desktop search width that flexes down with available space. Its compact menu/search presentation applies through (860px), or through (960px) when height is at most (500px); the signed-in bottom-navigation breakpoint remains independent. Desktop spacing tightens between (861px) and (1150px). The header wraps with enlarged text rather than assuming its normal (80px) minimum is a fixed height; compact chrome has a (68px) minimum. Home Picks use an auto-fit grid with a `min(100%,20rem)` track minimum and (24px) gap. Cards stretch only within the same grid row, with flexible copy and auto top space above metadata to align lower actions. Stacked cards keep their natural content height; no fixed card height or copy truncation is introduced.
+
 ## Elevation & Depth
 
 Tonal surfaces and thin borders provide depth at rest. Content containers stay visually quiet; film artwork supplies the material. Overlay shadows are limited to responsive choice dialogs and centered Watch Plan, watch/review, favourite-ranking, favourite-search and Pick for us modals (`0 18px 55px #0005`), transient toast (`0 8px 30px #0003`) and compact mobile app prompt (`0 5px 25px #0004`). Responsive choice dialogs, Watch Plans, watch/review, favourite ranking, favourite search and Pick for us use the backdrop `#090914b8`; the shadow-free photo lightbox uses the denser `#090914f2` backdrop and fixed navy ground.
@@ -565,6 +592,8 @@ Gentle control corners sit between smaller labels/posters and larger containers/
 Avatars are circular at (34px), or (26px) in compact participant rows. Member-profile identity uses (96px) artwork with (4px) frame padding; avatar/border choices use (72px) artwork. Initials use the control size, or the responsive score role in large avatars, with clipped circular contents and (1) leading. Their border is person-specific: an explicit `FRAME:NONE` renders no ring; an awarded selected preference wins; otherwise the existing badge priority supplies the border. Unsupported or unawarded selections do not grant a frame. OG, Verified, Early Adopter, Founder and Film Friend treatments retain their own colors. The Christmas treatment uses the official SVG frame at (112%) around the avatar, without an extra generic ring. Missing images use an initial while preserving the person's valid frame.
 
 **The Complete Artwork Rule.** Show the full portrait poster and preserve its proportions in shelves, public detail, diary rows and picker results.
+
+The public-header active marker alone uses the fully rounded `public-header-marker` radius. This short marker is a component-specific approved detail; it does not change control, card or editorial corner rules.
 
 ## Components
 
@@ -592,9 +621,9 @@ Watch-soon pairs full artwork with actual watchlist data and viewing/log actions
 
 The wider sidebar uses muted labels and a tinted-purple current destination. The user-selected signed-in phone topology is the five bottom tabs described in Layout, with the owner’s bordered avatar in the header. The member header retains the one-asset wordmark, compact expandable search and inbox bell. A skip-to-content link appears on keyboard focus; tab navigation focuses main content. The catalogue keeps its marketing header navigation and shares the approved footer with every website shell, using the same artwork through BrandLogo; no prototype presentation controls belong to product chrome. The original comparison remains historical; its compact menu and scrolling row were not selected.
 
-Public person, film and show pages and connected guest routes share a sticky top header. Desktop retains the existing wordmark, labeled Home, visible film/TV search, Sign in and Join Flixie in one row. Home and branding link to the current root; account links preserve the public continuation. The visible desktop search is a native GET form to `/app/search` with query name `q` and works before hydration. The public header stays at `top: 0` while scrolling, and public section anchors reserve (160px) clearance.
+Public person, film and show pages and connected guest routes share the sticky top header. The user-selected 11 December mockup A supersedes the earlier Home-only desktop row: the existing wordmark leads Home, Films & TV, Flixie Picks, visible search, Sign in and Start my watchlist. Home and branding link to `/`; account links preserve the public continuation. The desktop search is a native GET form to `/app/search` with query name `q`, works before hydration and retains the existing SPA submit handler when supplied. Navigation uses (.875rem), weight (650), (1.4) leading and (44px) minimum targets. Muted labels become chrome ink on hover/current; the current section has a centered short marker with the frontmatter dimensions, placed (4px) above the link bottom, clear of its label. Home maps to `/`, Films & TV to `/films`, `/app/search` and movie/show/person details, and Flixie Picks to `/picks` and article routes. Auth pages retain the account action’s current-page state and do not falsely mark a browse section. Signed-in identity/profile presentation and each user’s avatar badges remain. The header stays at `top: 0`; public section anchors reserve (160px) clearance.
 
-The user's later IMDb phone reference supersedes the initial expanded guest search row. The existing phone/compact-landscape selector shows a menu, wordmark, search icon, Sign in and Use app; through (360px) the official F supplies compact branding. Use app follows the existing `/download` destination. The native menu reveals Home, Films & TV, company/support links and Create an account in a bounded scrollable panel. Search disclosure opens the full input beneath the header and focuses it after hydration, retaining (16px) text and (44px) phone targets. Menu/search exclude each other; Escape closes the open control and returns focus, and route changes reset disclosure state. The user subsequently approved implementing the new public discovery root. Home/branding now lead to that prepared guest experience; members continue to personal `/app`. The former marketing Home remains at `/welcome` as Meet Flixie, and existing company/legal/support/store paths remain. Earlier mockup-only root statements describe the prior stage and are superseded by this implementation; the optional extra banner remains unimplemented.
+The user's later IMDb phone reference supersedes the initial expanded guest search row. The compact selector described in Layout shows a menu, wordmark, search icon, Sign in and Use app; through (360px) the official F supplies compact branding. Use app follows the existing `/download` destination. The native menu reveals Home, Films & TV, Flixie Picks, company/support links and the existing account/watchlist access in a bounded scrollable panel. Search disclosure opens the full input beneath the header and focuses it after hydration, retaining (16px) text and (44px) phone targets. Menu/search exclude each other; Escape closes the open control and returns focus, and route changes reset disclosure state. The user subsequently approved implementing the new public discovery root. Home/branding now lead to that prepared guest experience; members continue to personal `/app`. The former marketing Home remains at `/welcome` as Meet Flixie, and existing company/legal/support/store paths remain. Earlier mockup-only root statements describe the prior stage and are superseded by this implementation; the optional extra banner remains unimplemented.
 
 ### Public discovery Home
 
@@ -602,7 +631,7 @@ The root implements the approved introduction, real popular film/TV discovery, s
 
 The user's later country request supersedes the initial manual-GB/ten-country selector and default-US popular-movie behavior. All (250) current Flixie country choices are available. Members start from saved profile country, ahead of guest preferences; a page-level manual override is temporary and resets on account/profile-country changes. Guests use their saved manual browser choice before a country-only connection estimate, cached for one hour in the session. Unavailable detection visibly falls back to GB and keeps the selector usable. Country labels stay explicit; UK and XI resolve to GB. The country row wraps its label and a (10rem) select basis, allowing the selector its own full line with narrow enlarged text. Selection changes clear old-country movie/cinema state and reset cinema expansion. TV remains non-regional.
 
-Popular films send the explicit resolved region, matching cinema. The finite public server-rendered movie snapshot is GB-only and can be used with its saved date/retry only for GB; another country's failure never borrows it. The TV snapshot retains its non-regional refresh/fallback. Cinema remains live with loading, empty, error and retry states and no static current-availability claim. Country estimates come from the existing Flixie backend's bundled country-only database, without GPS or a third-party visitor lookup; choosing a browse country does not edit an account. Country listings do not establish nearby venues or showtimes. The root analytics choice remains inline normal content with the existing consent logic. Current scope and release evidence live in `docs/web-app.md` and `.impeccable/country-discovery-brief.md`; the new country follow-up is locally complete with publication recorded separately.
+Popular films send the explicit resolved region, matching cinema. The finite public server-rendered movie snapshot is GB-only and can be used with its saved date/retry only for GB; another country's failure never borrows it. The 11 December TV refinement replaces the stale pinned first-four selection with the live order from anonymous `/shows/trending`: “Popular TV this week” and “Weekly trends from TMDB.” This is TMDB’s global weekly attention chart, not selected-country popularity or viewing availability; older first-air years remain accurate. Up to twelve projected public titles retain the initial four/expand interaction. A successful empty response is authoritative; a failed refresh keeps the separately dated saved TV snapshot with Try again. The production build refreshes only that TV snapshot, preserving films and the film snapshot date. The backend excludes adult/news/talk records and caches for fifteen minutes; no browser credential is introduced. Cinema remains live with loading, empty, error and retry states and no static current-availability claim. Country estimates come from the existing Flixie backend's bundled country-only database, without GPS or a third-party visitor lookup; choosing a browse country does not edit an account. Country listings do not establish nearby venues or showtimes. The root analytics choice remains inline normal content with the existing consent logic. Current scope and release evidence live in `docs/web-app.md` and `.impeccable/country-discovery-brief.md`; the new country follow-up is locally complete with publication recorded separately.
 
 The bell opens the authenticated inbox, marks the active destination and exposes the full unread count in its accessible name. Its visible numeric badge uses the intentional notification-count role and displays 99+ above 99. All/Unread filters, explicit read/unread and Mark all read, refresh and cursor pagination preserve loading/error/retry state. Named internal destinations come from the validated allowlist; unknown/app-only types use /download. Watch Plan links select the actual plan through the existing access-checked endpoint. Sender avatars keep each person’s own badge border, while system items use the official F.
 

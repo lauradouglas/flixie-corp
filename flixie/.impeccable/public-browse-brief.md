@@ -47,3 +47,33 @@ Final independent verdict: ship at local source/capture and mockup scope, with
 both responsive findings resolved; it grants no root-publication authority.
 No backend/native change, real-account write or Terms acceptance is part of this
 extension.
+
+
+## Approved header A extension — 11 December 2026
+
+Current source supersedes the earlier Home-only desktop row with the user's
+selected mockup A: wordmark, Home / Films & TV / Flixie Picks, visible search,
+Sign in and Start my watchlist. Search caps at 460px; the active section uses a
+centered 24×3px rounded lavender marker, 4px from the link bottom, below the label.
+Home, catalogue/search/title/person and Picks/article routes select their owning
+section; auth pages retain the account current-page state. These are local
+header refinements within DESIGN.md, not a replacement visual world.
+
+Compact menu/search behavior now applies through 860px or at up to 960×500px
+landscape. Preserve native GET and optional SPA search, account continuation and
+restoration, each user's avatar badges, focused search disclosure, Escape/focus
+return, Sign in and Use app. The menu includes all three browse destinations.
+Enlarged text wraps and the header grows; phone F branding remains through 360px.
+
+The adjacent Home Picks cards stretch only in a shared grid row; flexible copy
+aligns metadata and actions without fixed card heights or truncated copy. The
+approved 999px marker radius and #d4c4ff Sign in text are scoped public-header
+component details. Preserve unrelated existing editorial tokens/advisories.
+
+Supplied local finish verdict: ship, no material findings. Twelve browser
+configurations, search/current-route/Escape interactions and 260 website checks,
+types, build/hosting, SEO/HTTP and analytics pass. Evidence and six captures:
+`/Users/lauradouglas/.codex/visualizations/2026/12/11/01a2653c-9c13-7e80-8192-bc0685cf2acb/navbar-a-implementation/`.
+Backend workflow 48799428766 remains running; website deployment is pending.
+This supersedes the brief's earlier current-status statements for this extension
+only and does not assert a completed release. No new shipping raster is added.

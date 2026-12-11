@@ -90,7 +90,7 @@ export class FlixieApi {
   }
   async discovery(kind:MediaKind,signal?:AbortSignal,region='GB') {
     if(!validDiscoveryCountry(region))throw new Error('Choose a supported country.');
-    return discoveryFilms(await this.request(kind==='movie'?`/movies/popular?region=${encodeURIComponent(discoveryCountry(region))}`:'/shows/popular',{public:true,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):undefined}),kind);
+    return discoveryFilms(await this.request(kind==='movie'?`/movies/popular?region=${encodeURIComponent(discoveryCountry(region))}`:'/shows/trending',{public:true,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):undefined}),kind);
   }
   async detectedCountry(signal?:AbortSignal):Promise<string|null> {
     const raw=object(await this.request('/guest/country',{public:true,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(4000)]):AbortSignal.timeout(4000)}));

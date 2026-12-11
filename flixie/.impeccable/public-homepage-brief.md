@@ -70,3 +70,40 @@ The reviewer has scored the narrow reflow fix resolved; the documentation handof
 reconciles the remaining stale-current-status finding.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+
+
+## Header A, aligned Picks and weekly TV — 11 December 2026
+
+Current source extends the approved Home in the same Operate mode and visual
+world. The user selected header mockup A and requested implementation/deployment,
+a 460px maximum search, short rounded active markers below labels, and matching
+neighbouring Picks card heights/actions. Navigation and compact behavior are
+recorded in `public-browse-brief.md`; retain search/auth/profile behaviors and
+all existing official and complete portrait film artwork. Home Picks use
+same-row stretch and flexible copy to align metadata/actions; stacked rows keep
+natural heights. This does not approve a new palette, type or editorial radius.
+
+The additional more-current-TV request supersedes `/shows/popular`, the pinned
+November first-four and the shared TV/film snapshot date described above. The
+row is now “Popular TV this week” with “Weekly trends from TMDB.” Anonymous
+`/shows/trending` supplies up to twelve TMDB weekly attention titles in live
+chart order; initially show four, expandable to twelve. Adult/news/talk records
+are excluded, the response projects public fields, and the backend caches for
+fifteen minutes. Live empty is authoritative. On failure retain the saved TV
+selection with its own date and Try again. Production builds refresh TV only,
+keeping the film selection and film date unchanged; this is not a scheduler.
+
+TV is global weekly attention, not UK-specific popularity or selected-country
+viewing availability. The distinction was explained to the user; there is no
+request to change chart scope. The existing country selector continues films
+and cinema. Old first-air years may correctly appear in a currently trending
+chart. Browser requests add no credential.
+
+Supplied final local review returns ship with no material findings, and records
+260 website regressions, TypeScript, production build/hosting, SEO/HTTP and
+analytics passing. Twelve recorded size/theme/text states include 320–1720px,
+landscape, 200% document text and light/dark. Evidence, captures and finish
+review: `navbar-a-implementation/` in the 11 December chat artifact directory.
+Backend production workflow 48799428766 is still running; website deployment is
+pending. Prior release receipts remain historical and do not certify this
+extension as live. Documentation adds no runtime verification or new raster.

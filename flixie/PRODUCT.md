@@ -515,3 +515,38 @@ in generic phone dialog headers. Representative fictional member states, all
 nine feature pages, public/editorial/auth pages and open dialogs are checked at
 phone/tablet/laptop/wide/landscape widths and doubled root text size. See
 ../docs/website-responsive-review-2026-12-08.md for scope, evidence and limitations.
+
+
+## Approved public header A and current weekly TV — 11 December 2026
+
+The user selected mockup A and authorised implementation and deployment. This
+extends the existing website identity. Desktop public navigation now exposes
+Home, Films & TV and Flixie Picks with the current section marked across Home,
+catalogue/search, title/person and article routes. Search has a 460px maximum;
+the 24×3px rounded marker sits clear of its label. Existing native GET/SPA search,
+auth continuation/restoration, per-user avatar badges, compact menu/search focus,
+Escape, Sign in and Use app remain. Compact presentation now covers widths up
+to 860px and narrow landscape; enlarged text reflows. Adjacent Home Picks cards
+align their metadata/actions by stretching within a shared row and flexing copy,
+with natural heights when stacked. The marker radius and Sign in tint are narrow
+header component values, not a new brand palette.
+
+The additional request for more current TV replaces the pinned November TV
+selection with TMDB's live global weekly attention order through anonymous
+`/shows/trending`. “Popular TV this week” / “Weekly trends from TMDB” initially
+shows four, expandable to twelve. Adult/news/talk records are excluded and only
+public fields are returned, with a fifteen-minute backend cache. Failed refresh
+retains a separately dated snapshot and Try again; a successful empty feed stays
+empty. Website builds refresh only TV, preserving films and their snapshot date.
+This is not a UK popularity chart or selected-country availability: that
+distinction was explained to the user, who has not requested a chart-scope
+change. Existing country selection continues to control films/cinema.
+
+Local implementation and independent finish review are complete: scoped verdict
+ship, with 260 website regressions, TypeScript, production build/hosting,
+SEO/HTTP and analytics passing. Supplied browser evidence covers twelve
+size/theme/text configurations, actual search/navigation and compact Escape
+behavior. Backend production workflow 48799428766 is still running; website
+deployment is pending. This record does not claim the changes are released.
+Evidence: `navbar-a-implementation/` in the 11 December chat artifact directory.
+Existing official/film artwork is unchanged; no new shipping raster was created.

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-15T11:36:01.114796Z",
+  "generatedAt": "2026-12-11T14:23:40.594641Z",
   "title": "Design System: Flixie connected browser experience",
   "extensions": {
     "colorMeta": {
@@ -1032,6 +1032,22 @@
         ],
         "source": "src/web/web.css --fx-brand-shade; .fx-button.fx-primary:hover",
         "scope": "Exact native primaryShade for primary hover; white labels remain unchanged and filter:none prevents inherited brightness transformation."
+      },
+      "public-header-sign-in": {
+        "role": "primary",
+        "displayName": "Public Header Sign-in Lavender",
+        "canonical": "#d4c4ff",
+        "purpose": "Approved dark public-header Sign in text only; not an additional global accent.",
+        "tonalRamp": [
+          "oklch(15.00% 0.08265 297.05)",
+          "oklch(26.43% 0.08265 297.05)",
+          "oklch(37.86% 0.08265 297.05)",
+          "oklch(49.29% 0.08265 297.05)",
+          "oklch(60.71% 0.08265 297.05)",
+          "oklch(72.14% 0.08265 297.05)",
+          "oklch(83.57% 0.08265 297.05)",
+          "oklch(95.00% 0.08265 297.05)"
+        ]
       }
     },
     "tonalRampProvenance": "Synthesized OKLCH swatch-panel metadata only, stepped dark to light from the canonical light or dark branch; these ramps are not shipped component tokens.",
@@ -1315,6 +1331,21 @@
         "name": "shared-footer-store-stack",
         "value": "360px",
         "query": "viewport max-width"
+      },
+      {
+        "name": "public-header-compact",
+        "value": "860px",
+        "query": "viewport max-width; public menu, focused search disclosure, Sign in and Use app; does not change signed-in bottom tabs"
+      },
+      {
+        "name": "public-header-landscape",
+        "value": "960px \u00d7 500px",
+        "query": "viewport max-width 960px AND max-height 500px; alternative to public-header max-width 860px"
+      },
+      {
+        "name": "public-header-tight-desktop",
+        "value": "861px\u20131150px",
+        "query": "viewport range; tighter navigation and action gaps with 96px wordmark"
       }
     ],
     "focus": {
@@ -2997,6 +3028,22 @@
       "description": "Self-contained corporate variant of shared footer navigation/store styling, using incumbent marketing colors and Manrope. Runtime .flixie-web maps the same footer roles to the app light/dark theme; the actual Footer also retains brand, social and source-attribution regions, with approved PNG-masked themed artwork in connected shells. This specimen creates no replacement wordmark.",
       "html": "<footer class=\"ds-footer\" aria-label=\"Shared footer navigation style specimen\"><div class=\"ds-footer-grid\"><nav aria-label=\"Explore\"><h2>Explore</h2><a href=\"/films\">Films &amp; TV</a><a href=\"/app\">Use Flixie on the web</a><a href=\"/features\">Features</a><a href=\"/about\">About Flixie</a></nav><nav aria-label=\"Here to help\"><h2>Here to help</h2><a href=\"/faqs\">FAQs</a><a href=\"/contact\">Contact &amp; support</a><a href=\"/privacy\">Privacy Policy</a><a href=\"/terms\">Terms of Use</a><a href=\"/contact#account-deletion\">Delete account</a></nav><section><h2>Flixie on your phone</h2><p>Your watchlist, film diary and friends, wherever you are.</p><div class=\"ds-footer-stores\"><a class=\"ds-footer-store\" href=\"https://apps.apple.com/app/id6779375028\"><span>Download on the</span><strong>App Store</strong><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M7 17 17 7M7 7h10v10\"/></svg></a><a class=\"ds-footer-store\" href=\"https://play.google.com/store/apps/details?id=com.flixie.app\"><span>Get it on</span><strong>Google Play</strong><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M7 17 17 7M7 7h10v10\"/></svg></a></div></section></div></footer>",
       "css": ".ds-footer{font-family:FlixieManrope,Arial,sans-serif;background:var(--color-bg-darkest,#101012);color:var(--color-text-primary,#F5F1E9);padding:32px 24px;color-scheme:dark;line-height:1.6}.ds-footer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(240px,1fr);gap:32px}.ds-footer nav{display:flex;align-items:flex-start;flex-direction:column;min-width:0}.ds-footer h2{margin:0 0 14px;font-size:1rem;font-weight:750;line-height:1.5}.ds-footer p{font-size:1rem;line-height:1.65;max-width:31ch;color:var(--color-text-secondary,#C3BEC8);margin:0}.ds-footer a{color:var(--color-text-secondary,#C3BEC8);font-size:1rem;font-weight:650;text-decoration:none;text-underline-offset:5px;overflow-wrap:anywhere}.ds-footer nav>a{display:inline-flex;align-items:center;min-height:44px;padding-block:6px}.ds-footer a:hover,.ds-footer a:focus-visible{color:var(--color-flixie-light,#C5A8F2);text-decoration:underline}.ds-footer a:focus-visible{outline:3px solid var(--color-flixie-light,#C5A8F2);outline-offset:4px;border-radius:4px}.ds-footer a:active{filter:brightness(.95)}.ds-footer-stores{display:grid;gap:10px;margin-top:18px;max-width:280px}.ds-footer .ds-footer-store{display:grid;grid-template-columns:minmax(0,1fr)20px;column-gap:12px;align-items:center;min-height:64px;padding:10px 16px;border:1px solid var(--color-border-custom,#3A363F);border-radius:12px;background:var(--color-bg-card,#1D1C21);color:var(--color-text-primary,#F5F1E9);text-decoration:none}.ds-footer-store span{font-size:.875rem;line-height:1.35;color:var(--color-text-secondary,#C3BEC8)}.ds-footer-store strong{font-size:1.125rem;line-height:1.45;font-weight:750}.ds-footer-store svg{grid-column:2;grid-row:1/3}.ds-footer .ds-footer-store:hover{background:var(--color-bg-elevated,#29272E);border-color:var(--color-flixie-purple,#B494EF)}@media(max-width:1100px){.ds-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ds-footer-grid>section{grid-column:1/-1}.ds-footer-stores{grid-template-columns:repeat(2,minmax(0,1fr));max-width:540px}}@media(max-width:560px){.ds-footer{padding:32px 20px 24px}.ds-footer-grid{gap:26px 20px}.ds-footer .ds-footer-store{padding:10px 12px;column-gap:5px}.ds-footer-store strong{font-size:1rem}}@media(max-width:360px){.ds-footer-stores{grid-template-columns:1fr}}"
+    },
+    {
+      "name": "Public Browse Navigation A",
+      "kind": "nav",
+      "refersTo": "public-header-marker",
+      "description": "Approved 11 December component specimen: three browse destinations, muted/hover/current states, 24\u00d73px marker 4px from the link bottom, and scoped Sign in text. Runtime retains existing wordmark, GET/SPA search, current-route semantics, account/avatar handling and compact menu/search disclosure; this specimen is desktop navigation only.",
+      "html": "<div class=\"ds-public-chrome\"><nav class=\"ds-public-nav\" aria-label=\"Main navigation\"><a href=\"/\" aria-current=\"page\">Home</a><a href=\"/films\">Films &amp; TV</a><a href=\"/picks\">Flixie Picks</a></nav><a class=\"ds-public-sign-in\" href=\"/app/sign-in\">Sign in</a></div>",
+      "css": ".ds-public-chrome{display:flex;align-items:center;flex-wrap:wrap;gap:32px;padding:16px 20px;background:#10111b;font-family:FlixieManrope,Arial,sans-serif}.ds-public-nav{display:flex;align-items:center;flex-wrap:wrap;gap:26px}.ds-public-nav a{display:inline-flex;position:relative;align-items:center;justify-content:center;min-height:44px;padding:8px 0 12px;line-height:1.4;color:#b7c2d0;font-size:.875rem;font-weight:650;text-decoration:none;white-space:nowrap}.ds-public-nav a:hover,.ds-public-nav a[aria-current=page]{color:#f5f7fa;text-decoration:none}.ds-public-nav a[aria-current=page]::after{content:\"\";position:absolute;bottom:4px;left:50%;width:24px;height:3px;border-radius:999px;transform:translateX(-50%);background:#b9a0ff}.ds-public-sign-in{display:inline-flex;align-items:center;min-height:44px;color:#d4c4ff;font-size:.875rem;font-weight:700;text-decoration:none}.ds-public-sign-in:hover{filter:brightness(1.09)}.ds-public-nav a:focus-visible,.ds-public-sign-in:focus-visible{outline:3px solid #b9a0ff;outline-offset:3px}@media(min-width:861px) and (max-width:1150px){.ds-public-nav{gap:18px}}"
+    },
+    {
+      "name": "Public Browse Search",
+      "kind": "input",
+      "refersTo": "public-header-search",
+      "description": "Approved 460px maximum desktop GET search specimen. Runtime keeps native submission before hydration and the existing optional SPA handler. At compact widths the full disclosed input uses 1rem text, 44px targets and no 460px cap, with focus and Escape restoration owned by PublicBrowseHeader.",
+      "html": "<form class=\"ds-public-search\" action=\"/app/search\" method=\"get\" role=\"search\"><input name=\"q\" type=\"search\" aria-label=\"Search films, shows and people\" placeholder=\"Search films, shows &amp; people\"><button type=\"submit\" aria-label=\"Search\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg></button></form>",
+      "css": ".ds-public-search{display:flex;align-items:center;gap:10px;height:44px;padding:0 12px;min-width:0;width:min(100%,460px);border:1px solid #3e4058;border-radius:10px;background:#1e1f30;color:#b7c2d0;font-family:FlixieManrope,Arial,sans-serif}.ds-public-search input{border:0;background:transparent;color:#f5f7fa;outline:none;width:100%;min-width:0;font-family:inherit;font-size:.875rem;caret-color:#b9a0ff}.ds-public-search input::placeholder{color:#b7c2d0;opacity:1}.ds-public-search button{display:grid;place-items:center;min-width:32px;min-height:40px;padding:3px;border:0;background:none;color:#b7c2d0;cursor:pointer}.ds-public-search:focus-within{outline:3px solid #b9a0ff;outline-offset:3px}.ds-public-search button:focus-visible{outline:3px solid #b9a0ff;outline-offset:3px}.ds-public-search button:hover{filter:brightness(1.09)}@media(max-width:860px),(max-width:960px) and (max-height:500px){.ds-public-search{width:100%;max-width:none}.ds-public-search input{font-size:1rem}.ds-public-search button{min-width:44px;min-height:44px}}"
     }
   ],
   "narrative": {

@@ -1,14 +1,21 @@
-// Refresh only public discovery metadata; no credentials or user endpoints.
-import {writeFile} from 'node:fs/promises';
+// Public discovery metadata only. Build-time TV refresh never changes the film shelf.
+import {readFile,writeFile} from 'node:fs/promises';
 import {discoveryFilms} from '../src/web/publicDiscovery';
 const base=(process.env.FLIXIE_CATALOG_API_URL??'https://flixie-api-fmcehvaecwdheccm.northeurope-01.azurewebsites.net').replace(/\/$/,'');
 const origin=new URL(base);
-if(origin.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(origin.hostname))throw Error('Use HTTPS or the local backend.');
-const feeds=await Promise.all((['movie','show'] as const).map(async kind=>{
-  const response=await fetch(base+(kind==='movie'?'/movies/popular?region=GB':'/shows/popular'),{headers:{Accept:'application/json'},signal:AbortSignal.timeout(20000)});
+if(origin.username||origin.password||(origin.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(origin.hostname)))throw Error('Use public HTTPS or the local backend.');
+const showsOnly=process.argv.includes('--shows-only');
+const previous=JSON.parse(await readFile('src/catalog/discovery.json','utf8'));
+if(!Array.isArray(previous.movies)||!Array.isArray(previous.shows))throw Error('The saved public discovery snapshot is invalid.');
+const kinds:('movie'|'show')[]=showsOnly?['show']:['movie','show'];
+const feeds=new Map(await Promise.all(kinds.map(async kind=>{
+  const response=await fetch(base+(kind==='movie'?'/movies/popular?region=GB':'/shows/trending'),{credentials:'omit',headers:{Accept:'application/json'},signal:AbortSignal.timeout(20000)});
   if(!response.ok)throw Error(`Public ${kind} discovery: ${response.status}`);
-  return discoveryFilms(await response.json(),kind).map(({id,title,posterPath,releaseDate})=>({id,title,posterPath,releaseDate}));
-}));
-if(feeds.some(feed=>feed.length===0))throw Error('Retain the previous snapshot when a public feed is empty.');
-await writeFile('src/catalog/discovery.json',JSON.stringify({updatedAt:new Date().toISOString().slice(0,10),region:'GB',movies:feeds[0],shows:feeds[1]},null,2)+'\n');
-console.log(`Saved ${feeds[0].length} films and ${feeds[1].length} shows with public fields only.`);
+  const titles=discoveryFilms(await response.json(),kind).map(({id,title,posterPath,releaseDate})=>({id,title,posterPath,releaseDate}));
+  if(!titles.length)throw Error('Retain the previous snapshot when a public feed is empty.');
+  return [kind,titles] as const;
+})));
+const today=new Date().toISOString().slice(0,10);
+await writeFile('src/catalog/discovery.json',JSON.stringify({updatedAt:showsOnly?previous.updatedAt:today,region:'GB',
+  movies:feeds.get('movie')??previous.movies,showsUpdatedAt:today,showsSource:'weekly-trending',shows:feeds.get('show')},null,2)+'\n');
+console.log(`Saved ${feeds.get('show')!.length} weekly trending shows${showsOnly?'; existing film selections retained':''}.`);
