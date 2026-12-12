@@ -1,5 +1,10 @@
+import { ukViewingGuide } from './editorial/ukViewing';
+import type { Film } from './web/models';
+
 /** Shared by prerendering and client navigation so hydration preserves search metadata. */
-export function titleMetadata(title: { title: string; releaseDate: string }) {
+export function titleMetadata(title: Pick<Film, 'id' | 'kind' | 'title' | 'releaseDate'>) {
+  const guide = ukViewingGuide(title);
+  if (guide) return { title: guide.searchTitle, description: guide.description };
   const year = /^\d{4}(?:-|$)/.test(title.releaseDate) ? title.releaseDate.slice(0, 4) : '';
   const name = `${title.title}${year ? ` (${year})` : ''}`;
   return {
