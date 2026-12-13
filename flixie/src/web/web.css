@@ -593,6 +593,10 @@
   font-size: var(--fx-type-label, .875rem);
   line-height: 1.55;
 }
+.flixie-web .fx-activity > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.flixie-web .fx-activity > .fx-profile-link { flex: none; }
+.flixie-web .fx-activity-poster { flex: none; width: 36px; }
+.flixie-web .fx-activity-poster .fx-poster { width: 36px; height: 54px; object-fit: contain; border-radius: 5px; }
 .flixie-web .fx-activity time {
   display: block;
   color: var(--fx-muted);

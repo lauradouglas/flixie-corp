@@ -20,6 +20,7 @@ import published from './.generated/published-picks.json';
 import './src/theme.css';
 import './src/web/styles.css';
 const params=new URLSearchParams(location.search);
+const empty=params.has('empty');
 const guest=params.has('guest')||(!location.pathname.startsWith('/app')&&!params.has('member'))||['/app/sign-in','/app/join'].includes(location.pathname);
 const long=params.has('long');
 const me=account({id:'fictional-alex',externalId:'fictional-alex-uid',username:'fictional_alex',firstName:long?'Alexandra-Catherine':'Alex',completedSetup:true,country:{abbreviation:'GB'},profileBadges:['OG_USER','FRAME:OG_USER']},'fictional-alex-uid');
@@ -30,14 +31,16 @@ const titles=[...movies,...shows];
 const title=(id,kind='movie')=>titles.find(f=>f.id===id&&f.kind===kind)??film({...catalogue.titles.find(f=>f.id===id),id,title:kind==='show'?'The Newsroom':'The Lord of the Rings: The Return of the King',genres:['Drama','Science Fiction']},kind);
 const dates=offset=>{const date=new Date();date.setDate(date.getDate()+offset);date.setHours(19,30,0,0);return date.toISOString()};
 const diary=movies.slice(0,8).map((movie,index)=>diaryEntry({id:'fictional-watch-'+index,userId:me.id,movie:movie.raw,watchedAt:dates(-index),rating:9-index%3,notes:'A fictional film night with friends, a favourite scene and plenty to talk about afterwards.',watchedAtCinema:index%2===0,reviews:index===0?[{id:'fictional-review',userId:me.id,watchEntryId:'fictional-watch-0',title:'A film worth revisiting',body:'A fictional review with enough detail to check reading and line wrapping.',containsSpoilers:true}]:[]}));
+const stackedDiary=[1,2,3,4,9].flatMap((count,index)=>Array.from({length:count},(_,watch)=>({...diary[watch%diary.length],id:'fictional-stack-'+index+'-'+watch,watchedAt:new Date(new Date().getFullYear(),new Date().getMonth(),index+6,19).toISOString()})));
 const plans=movies.slice(0,4).map((movie,index)=>plan({id:'fictional-plan-'+index,status:index===3?'cancelled':'active',confirmed:index===0,selectedMovieId:movie.id,films:[movie.raw],people:[{user:me,response:'joined'},...people.map((user,i)=>({user,response:i?'pending':'joined'}))],schedule:{at:dates(index===2?-5:index+1),dateOnly:false},where:{kind:'cinema',venue:long?'The Independent Picturehouse with a long venue name and a separate dinner booking':'Fictional Picturehouse'}}));
 const profile=id=>userProfile({...me,...(id==='me'?{}:people[0]),relationship:id==='me'?'self':'friend',detailsVisible:true,activityVisible:true,sharing:true,createdAt:'2025-01-01',bio:'Film nights, thoughtful reviews and finding the next good watch with friends. This account exists only in the local responsive fixture.',stats:{films:124,shows:18,watchlist:titles.length,ratings:117,reviews:12},favouriteMovies:movies.slice(0,6).map(f=>f.raw),favouriteShows:shows.map(f=>f.raw),favouritePeople:catalogPeople.map(({person:p})=>({id:p.id,name:p.name,department:p.department,profileImgUrl:p.portrait})),genres:[{name:'Science Fiction'},{name:'Drama'},{name:'Mystery'}]});
 const activities=movies.slice(0,6).map((f,index)=>({id:'fictional-activity-'+index,kind:'watched_movie',person:people[index%people.length],film:f,rating:8,createdAt:dates(-index)}));
 const season=id=>[1,2].map(number=>({id:number,number,name:'Season '+number,episodes:Array.from({length:4},(_,i)=>({id:number*100+i+1,season:number,number:i+1,name:i?'A very unexpected visitor':'Pilot',overview:'An old friend returns with news that will change everything for the team.',still:'',date:'2025-01-01',runtime:52,watched:i===0}))}));
 const providers=[{id:8,providerName:'Netflix',logoPath:'/t2yyOv40HZeVlLjYsCsPHnWLk4W.jpg'},{id:9,providerName:'Amazon Prime Video',logoPath:'/emthp39XA2YScoYL1p0sdbAH2WA.jpg'}];
+const paidProviders=[{id:2,providerName:'Apple TV Store',logoPath:'/qdEGArH3lKfFnAtYXMkSYk5wxuG.png'},{id:10,providerName:'Amazon Video',logoPath:'/jn6TLbtaTZntTRX9UYucHJvpQx1.png'}];
 let favouritePeople=[];
 const apiData={
- terms:()=>({accepted:true}),watchlist:()=>titles,watchlistDetails:()=>titles,watchSoon:()=>movies.slice(0,2),diary:()=>diary,
+ terms:()=>({accepted:true}),watchlist:()=>empty?[]:titles,watchlistDetails:()=>empty?[]:titles,watchSoon:()=>empty?[]:movies.slice(0,2),diary:()=>empty?[]:params.has('stacked')?stackedDiary:diary,
  continued:()=>shows.map(f=>({showId:f.id,title:f.title,posterPath:f.posterPath,watched:3,total:12,last:{season:1,episode:3,title:'The third episode'}})),
  showProgress:()=>({seasons:season(1)}),friends:()=>activities,plans:()=>plans,watchPlan:(_,id)=>plans.find(p=>p.id===id),
  profileFriends:()=>people,friendRequests:()=>[{id:'fictional-request',from:people[1],to:me,status:'PENDING',createdAt:dates(-1)}],searchPeople:()=>people,
@@ -51,7 +54,7 @@ const apiData={
  credits:()=>({cast:catalogPeople.map(({person:p},i)=>({id:p.id,name:p.name,portrait:p.portrait,character:'Example character',order:i})),directors:catalogPeople.slice(0,1).map(p=>({id:p.person.id,name:p.person.name}))}),
  titleFriends:()=>({friends:people.map(person=>({person,rating:8,watched:true,recommends:true})),average:8,watchedCount:2,recommendedCount:2,ratedCount:2}),
  images:()=>movies.slice(0,4).map(f=>({id:String(f.id),path:f.posterPath,kind:'poster',width:1000,height:1500})),
- options:()=>({stream:providers,rent:[providers[1]],buy:[providers[1]]}),cinemaStatus:()=>null,movieRating:()=>8,showRating:()=>({rating:8,recommendation:'recommend'}),
+ options:(film,country)=>{if(params.has('optionError'))throw Error('Viewing options could not be loaded. Please try again.');const link=provider=>({...provider,watchUrl:'https://www.themoviedb.org/'+(film.kind==='show'?'tv':'movie')+'/'+film.id+'/watch?locale='+country});return empty?{stream:[],rent:[],buy:[]}:{stream:providers.map(link),rent:paidProviders.map(link),buy:paidProviders.map(link)};},cinemaStatus:()=>null,movieRating:()=>8,showRating:()=>({rating:8,recommendation:'recommend'}),
  seasons:id=>season(id),person:id=>catalogPeople.find(p=>p.person.id===id)?.person??catalogPeople[0].person,personCredits:id=>catalogPeople.find(p=>p.person.id===id)?.credits??catalogPeople[0].credits,
  search:()=>titles,searchCatalogue:()=>({items:[...titles,...catalogPeople.map(({person:p})=>({...p,kind:'person',knownFor:[]}))],page:1,totalPages:1}),
  detectedCountry:()=>'GB',discovery:kind=>kind==='show'?shows:movies,cinemaDiscovery:()=>movies.slice(0,4),
@@ -85,6 +88,7 @@ if(process.argv.includes('--build-only'))process.exit(0);
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.ttf':'font/ttf'};
 createServer(async(request,response)=>{try{
  const path=new URL(request.url,'http://127.0.0.1').pathname;
+ if(path==='/favicon.ico'){response.writeHead(204);response.end();return;}
  const file=path.startsWith('/__responsive_fixture/')?resolve(directory,path.slice('/__responsive_fixture/'.length)):extname(path)?resolve('public','.'+path):resolve(directory,'index.html');
  if(![directory,resolve('public')].some(base=>file.startsWith(base+sep)))throw Error('Invalid path');
  const body=await readFile(file);response.writeHead(200,{'Content-Type':mime[extname(file)]??'application/octet-stream','Cache-Control':'no-store','X-Robots-Tag':'noindex'});response.end(body);

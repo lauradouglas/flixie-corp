@@ -234,6 +234,7 @@
   color: var(--fx-muted);
 }
 .flixie-web .fx-calendar-day {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -266,6 +267,9 @@
 .flixie-web .fx-calendar-posters[data-count="2"] {
   width: calc(var(--fx-calendar-poster-width) + var(--fx-calendar-poster-step));
   height: calc(var(--fx-calendar-poster-width) * 1.5 + var(--fx-calendar-poster-rise));
+}
+.flixie-web .fx-calendar-posters[data-count="1"] {
+  --fx-calendar-poster-width: min(70cqi, 64px);
 }
 .flixie-web .fx-calendar-posters[data-count="3"] {
   width: calc(var(--fx-calendar-poster-width) + var(--fx-calendar-poster-step) * 2);

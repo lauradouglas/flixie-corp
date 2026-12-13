@@ -1,18 +1,16 @@
 import { Loading } from "./Loading";
 import CinemaStatus from "./CinemaStatus";
-import { noHomeOffers, providerGroups } from "./watchProviders";
+import { noHomeOffers, providerOffers, type ProviderOffer } from "./watchProviders";
+import './watch-options.css';
 import {useBrowseCountry} from './browseCountry';
 import {discoveryCountries} from './publicDiscovery';
 import { useState, type FormEvent } from "react";
-import { ArrowRight, Monitor } from "lucide-react";
+import { ArrowUpRight, Globe2, Monitor } from "lucide-react";
 import { useSession } from "./auth";
-import { ErrorState, Sheet } from "./components";
+import { ErrorState, Poster, Sheet } from "./components";
 import { useLoad, errorMessage } from "./hooks";
 import {
   imageUrl,
-  list,
-  object,
-  text,
   type Film,
   type Plan,
 } from "./models";
@@ -25,6 +23,12 @@ export type Action =
   | { type: "plan"; plan: Plan }
   | { type: "terms"; version: string };
 export { WatchLog } from "./WatchLog";
+function OptionLogo({offer}:{offer:ProviderOffer}) {
+  const src=imageUrl(offer.logo,"w92");
+  const [failed,setFailed]=useState('');
+  return src&&failed!==src ? <img src={src} alt="" width={40} height={40} onError={()=>setFailed(src)}/>
+    : <span className="fx-options-initial" aria-hidden="true">{offer.name.slice(0,1)}</span>;
+}
 export function WatchOptions({
   film,
   onClose,
@@ -39,13 +43,15 @@ export function WatchOptions({
   const countryReady=override!==null||ready;
   const result = useLoad(
     `options:${film.kind}:${film.id}:${country}:${countryReady}`,
-    (signal) => countryReady ? api.options(film, country, signal).then(providerGroups) : Promise.resolve(null),
+    (signal) => countryReady ? api.options(film, country, signal).then(value => providerOffers(value, film)) : Promise.resolve(null),
   );
-  const groups = result.data ?? {};
+  const offers = result.data ?? [];
   return (
-    <Sheet title="Watch options" onClose={onClose}>
-      <h3>{film.title}</h3>
-      <label htmlFor="fx-country">Country</label>
+    <Sheet title="Watch options" description={film.title} headerArtwork={<Poster film={film} className="fx-options-poster"/>}
+      presentation="modal" className="fx-options-modal" onClose={onClose}>
+      <div className="fx-options-body">
+      <div className="fx-options-country">
+      <label htmlFor="fx-country"><Globe2 size={18} aria-hidden="true"/>Country</label>
       <select
         id="fx-country"
         value={country}
@@ -57,6 +63,7 @@ export function WatchOptions({
           </option>
         ))}
       </select>
+      </div>
       {countryReady && film.kind === "movie" && (
         <CinemaStatus id={film.id} region={country}
           countryName={discoveryCountries.find(([id]) => id === country)?.[1] ?? country} />
@@ -67,60 +74,39 @@ export function WatchOptions({
         <ErrorState message={result.error} retry={result.retry} />
       ) : (
         <>
-          {[
+          <div className="fx-options-groups">{([
             ["stream", "Subscription / free"],
             ["rent", "Rent"],
             ["buy", "Buy"],
-          ].map(
+          ] as const).map(
             ([key, label]) =>
-              list(groups[key]).length > 0 && (
-                <section key={key} className="fx-provider-group">
-                  <h3>{label}</h3>
-                  {list(groups[key]).map((value, i) => {
-                    const row = object(value),
-                      link = text(row.watchUrl);
-                    let href: string | undefined;
-                    try {
-                      const url = new URL(link);
-                      if (url.protocol === "https:") href = url.href;
-                    } catch {}
+              offers.some(offer => offer.kinds.includes(key)) && (
+                <section key={key} className="fx-options-group" aria-label={label}>
+                  <h3>{label}<span>{offers.filter(offer => offer.kinds.includes(key)).length}</span></h3>
+                  <ul className="fx-options-list">{offers.filter(offer => offer.kinds.includes(key)).map(offer => {
+                    const content=<>
+                      <OptionLogo offer={offer}/>
+                      <strong>{offer.name}</strong>
+                      {offer.href && <ArrowUpRight size={18} aria-hidden="true"/>}
+                    </>;
                     return (
-                      <div className="fx-option" key={text(row.id) || i}>
-                        {imageUrl(text(row.logoPath), "w92") && (
-                          <img
-                            src={imageUrl(text(row.logoPath), "w92")}
-                            alt=""
-                          />
-                        )}
-                        <div>
-                          <strong>
-                            {text(row.providerName, "Viewing option")}
-                          </strong>
-                          {href && (
-                            <a
-                              href={href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              Check viewing details <ArrowRight size={14} />
-                            </a>
-                          )}
-                        </div>
-                      </div>
+                      <li key={offer.id}>{offer.href ? <a className="fx-options-provider" href={offer.href} target="_blank" rel="noopener noreferrer"
+                        aria-label={`Check viewing details for ${offer.name} · ${label}`}>{content}</a> : <div className="fx-options-provider">{content}</div>}</li>
                     );
-                  })}
+                  })}</ul>
                 </section>
               ),
-          )}
-          {!["stream", "rent", "buy"].some((k) => list(groups[k]).length) && (
+          )}</div>
+          {!offers.length && (
             <p>{noHomeOffers}</p>
           )}
-          <p className="fx-small fx-muted">
+          <p className="fx-options-source fx-small fx-muted">
             Availability is supplied through TMDB / JustWatch. Subscriptions,
             rentals or purchases may be required.
           </p>
         </>
       )}
+      </div>
     </Sheet>
   );
 }

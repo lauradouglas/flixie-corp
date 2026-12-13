@@ -14,7 +14,7 @@ import type { Session } from "../src/web/auth";
 // Bundle the real flows, omitting CSS only in this headless behavioral test.
 const output = resolve(`.impeccable/review/mobile-tasks-${process.pid}.mjs`);
 await mkdir(resolve(".impeccable/review"), { recursive: true });
-const compiled = await build({ stdin: { contents: `export {Sheet} from './src/web/components';export {WatchLog} from './src/web/WatchLog';export {default as Picker} from './src/web/PickForUsDialog';export {SessionContext} from './src/web/auth';`, resolveDir: process.cwd(), loader: "tsx" }, bundle: true, write: false, format: "esm", platform: "node", packages: "external", jsx: "automatic", loader: { ".css": "empty" }, define: { "import.meta.env": "{}" } });
+const compiled = await build({ stdin: { contents: `export {Sheet} from './src/web/components';export {WatchLog} from './src/web/WatchLog';export {WatchOptions} from './src/web/actions';export {default as Picker} from './src/web/PickForUsDialog';export {SessionContext} from './src/web/auth';`, resolveDir: process.cwd(), loader: "tsx" }, bundle: true, write: false, format: "esm", platform: "node", packages: "external", jsx: "automatic", loader: { ".css": "empty" }, define: { "import.meta.env": "{}" } });
 await writeFile(output, compiled.outputFiles[0].contents);
 const runtime = await import(pathToFileURL(output).href);
 after(() => unlink(output));
@@ -52,6 +52,55 @@ async function setup(api: FlixieApi) {
   };
 }
 const noNetwork = () => new FlixieApi("http://127.0.0.1:3000", () => identity, async () => { throw Error("No network expected"); });
+
+test('watch options retains grouped offers, safe named details links, country switching and close',async()=>{
+  const api=noNetwork(),countries:string[]=[];
+  api.cinemaStatus=async()=>null;
+  api.options=async(_film,country)=>{
+    countries.push(country);
+    return country==='US'?{stream:[],rent:[],buy:[]}:{
+      stream:[{id:8,providerName:'Netflix',logoPath:'/fixture-logo.png',watchUrl:'https://www.themoviedb.org/movie/348-alien/watch?locale=GB'}],
+      rent:[{id:2,providerName:'Apple TV Store',watchUrl:'https://example.com/untrusted'}],
+      buy:[{id:2,providerName:'Apple TV Store',watchUrl:'https://example.com/untrusted'}],
+    };
+  };
+  const t=await setup(api);let closed=0;
+  try{
+    await t.render(createElement(runtime.WatchOptions,{film:title,onClose(){closed++;}}));
+    assert.deepEqual(countries,['GB']);
+    const dialog=t.dialog();
+    assert.match(dialog.textContent! ,/Watch options.*Alien/s);
+    assert.deepEqual([...dialog.querySelectorAll('section[aria-label]')].map(section=>section.getAttribute('aria-label')),['Subscription / free','Rent','Buy']);
+    const links=[...dialog.querySelectorAll('a')];
+    assert.equal(links.length,1,'untrusted offers stay visible without an external link');
+    assert.match(links[0].getAttribute('aria-label')!,/Check viewing details for Netflix/);
+    assert.equal(links[0].getAttribute('rel'),'noopener noreferrer');
+    assert.equal(dialog.querySelectorAll('.fx-options-provider').length,3);
+    await act(async()=>dialog.querySelector('.fx-options-provider img')!.dispatchEvent(new t.dom.window.Event('error')));
+    assert.equal(dialog.querySelector('.fx-options-provider .fx-options-initial')?.textContent,'N','failed logos retain a recognisable provider fallback');
+    await act(async()=>{const select=dialog.querySelector('select')!;select.value='US';select.dispatchEvent(new t.dom.window.Event('change',{bubbles:true}));});
+    assert.deepEqual(countries,['GB','US']);
+    assert.equal(dialog.querySelectorAll('.fx-options-provider').length,0);
+    assert.match(dialog.textContent!,/No streaming, rental or purchase options/);
+    assert.match(dialog.textContent!,/TMDB \/ JustWatch/);
+    await act(async()=>dialog.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click());
+    assert.equal(closed,1);
+  }finally{await t.close();}
+});
+
+test('watch options reports a failed lookup and retry replaces it with the current country offers',async()=>{
+  const api=noNetwork();api.cinemaStatus=async()=>null;let attempts=0;
+  api.options=async()=>{if(++attempts===1)throw Error('Viewing options could not be loaded. Please try again.');return {stream:[],rent:[{id:2,providerName:'Apple TV Store'}],buy:[]};};
+  const t=await setup(api);
+  try{
+    await t.render(createElement(runtime.WatchOptions,{film:title,onClose(){}}));
+    assert.match(t.dialog().querySelector('[role=alert]')!.textContent!,/Viewing options could not be loaded/);
+    await act(async()=>t.button('Try again').click());
+    assert.equal(attempts,2);
+    assert.equal(t.dialog().querySelector('[role=alert]'),null);
+    assert.match(t.dialog().textContent!,/Apple TV Store/);
+  }finally{await t.close();}
+});
 
 test('dialog padding preserves a draft, backdrop dismisses it, and stacked tasks have unique accessible labels',async()=>{
   const t=await setup(noNetwork());let closes=0;
