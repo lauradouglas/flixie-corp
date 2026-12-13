@@ -1,4 +1,6 @@
 import { Loading } from "./Loading";
+import CinemaStatus from "./CinemaStatus";
+import { noHomeOffers, providerGroups } from "./watchProviders";
 import {useBrowseCountry} from './browseCountry';
 import {discoveryCountries} from './publicDiscovery';
 import { useState, type FormEvent } from "react";
@@ -30,16 +32,16 @@ export function WatchOptions({
   film: Film;
   onClose: () => void;
 }) {
-  const { api, user } = useSession();
+  const { api } = useSession();
   const {country:resolvedCountry,ready}=useBrowseCountry();
   const [override,setCountry]=useState<string|null>(null);
   const country=override??resolvedCountry;
   const countryReady=override!==null||ready;
   const result = useLoad(
     `options:${film.kind}:${film.id}:${country}:${countryReady}`,
-    (signal) => countryReady?api.options(film, country, signal):Promise.resolve(null),
+    (signal) => countryReady ? api.options(film, country, signal).then(providerGroups) : Promise.resolve(null),
   );
-  const groups = object(object(result.data).watchProviders ?? result.data);
+  const groups = result.data ?? {};
   return (
     <Sheet title="Watch options" onClose={onClose}>
       <h3>{film.title}</h3>
@@ -55,6 +57,10 @@ export function WatchOptions({
           </option>
         ))}
       </select>
+      {countryReady && film.kind === "movie" && (
+        <CinemaStatus id={film.id} region={country}
+          countryName={discoveryCountries.find(([id]) => id === country)?.[1] ?? country} />
+      )}
       {!countryReady||result.loading ? (
         <Loading layout="providers" label="Checking viewing options…"/>
       ) : result.error ? (
@@ -107,10 +113,7 @@ export function WatchOptions({
               ),
           )}
           {!["stream", "rent", "buy"].some((k) => list(groups[k]).length) && (
-            <p>
-              No viewing options were found for this country. Try another region
-              or check your streaming services directly.
-            </p>
+            <p>{noHomeOffers}</p>
           )}
           <p className="fx-small fx-muted">
             Availability is supplied through TMDB / JustWatch. Subscriptions,

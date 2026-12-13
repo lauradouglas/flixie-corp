@@ -6,7 +6,7 @@ import { ArrowUpRight } from "lucide-react";
 import { useSession } from "./auth";
 import { useLoad } from "./hooks";
 import { imageUrl, type Film } from "./models";
-import { matchesSavedProvider, offerLabel, providerOffers, type ProviderOffer } from "./watchProviders";
+import { matchesSavedProvider, noHomeOffers, offerLabel, providerOffers, type ProviderOffer } from "./watchProviders";
 import "./provider-overview.css";
 
 function ProviderLogo({ offer }: { offer: ProviderOffer }) {
@@ -48,7 +48,7 @@ export function ProviderOverview({ film, onOptions, onSignIn }: {
             const contents = <><ProviderLogo offer={offer} /><span><strong>{offer.name}</strong><small>{offerLabel(offer)}</small></span></>;
             return <li key={offer.id}>{offer.href ? <a className="fx-overview-provider" href={offer.href} target="_blank" rel="noopener noreferrer" aria-label={`${offer.name}, ${offerLabel(offer)} — viewing details on TMDB`}>{contents}</a> : <div className="fx-overview-provider">{contents}</div>}</li>;
           })}
-        </ul> : <p className="fx-provider-overview-note">No viewing options are listed for {countryName}.</p>}
+        </ul> : <p className="fx-provider-overview-note">{noHomeOffers}</p>}
         {offers.length > 0 && !user && <button className="fx-text-button" type="button" onClick={onSignIn}>Sign in to highlight your services</button>}
         {visible.length > 0 && <p className="fx-provider-overview-source">TMDB / JustWatch{hasPaidOnly ? " · Rentals and purchases cost extra." : ""}</p>}
       </>}

@@ -2,6 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPublicMovieReader, parseCatalogSnapshot, refreshPopularCatalog, type CatalogSnapshot } from './lib/weekly-catalog';
 import { publicTitle } from './lib/title-catalog';
+import { keepSavedTV } from './lib/saved-tv';
+
+test('only a missing TV-only refresh may keep the dated, complete weekly snapshot', () => {
+  const saved = {shows:[{id:1, title:'Series'}], showsUpdatedAt:'2026-12-11', showsSource:'weekly-trending'};
+  assert(keepSavedTV(404, true, saved));
+  for (const status of [200, 403, 500]) assert(!keepSavedTV(status, true, saved));
+  assert(!keepSavedTV(404, false, saved));
+  assert(!keepSavedTV(404, true, {...saved, shows:[]}));
+  assert(!keepSavedTV(404, true, {...saved, shows:[{id:-1}]}));
+  assert(!keepSavedTV(404, true, {...saved, showsUpdatedAt:'2026-02-30'}));
+  assert(!keepSavedTV(404, true, {...saved, showsSource:'curated'}));
+});
 
 const row=(id:number)=>({id,title:`Film ${id}`,posterPath:'/poster.jpg',releaseDate:'2020-02-20',runtime:100,
   overview:'A complete public synopsis.',tagline:'A film.',genres:['Drama'],reviews:['PRIVATE'],userId:'PRIVATE'});
