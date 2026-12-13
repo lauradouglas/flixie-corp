@@ -38,6 +38,19 @@ no URLs, click IDs, private text, automatic clicks, replay or person profiles.
 The app and website do not share analytics identity, and store clicks are not
 installs or signups. No deferred install attribution is implemented.
 
+Sign-up events `website_signup_viewed`, `website_signup_started` and
+`website_signup_completed` carry the runtime-derived `signup_platform=web`.
+These retain the browser consent gate, approved campaign categories and confirmed
+profile-creation trigger; returning sign-ins have their separate event. The
+native app sends the corresponding events with `signup_platform=app`.
+[Sign-ups: App vs Web](https://eu.posthog.com/project/311417/insights/ce7nhuSH)
+compares the two completion event names with internal/test filtering enabled.
+It includes older app events without needing the new property. Counts are
+consented events, not all accounts or verified unique people. Website completion
+events have not been observed as of 6 December 2026; an empty series does not
+prove zero registrations. The new property needs a website deployment and app
+release; no account database or admin change is required.
+
 Example ad URL:
 `https://www.flixie.co.uk/download?utm_source=instagram&utm_medium=paid_social&utm_campaign=launch&utm_content=diary_carousel`
 

@@ -70,7 +70,7 @@ test('conversion tracking honours consent before SDK readiness and strips unappr
   analytics.capture('website_signup_completed',{entry_point:'movie_detail',auth_method:'email'});
   ready(sdk as never); await accepted; await Promise.resolve();
   assert.equal(events.filter(row=>row.name==='website_signup_completed').length,1);
-  assert.deepEqual(events.find(row=>row.name==='website_signup_completed')!.properties,{page:'movie_detail',entry_point:'movie_detail',auth_method:'email'});
+  assert.deepEqual(events.find(row=>row.name==='website_signup_completed')!.properties,{page:'movie_detail',entry_point:'movie_detail',auth_method:'email',signup_platform:'web'});
   await analytics.choose('declined'); analytics.capture('website_signup_completed');
   assert.equal(events.filter(row=>row.name==='website_signup_completed').length,1);
   const filter=websiteAnalyticsConfig.before_send as (event:unknown)=>{properties:object};

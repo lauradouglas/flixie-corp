@@ -64,3 +64,43 @@ console.log('Campaign privacy, consent, SDK failure, expiry, source/creative, st
 assert.equal(campaignFromSearch('?utm_source=instagram&utm_medium=paid_social&utm_campaign=diary_first_boost')?.utm_campaign, 'diary_first_boost');
 
 assert.equal(campaignFromSearch('?utm_source=instagram&utm_content=diary_video')?.utm_content, 'diary_video', 'Existing video links remain recognised');
+
+// Sign-up surface is determined here, without form data or account metadata.
+const signupEmitted: { name: string; properties: Record<string, unknown> }[] = [];
+const signupValues = new Map<string, string>();
+const signupStorage = {
+  getItem: (key: string) => signupValues.get(key) ?? null,
+  setItem: (key: string, value: string) => { signupValues.set(key, value); },
+  removeItem: (key: string) => { signupValues.delete(key); },
+};
+const signupSdk = {
+  init: () => {}, opt_in_capturing: () => {}, opt_out_capturing: () => {},
+  capture: (name: string, properties: Record<string, unknown>) => { signupEmitted.push({ name, properties }); },
+};
+const signup = new WebsiteAnalytics(signupStorage, { search: '', pathname: '/join' }, async () => signupSdk as never, true);
+for (const choice of ['unknown', 'declined'] as const) {
+  if (choice === 'declined') await signup.choose(choice);
+  signup.capture('website_signup_completed');
+  assert.equal(signupEmitted.length, 0);
+}
+await signup.choose('accepted');
+assert.deepEqual(signupEmitted.map(event => event.name), ['website_page_viewed'], 'No replay after allowing analytics');
+for (const auth_method of ['email', 'google', 'apple'] as const) {
+  for (const event of ['website_signup_viewed', 'website_signup_started', 'website_signup_completed']) {
+    // Simulate an untyped caller; it cannot change the recorded surface or send PII.
+    const properties = { auth_method, entry_point: 'navigation' as const, signup_platform: 'app', email: 'private@example.invalid' };
+    signup.capture(event, properties);
+    assert.deepEqual(signupEmitted.at(-1)?.properties, {
+      page: 'navigation', auth_method, entry_point: 'navigation', signup_platform: 'web',
+    });
+  }
+}
+signup.capture('website_signin_completed', { auth_method: 'email' });
+assert.ok(!('signup_platform' in signupEmitted.at(-1)!.properties), 'Signing in is not a new registration');
+await signup.choose('declined');
+const signupCount = signupEmitted.length;
+signup.capture('website_signup_completed');
+assert.equal(signupEmitted.length, signupCount);
+assert.deepEqual(beforeSend({ event: 'website_signup_completed', properties: { signup_platform: 'web', email: 'SECRET' } })?.properties, { signup_platform: 'web' });
+assert.deepEqual(beforeSend({ event: 'website_signup_completed', properties: { signup_platform: 'private@example.invalid' } })?.properties, {});
+console.log('App/web sign-up dimension, auth methods, consent withdrawal and privacy checks passed.');
