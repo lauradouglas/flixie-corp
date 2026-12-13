@@ -1,0 +1,28 @@
+.flixie-web dialog.fx-options-modal { width: min(42rem, calc(100% - 32px)); max-width: calc(100% - 24px); max-height: min(88dvh, 52rem); }
+.flixie-web .fx-options-modal > .fx-watch-heading { align-items: center; border-bottom: 1px solid var(--fx-line); gap: 16px; max-height: 40dvh; overflow: auto; }
+.flixie-web .fx-options-modal .fx-options-poster { flex: none; width: 48px; height: 72px; object-fit: contain; border-radius: 6px; }
+.flixie-web .fx-options-modal .fx-watch-heading h2 { font-size: var(--fx-type-section); }
+.flixie-web .fx-options-modal .fx-watch-heading h2 + div { margin-top: 5px; color: var(--fx-muted); font-size: var(--fx-type-control); overflow-wrap: anywhere; }
+.flixie-web .fx-options-body { padding: 22px 26px 26px; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-color: var(--fx-line) transparent; }
+.flixie-web .fx-options-country { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 24px; }
+.flixie-web .fx-options-country label { display: flex; align-items: center; gap: 8px; font-size: var(--fx-type-label); color: var(--fx-muted); }
+.flixie-web .fx-options-country select { flex: 1; min-width: min(100%, 13rem); width: auto; min-height: 44px; padding: 10px 12px; border: 1px solid var(--fx-line); border-radius: 10px; background: var(--fx-lift); color: var(--fx-ink); font: inherit; font-size: var(--fx-type-control); }
+.flixie-web .fx-options-groups { display: grid; gap: 24px; }
+.flixie-web .fx-options-group h3 { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: var(--fx-type-subheading); }
+.flixie-web .fx-options-group h3 span { font-size: var(--fx-type-label); color: var(--fx-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.flixie-web .fx-options-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0; list-style: none; }
+.flixie-web .fx-options-list li { min-width: 0; }
+.flixie-web .fx-options-provider { display: grid; grid-template-columns: 40px minmax(0, 1fr) 18px; align-items: center; gap: 12px; min-height: 66px; height: 100%; padding: 12px; border-radius: 12px; background: var(--fx-lift); color: var(--fx-ink); text-decoration: none; }
+.flixie-web a.fx-options-provider:hover { background: color-mix(in srgb, var(--fx-purple) 16%, var(--fx-surface)); }
+.flixie-web a.fx-options-provider:focus-visible { outline: 2px solid var(--fx-purple); outline-offset: 2px; }
+.flixie-web .fx-options-provider strong { font-size: var(--fx-type-control); font-weight: 750; overflow-wrap: anywhere; }
+.flixie-web .fx-options-provider > svg { color: var(--fx-purple); }
+.flixie-web .fx-options-provider img, .flixie-web .fx-options-initial { width: 40px; height: 40px; border-radius: 9px; object-fit: contain; }
+.flixie-web .fx-options-initial { display: grid; place-items: center; color: var(--fx-purple); background: var(--fx-surface); font-weight: 750; }
+.flixie-web .fx-options-source { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--fx-line); line-height: 1.5; }
+@media (max-width: 540px) {
+  .flixie-web dialog.fx-options-modal { width: calc(100% - 24px); max-height: calc(100dvh - 32px); }
+  .flixie-web .fx-options-modal > .fx-watch-heading { padding: 18px; gap: 12px; }
+  .flixie-web .fx-options-body { padding: 18px; }
+  .flixie-web .fx-options-list { grid-template-columns: minmax(0, 1fr); }
+}

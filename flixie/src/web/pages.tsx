@@ -121,6 +121,7 @@ export function ActivityRows({ items }: { items: Activity[] }) {
               </p>
               <time dateTime={item.createdAt}>{viewDate(item.createdAt)}</time>
             </div>
+            <span className="fx-activity-poster" aria-hidden="true"><Poster film={item.film!}/></span>
           </div>
         ))}
     </div>
