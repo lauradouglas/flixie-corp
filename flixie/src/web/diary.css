@@ -255,25 +255,37 @@
   color: var(--fx-ink);
   font-weight: 750;
 }
-.flixie-web .fx-calendar-posters {
-  --fx-calendar-poster-width: 36px;
+.flixie-web .fx-calendar-artwork {
+  --fx-calendar-artwork-width: min(70cqi, 64px);
   --fx-calendar-poster-step: 6px;
   --fx-calendar-poster-rise: 4px;
+  --fx-calendar-count-height: calc(var(--fx-type-label) * 1.3);
+  --fx-calendar-count-gap: 6px;
+  --fx-calendar-artwork-height: max(calc(var(--fx-calendar-artwork-width) * 1.5), calc(var(--fx-calendar-count-height) + var(--fx-calendar-count-gap) + var(--fx-calendar-poster-rise) * 2 + 24px));
+  --fx-calendar-layers: 0;
+  --fx-calendar-count-space: 0px;
+  --fx-calendar-poster-width: min(var(--fx-calendar-artwork-width), calc((var(--fx-calendar-artwork-height) - var(--fx-calendar-count-space) - var(--fx-calendar-poster-rise) * var(--fx-calendar-layers)) / 1.5));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  width: 100%;
+  height: var(--fx-calendar-artwork-height);
+}
+.flixie-web .fx-calendar-artwork[data-count="2"] {
+  --fx-calendar-layers: 1;
+  --fx-calendar-count-space: calc(var(--fx-calendar-count-height) + var(--fx-calendar-count-gap));
+}
+.flixie-web .fx-calendar-artwork[data-count="3"] {
+  --fx-calendar-layers: 2;
+  --fx-calendar-count-space: calc(var(--fx-calendar-count-height) + var(--fx-calendar-count-gap));
+}
+.flixie-web .fx-calendar-posters {
   position: relative;
   flex: none;
-  width: var(--fx-calendar-poster-width);
-  height: calc(var(--fx-calendar-poster-width) * 1.5);
-}
-.flixie-web .fx-calendar-posters[data-count="2"] {
-  width: calc(var(--fx-calendar-poster-width) + var(--fx-calendar-poster-step));
-  height: calc(var(--fx-calendar-poster-width) * 1.5 + var(--fx-calendar-poster-rise));
-}
-.flixie-web .fx-calendar-posters[data-count="1"] {
-  --fx-calendar-poster-width: min(70cqi, 64px);
-}
-.flixie-web .fx-calendar-posters[data-count="3"] {
-  width: calc(var(--fx-calendar-poster-width) + var(--fx-calendar-poster-step) * 2);
-  height: calc(var(--fx-calendar-poster-width) * 1.5 + var(--fx-calendar-poster-rise) * 2);
+  width: calc(var(--fx-calendar-poster-width) + var(--fx-calendar-poster-step) * var(--fx-calendar-layers));
+  height: calc(var(--fx-calendar-poster-width) * 1.5 + var(--fx-calendar-poster-rise) * var(--fx-calendar-layers));
 }
 .flixie-web .fx-calendar-posters .fx-poster {
   position: absolute;
@@ -343,10 +355,11 @@
     padding: 7px 1px;
     gap: 4px;
   }
-  .flixie-web .fx-calendar-posters {
-    --fx-calendar-poster-width: 24px;
+  .flixie-web .fx-calendar-artwork {
+    --fx-calendar-artwork-width: min(80cqi, 64px);
     --fx-calendar-poster-step: 3px;
     --fx-calendar-poster-rise: 3px;
+    --fx-calendar-count-gap: 4px;
   }
   .flixie-web .fx-review-reader-content {
     padding: 20px;

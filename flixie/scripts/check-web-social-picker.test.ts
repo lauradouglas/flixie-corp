@@ -12,6 +12,22 @@ const request=(status='PENDING',from='maya',to='alex')=>({id:'request',type:'FRI
 const notice=(extra:object={})=>({id:'notification',userId:'alex',type:'FRIEND_REQUEST',read:false,closed:false,link:{request:request()},...extra});
 const preferences:PickPreferences={viewer:{type:'solo'},mood:'any',maxMinutes:null,venue:'streaming',watching:'together',openToRent:false,request:'',allowRewatches:false,avoid:[]};
 const response=(data:unknown)=>Response.json(data);
+test('inbox loads server-generated namespaced notification ids and preserves safe owned read actions',async()=>{
+ const ids=['private-invite:fictional-invitation','space:fictional-event:alex','community:list-invite:'+ 'list-'.repeat(25)+':alex:1797192000000'];
+ const calls:{url:string;init?:RequestInit}[]=[];
+ const api=new FlixieApi('https://example.invalid',()=>identity,async(url,init)=>{
+   calls.push({url:String(url),init});
+   if(init?.method==='POST'){const body=JSON.parse(String(init.body));return response({id:body.id,read:body.read});}
+   return response({items:ids.map(id=>notice({id})),unreadCount:ids.length,nextCursor:null});
+ });
+ const page=await api.inbox(identity.uid,'alex');
+ assert.deepEqual(page.items.map(item=>item.id),ids);
+ assert(page.items.every(item=>item.sender?.profileBadges.includes('OG_USER')));
+ await api.setNotificationRead(identity.uid,ids[0],true);
+ assert.deepEqual(JSON.parse(String(calls[1].init?.body)),{id:ids[0],read:true});
+ assert.throws(()=>inboxPage({items:[notice({id:ids[0],userId:'other'})],unreadCount:1},'alex'));
+ for(const id of ['',null,'a'.repeat(513),'bad\u0000id'])assert.throws(()=>inboxPage({items:[notice({id})],unreadCount:1},'alex'));
+});
 test('picker native filters preserve any length, genres, original languages and 60 exclusions',()=>{
  const result=pickRequest({...preferences,genreIds:[28,35,28],genreMatch:'all',originalLanguages:['en','fr','en'],excludeMovieIds:[348,348]});
  assert.equal(result.maxMinutes,null);assert.deepEqual(result.genreIds,[28,35]);assert.equal(result.genreMatch,'all');assert.deepEqual(result.originalLanguages,['en','fr']);assert.deepEqual(result.excludeMovieIds,[348]);assert.equal(result.includeUnknownContent,false);

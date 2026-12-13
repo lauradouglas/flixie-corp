@@ -18,9 +18,12 @@ export function connectionState(id:string,ownerId:string,friends:Person[],reques
 }
 export interface InboxItem { id:string;title:string;message:string;read:boolean;createdAt:string;sender:Person|null;type:string;event:string;requestId:string|null;planId:string|null;destination:{href:string;label:string;native:boolean} }
 const identifier=(value:unknown)=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(value)?value:null;
+// Inbox keys are opaque: persisted community/invitation keys contain colons
+// and can exceed route-ID lengths. They are sent back only in JSON read actions.
+const notificationIdentifier=(value:unknown)=>typeof value==='string'&&value.length>0&&value.length<=512&&!/[\u0000-\u001f\u007f]/.test(value)?value:null;
 export function inboxItem(value:unknown,ownerId:string):InboxItem{
   const row=object(value),data=object(row.data),request=object(object(row.link).request);
-  if(!identifier(row.id)||row.userId!==ownerId)throw new Error('These notifications could not be loaded.');
+  if(!notificationIdentifier(row.id)||row.userId!==ownerId)throw new Error('These notifications could not be loaded.');
   const planId=identifier(data.simplePlanId),requestId=row.type==='FRIEND_REQUEST'&&request.type==='FRIEND_REQUEST'&&[request.requesterId,request.recipientId].includes(ownerId)?identifier(request.id):null;
   const actor=person(row.senderUser??(request.requesterId===ownerId?request.recipient:request.requester));
   let destination:InboxItem['destination']={href:'/download',label:'Open in Flixie',native:true};
