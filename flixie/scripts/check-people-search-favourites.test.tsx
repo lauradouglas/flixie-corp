@@ -208,7 +208,7 @@ test('guest hearts open sign-in without a write; failed saves keep retry and nev
     assert.equal(t.doc.querySelector('.fx-person-favourite button')?.getAttribute('aria-pressed'), 'false');
     assert.equal(t.toasts.length, 0);
     assert.equal(t.doc.querySelector('.fx-person-heading [role=alert]'), null, 'feedback must not stretch the name/action row');
-    assert(t.doc.querySelector('.fx-person-summary > .fx-person-favourite-error'));
+    assert(t.doc.querySelector('.fx-person-details > .fx-person-favourite-error'));
     t.fail(false); await t.click(t.button('Reload favourites')); await t.click(t.button('Favourite'));
     assert(t.button('Favourited'));
   } finally { await t.close(); }
