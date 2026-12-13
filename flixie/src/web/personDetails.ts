@@ -25,6 +25,14 @@ export function personDate(value: unknown): string {
 export function displayPersonDate(value: string): string {
   return personDate(value) ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value)) : "";
 }
+// End the preview at a paragraph or sentence, rather than clipping meaningful copy.
+export function personBiographyPreview(biography: string, targetLength = 600): string {
+  if (biography.length <= targetLength) return biography;
+  const firstParagraph = biography.split(/\r?\n\s*\r?\n/)[0];
+  if (firstParagraph.length <= targetLength) return firstParagraph;
+  const sentenceEnd = firstParagraph.slice(targetLength).search(/[.!?](?:\s|$)/);
+  return sentenceEnd < 0 ? firstParagraph : firstParagraph.slice(0, targetLength + 1 + sentenceEnd);
+}
 export function talentPhotos(value: unknown, id: number): TalentPhoto[] {
   if (!Array.isArray(value)) throw new Error("Person photos could not be loaded. Please try again.");
   const seen = new Set<string>();

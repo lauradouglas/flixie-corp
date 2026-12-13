@@ -34,7 +34,7 @@ const fixture: ShowSeason[] = [
     { id: 202, season: 2, number: 2, name: 'A long journey home', overview: 'The crew begins a journey with an unexpected destination.', still: '/journey.jpg', date: '2025-01-08', runtime: 50, watched: false },
   ] },
 ];
-async function setup(guest = false) {
+async function setup(guest = false, previewCount?: number) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1/tv/76331' });
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
   const { createRoot } = await import('react-dom/client');
@@ -56,7 +56,7 @@ async function setup(guest = false) {
   const session = { user: guest ? null : account({ id: 'alex', externalId: 'alex-uid', username: 'Fictional Alex' }, 'alex-uid'), api };
   function Harness() {
     const [revision, setRevision] = useState(0);
-    return createElement(runtime.SessionContext.Provider, { value: session }, createElement(runtime.ShowSeasons, { id, revision, onChange: () => { changes++; setRevision(n => n + 1); }, onSignIn: () => { signIns++; } }));
+    return createElement(runtime.SessionContext.Provider, { value: session }, createElement(runtime.ShowSeasons, { id, revision, previewCount, onChange: () => { changes++; setRevision(n => n + 1); }, onSignIn: () => { signIns++; } }));
   }
   const render = async () => act(async () => root.render(createElement(Harness)));
   await render();
@@ -207,4 +207,66 @@ test('guest episode browsing opens sign-in without a progress write', async () =
     assert.equal(t.writes.length, 0);
     assert.equal(t.reads[0].owner, undefined);
   } finally { await t.close(); }
+});
+
+test('expanded season previews keep every episode actionable and retain expansion, spoiler choice and focus after saves', async () => {
+  const t = await setup(false, 1);
+  try {
+    await t.season(2);
+    assert.equal(t.doc.querySelectorAll('li').length, 1);
+    assert.match(t.doc.querySelector('.fx-all-episodes')!.textContent!, /View all 2 episodes/);
+    await t.click('input');
+    await t.click('.fx-all-episodes');
+    assert.equal(t.doc.querySelectorAll('li').length, 2);
+    assert.equal(t.doc.querySelector('.fx-all-episodes')!.getAttribute('aria-expanded'), 'true');
+    const row=t.doc.querySelector('li:nth-child(2)')!, button=row.querySelector('button')!;
+    assert.equal(row.querySelector('h3')!.textContent, 'Episode 2');
+    button.focus();
+    await t.click('li:nth-child(2) button');
+    assert.equal(t.writes.length, 1);
+    assert.equal(t.writes[0].episode, 202);
+    assert.equal(t.writes[0].watched, true);
+    assert.equal(button.getAttribute('aria-pressed'), 'true');
+    assert.equal(t.doc.activeElement, button);
+    assert.equal(t.doc.querySelector('li:nth-child(2)'), row);
+    assert.equal(t.doc.querySelectorAll('li').length, 2);
+    assert.equal((t.doc.querySelector('input') as HTMLInputElement).checked, false);
+    assert.match(t.doc.body.textContent!, /1 of 2 watched/);
+    await t.click('li:nth-child(2) button');
+    assert.equal(t.writes.at(-1)!.watched, false);
+    assert.equal(button.getAttribute('aria-pressed'), 'false');
+    assert.match(t.doc.body.textContent!, /0 of 2 watched/);
+    await t.season(1);
+    assert.equal(t.doc.querySelectorAll('li').length, 1);
+    assert.equal(t.doc.querySelector('.fx-all-episodes')!.getAttribute('aria-expanded'), 'false');
+    assert.equal((t.doc.querySelector('input') as HTMLInputElement).checked, false);
+    await t.click('.fx-all-episodes');
+    assert.equal(t.doc.querySelectorAll('li').length, 4);
+    assert.equal((t.doc.querySelector('li:nth-child(3) button') as HTMLButtonElement).disabled, true);
+    assert.equal((t.doc.querySelector('li:nth-child(4) button') as HTMLButtonElement).disabled, true);
+  } finally { await t.close(); }
+});
+
+test('expanded episode previews survive save failures and guest gates without false watched progress', async () => {
+  const t = await setup(false, 1);
+  try {
+    await t.season(2);
+    await t.click('.fx-all-episodes');
+    t.io.write=async()=>{throw Error('Fictional save failure');};
+    await t.click('li:nth-child(2) button');
+    assert.equal(t.doc.querySelectorAll('li').length, 2);
+    assert.equal(t.doc.querySelector('.fx-all-episodes')!.getAttribute('aria-expanded'), 'true');
+    assert.equal(t.doc.querySelector('li:nth-child(2) button')!.getAttribute('aria-pressed'), 'false');
+    assert.match(t.doc.querySelector('[role=alert]')!.textContent!, /Fictional save failure/);
+    assert.equal(t.changes(), 0);
+  } finally { await t.close(); }
+  const guest=await setup(true, 1);
+  try {
+    await guest.season(2);
+    await guest.click('.fx-all-episodes');
+    await guest.click('li:nth-child(2) button');
+    assert.equal(guest.signIns(), 1);
+    assert.equal(guest.writes.length, 0);
+    assert.equal(guest.doc.querySelectorAll('li').length, 2);
+  } finally { await guest.close(); }
 });

@@ -17,7 +17,7 @@ export function PublicTitleShell({ title }: { title: CatalogTitle }) {
     <>
       <PublicBrowseHeader returnTo={catalogPath(title)}/>
       <main className="fx-public-main">
-        <div className="fx-title-view">
+        <div className="fx-title-view fx-cinematic-title">
         <nav className="fx-breadcrumb" aria-label="Breadcrumb">
           <a href="/" className="fx-title-home" aria-label="Home"><ChevronLeft size={22} aria-hidden="true"/><span>Flixie</span></a>
           <span>/</span>
@@ -35,15 +35,14 @@ export function PublicTitleShell({ title }: { title: CatalogTitle }) {
             {title.tagline && <p className="fx-tagline">{title.tagline}</p>}
             </div>
             <div className="fx-detail-lower">
+            <GuestTitleActions film={value}/><TitleAppLink/>
             <section className="fx-title-about"><h2>About {title.kind === 'movie' ? 'the film' : 'the show'}</h2><p className="fx-synopsis">{title.overview}</p></section>
             <CommunityRating film={value} compactOnMobile pending/>
-            <ProviderOverviewLoading/>
-            <GuestTitleActions film={value}/>
-            <TitleAppLink/>
             </div>
           </div>
         </div>
         </div>
+        <div className="fx-cinematic-content"><div className="fx-cinematic-watch"><ProviderOverviewLoading film={value}/></div></div>
         <DownloadPrompt />
         <section className="fx-related">
           <h2>Keep exploring</h2>

@@ -66,7 +66,7 @@ test('filter metadata transport is authenticated, account-bound and rejects an u
 
 const output=resolve(`.impeccable/review/watchlist-tests-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review'),{recursive:true});
-const compiled=await build({stdin:{contents:`export {default as WatchlistPage} from './src/web/Watchlist';export {SessionContext} from './src/web/auth';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
+const compiled=await build({stdin:{contents:`export {default as WatchlistPage} from './src/web/Watchlist';export {SessionContext} from './src/web/auth';export {ConnectedApp} from './src/web/WebApp';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
 await writeFile(output,compiled.outputFiles[0].contents);const runtime=await import(pathToFileURL(output).href);after(()=>unlink(output));
 async function setup(){
   const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'http://127.0.0.1/app/watchlist'});
@@ -119,4 +119,134 @@ test('switching accounts resets private search and filter choices',async()=>{
     assert.equal((t.doc.querySelector('select') as HTMLSelectElement).value,'all');
     assert.equal(t.doc.querySelector('.fx-watchlist-filter-toggle')!.getAttribute('aria-expanded'),'false');
   }finally{await t.close();}
+});
+
+async function setupConnectedWatchlist() {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', {url: 'https://www.flixie.co.uk/app/watchlist'});
+  Object.assign(globalThis, {
+    window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement,
+    HTMLInputElement: dom.window.HTMLInputElement, Element: dom.window.Element,
+    Event: dom.window.Event, IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  dom.window.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}}) as unknown as MediaQueryList;
+  const user = account({id: 'fixture-owner', externalId: 'fixture-uid', username: 'Preview', completedSetup: true}, 'fixture-uid');
+  let items = [...titles, film({id: 348, title: 'The Alien show', genres: ['Drama'], firstAirDate: '2020-01-01'}, 'show')];
+  const reads = {library: 0, details: 0, terms: 0};
+  const pending: {film: Film; succeed: () => void; fail: () => void}[] = [];
+  const api = {
+    terms: async () => { reads.terms++; return {accepted: true}; },
+    inbox: async () => ({items: [], unreadCount: 0, nextCursor: null}),
+    watchlist: async () => { reads.library++; return [...items]; },
+    watchlistDetails: async () => { reads.details++; return [...items]; },
+    save: async (_owner: string, item: Film, enabled: boolean) => {
+      assert.equal(enabled, false);
+      return new Promise<void>((resolve, reject) => pending.push({
+        film: item,
+        succeed() { items = items.filter(value => value.id !== item.id || value.kind !== item.kind); resolve(); },
+        fail() { reject(new Error('This title could not be removed. Try again.')); },
+      }));
+    },
+  };
+  const session = {user, identity: null, api, loading: false, error: '', local: true};
+  const {createRoot} = await import('react-dom/client');
+  const root = createRoot(document.getElementById('root')!);
+  const render = () => act(async () => root.render(createElement(runtime.SessionContext.Provider, {value: session}, createElement(runtime.ConnectedApp))));
+  await render();
+  return {
+    dom, doc: dom.window.document, reads, pending, session, render,
+    setItems(next: Film[]) { items = next; },
+    async click(selector: string) { await act(async () => {
+      const button = document.querySelector<HTMLButtonElement>(selector);
+      assert.ok(button, `Missing control ${selector}`);
+      assert.equal(button.disabled, false);
+      button.click();
+    }); },
+    async set(label: string, value: string) { await act(async () => {
+      const control = [...document.querySelectorAll('label')].find(node => node.firstChild?.textContent === label)!.querySelector('input,select') as HTMLInputElement | HTMLSelectElement;
+      const prototype = control.tagName === 'SELECT' ? dom.window.HTMLSelectElement.prototype : dom.window.HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(control, value);
+      control.dispatchEvent(new dom.window.Event(control.tagName === 'SELECT' ? 'change' : 'input', {bubbles: true}));
+    }); },
+    async close() { await act(async () => root.unmount()); dom.window.close(); },
+  };
+}
+
+test('removing a saved show updates the connected grid and counts without reloading or replacing the remaining posters', async () => {
+  const t = await setupConnectedWatchlist();
+  try {
+    await t.set('Type', 'show');
+    await t.set('Sort by', 'titleDesc');
+    await t.set('Search your watchlist', 'The');
+    await t.click('.fx-watchlist-filter-toggle');
+    await t.set('Genre', 'Drama');
+    const survivor = t.doc.querySelector('a[href="/shows/348"]')!.closest('.fx-film');
+    const grid = t.doc.querySelector('#watchlist-results .fx-collection');
+    const search = t.doc.querySelector('.fx-watchlist-search input');
+    await t.click('[aria-label="Remove The Diplomat from watchlist"]');
+    assert.equal(t.pending.length, 1);
+    assert.equal(t.doc.querySelector<HTMLButtonElement>('[aria-label="Remove The Diplomat from watchlist"]')!.disabled, true);
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 2);
+    await act(async () => t.pending[0].succeed());
+    assert.equal(t.doc.querySelector('[aria-label="Remove The Diplomat from watchlist"]'), null);
+    assert.ok(t.doc.querySelector('#watchlist-results .fx-collection') === grid, 'keep the existing grid mounted');
+    assert.ok(t.doc.querySelector('a[href="/shows/348"]')!.closest('.fx-film') === survivor, 'keep the remaining show card mounted');
+    assert.ok(t.doc.querySelector('.fx-watchlist-search input') === search, 'keep the search control mounted');
+    assert.equal((search as HTMLInputElement).value, 'The');
+    assert.match(t.doc.querySelector('.fx-watchlist-results-summary')!.textContent!, /1 of 5 titles/);
+    assert.equal(t.doc.querySelector('.fx-sidebar a[href="/app/watchlist"] .fx-count')!.textContent, '5');
+    assert.equal(t.doc.querySelector('.fx-watchlist-filter-toggle')!.getAttribute('aria-expanded'), 'true');
+    assert.equal(t.doc.querySelector<HTMLFieldSetElement>('.fx-watchlist-filter-panel fieldset')!.disabled, false);
+    assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1}, 'removal must not refetch the whole library, filter metadata or account terms');
+    await t.click('.fx-watchlist-results-summary button');
+    assert.ok(t.doc.querySelector('a[href="/movies/348"]'), 'removing TV must not remove a film with the same ID');
+  } finally { await t.close(); }
+});
+
+test('a failed removal leaves the title and filters usable and can be retried in place', async () => {
+  const t = await setupConnectedWatchlist();
+  try {
+    await t.set('Type', 'show');
+    const survivor = t.doc.querySelector('a[href="/shows/348"]')!.closest('.fx-film');
+    await t.click('[aria-label="Remove The Diplomat from watchlist"]');
+    await act(async () => t.pending[0].fail());
+    assert.equal(t.doc.querySelector<HTMLButtonElement>('[aria-label="Remove The Diplomat from watchlist"]')!.disabled, false);
+    assert.match(t.doc.body.textContent!, /This title could not be removed. Try again./);
+    assert.match(t.doc.querySelector('.fx-watchlist-results-summary')!.textContent!, /2 of 6 titles/);
+    await t.click('[aria-label="Remove The Diplomat from watchlist"]');
+    await act(async () => t.pending[1].succeed());
+    assert.ok(t.doc.querySelector('a[href="/shows/348"]')!.closest('.fx-film') === survivor, 'keep the remaining show card mounted');
+    assert.match(t.doc.querySelector('.fx-watchlist-results-summary')!.textContent!, /1 of 5 titles/);
+    assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1});
+  } finally { await t.close(); }
+});
+
+test('two removals finishing out of order both stay removed without replacing other cards', async () => {
+  const t = await setupConnectedWatchlist();
+  try {
+    const survivor = t.doc.querySelector('a[href="/movies/348"]')!.closest('.fx-film');
+    await t.click('[aria-label="Remove The Diplomat from watchlist"]');
+    await t.click('[aria-label="Remove The Alien show from watchlist"]');
+    await act(async () => t.pending[1].succeed());
+    await act(async () => t.pending[0].succeed());
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 4);
+    assert.ok(t.doc.querySelector('a[href="/movies/348"]')!.closest('.fx-film') === survivor, 'keep the remaining film card mounted');
+    assert.equal(t.doc.querySelector('#watchlist-results a[href^="/shows/"]'), null);
+    assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1});
+  } finally { await t.close(); }
+});
+
+test('a late removal from the previous account cannot change the new account’s watchlist', async () => {
+  const t = await setupConnectedWatchlist();
+  try {
+    await t.click('[aria-label="Remove The Diplomat from watchlist"]');
+    t.setItems(titles.filter(item => item.kind === 'show'));
+    t.session.user = {...t.session.user, id: 'another-owner', externalId: 'another-uid'};
+    await t.render();
+    const nextAccountCard = t.doc.querySelector('a[href="/shows/203857"]')!.closest('.fx-film');
+    await act(async () => t.pending[0].succeed());
+    assert.ok(t.doc.querySelector('a[href="/shows/203857"]')!.closest('.fx-film') === nextAccountCard, 'keep the new account card mounted');
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 1);
+    assert.deepEqual(t.reads, {library: 2, details: 2, terms: 2});
+    assert.doesNotMatch(t.doc.body.textContent!, /Removed from your watchlist/);
+  } finally { await t.close(); }
 });

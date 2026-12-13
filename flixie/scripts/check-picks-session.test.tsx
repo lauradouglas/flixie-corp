@@ -178,14 +178,21 @@ test('the article shows distinct personal and founder scores, saves a new rating
     const shutter = doc.getElementById('pick-film-shutter-island')!;
     assert.doesNotMatch(shutter.textContent!, /Flixie Founder|Your rating/, 'A show with the same ID is a different title');
     await f.click('Your rating: 6 out of 10. Rate and review Arrival');
-    assert.equal(doc.querySelector<HTMLInputElement>('#fx-rating-6')?.checked, true);
-    assert.equal(doc.querySelectorAll('.fx-watch-rating-grid svg').length, 6);
+    const assertRating = (rating: number | null) => {
+      assert.deepEqual([...doc.querySelectorAll('.fx-watch-rating-option span')].map(label => label.textContent),
+        Array.from({ length: 10 }, (_, index) => String(index + 1)), 'Every numeric choice stays visible');
+      assert.deepEqual([...doc.querySelectorAll<HTMLInputElement>('.fx-watch-rating-grid input:checked')].map(input => input.value),
+        rating === null ? [] : [String(rating)], 'Only the chosen score is selected');
+      assert.equal(doc.querySelector('.fx-watch-score')?.getAttribute('aria-label'),
+        rating === null ? 'No rating' : `${rating} out of 10`);
+    };
+    assertRating(6);
     await act(async () => doc.querySelector<HTMLInputElement>('#fx-rating-2')!.click());
-    assert.equal(doc.querySelectorAll('.fx-watch-rating-grid svg').length, 2);
+    assertRating(2);
     await act(async () => doc.querySelector<HTMLButtonElement>('.fx-watch-scale button')!.click());
-    assert.equal(doc.querySelectorAll('.fx-watch-rating-grid svg').length, 0);
+    assertRating(null);
     await act(async () => doc.querySelector<HTMLInputElement>('#fx-rating-7')!.click());
-    assert.equal(doc.querySelectorAll('.fx-watch-rating-grid svg').length, 7);
+    assertRating(7);
     await act(async () => doc.querySelector<HTMLInputElement>('.fx-watch-date input[type=checkbox]')!.click());
     assert.equal(doc.getElementById('fx-watch-date'), null);
     await act(async () => doc.querySelector<HTMLButtonElement>('.fx-watch-people-toggle')!.click());

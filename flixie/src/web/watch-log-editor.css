@@ -1,0 +1,90 @@
+/* The watch/review task stays centred, including when a phone keyboard is open. */
+.flixie-web dialog.fx-watch-modal.fx-watch-editor.fx-mobile-task {
+  inset: auto 0 auto;
+  top: calc(var(--fx-task-top, 0px) + var(--fx-task-height, 100dvh) / 2);
+  transform: translateY(-50%);
+  margin: 0 auto;
+  width: min(56rem, calc(100% - 32px));
+  height: auto;
+  max-height: calc(var(--fx-task-height, 100dvh) - 32px);
+  min-height: 0;
+  border-radius: 16px;
+  background: var(--fx-surface);
+  box-shadow: 0 18px 55px #0005;
+  container-type: inline-size;
+}
+.flixie-web .fx-watch-editor > .fx-watch-heading {
+  align-items: flex-start;
+  gap: 18px;
+  padding: 24px 28px 20px;
+  border-bottom: 1px solid var(--fx-line);
+  background: var(--fx-surface);
+  max-height: min(12rem, calc(var(--fx-task-height, 100dvh) * .3));
+  overflow: auto;
+}
+.flixie-web .fx-watch-editor > .fx-watch-heading > div { margin-block: auto; }
+.flixie-web .fx-watch-editor .fx-watch-cover { width: 56px; flex: none; }
+.flixie-web .fx-watch-editor .fx-watch-cover .fx-poster { display: block; width: 100%; height: auto; aspect-ratio: 2/3; object-fit: contain; border-radius: 8px; }
+.flixie-web .fx-watch-editor .fx-watch-heading h2 { font-size: var(--fx-type-section); }
+.flixie-web .fx-watch-editor > .fx-watch-form { flex: 1 1 auto; min-height: 0; }
+.flixie-web .fx-watch-editor .fx-watch-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+  padding: 22px 28px 24px;
+  min-height: 0;
+  scroll-padding-block: 20px;
+}
+.flixie-web .fx-watch-editor .fx-watch-status { grid-column: 1/-1; margin-bottom: 0; }
+.flixie-web .fx-watch-editor .fx-watch-entry > legend,
+.flixie-web .fx-watch-editor .fx-watch-review > legend { font-size: var(--fx-type-control); font-weight: 800; padding: 0; margin-bottom: 16px; }
+.flixie-web .fx-watch-editor .fx-watch-date { align-items: start; gap: 6px; margin-bottom: 18px; }
+.flixie-web .fx-watch-editor .fx-watch-date > span { width: 100%; font-size: var(--fx-type-label); }
+.flixie-web .fx-watch-editor .fx-watch-date-options { flex-direction: row-reverse; justify-content: flex-end; gap: 8px 16px; min-width: 0; max-width: 100%; }
+.flixie-web .fx-watch-editor .fx-watch-date-options input[type=date] { width: 11rem; min-width: 0; max-width: 100%; background: var(--fx-lift); }
+.flixie-web .fx-watch-editor .fx-watch-rating > legend { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 0; margin-bottom: 12px; font-size: var(--fx-type-control); }
+.flixie-web .fx-watch-editor .fx-watch-score { position: static; margin: 0; flex: none; font-size: var(--fx-type-score); line-height: 1; }
+.flixie-web .fx-watch-editor .fx-watch-score small { font-size: var(--fx-type-control); }
+.flixie-web .fx-watch-editor .fx-watch-rating-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.flixie-web .fx-watch-editor .fx-watch-rating-option,
+.flixie-web .fx-watch-editor .fx-watch-rating-option span { min-height: 46px; }
+.flixie-web .fx-watch-editor .fx-watch-rating-option span { background: var(--fx-lift); font-size: var(--fx-type-control); border-radius: 9px; }
+.flixie-web .fx-watch-editor .fx-watch-rating-option input:checked + span { background: var(--fx-brand); color: #fff; border-color: transparent; }
+.flixie-web .fx-watch-editor .fx-watch-scale { gap: 8px; margin-top: 2px; }
+.flixie-web .fx-watch-editor .fx-watch-scale .fx-text-button { text-decoration: none; }
+.flixie-web .fx-watch-editor .fx-watch-recommend { gap: 10px; margin-top: 12px; }
+.flixie-web .fx-watch-editor .fx-watch-recommend > p { flex-basis: 100%; font-size: var(--fx-type-control); }
+.flixie-web .fx-watch-editor .fx-watch-recommend > div { width: 100%; }
+.flixie-web .fx-watch-editor .fx-watch-choice { flex: 1; background: var(--fx-lift); }
+.flixie-web .fx-watch-editor .fx-watch-choice[aria-pressed=true] { background: var(--fx-lift); color: var(--fx-purple); border-color: var(--fx-purple); }
+.flixie-web .fx-watch-editor .fx-watch-cinema { margin-block: 12px 6px; }
+.flixie-web .fx-watch-editor .fx-watch-companions { border-bottom: 1px solid var(--fx-line); margin-bottom: 6px; padding-bottom: 4px; }
+.flixie-web .fx-watch-editor .fx-watch-people-toggle { flex-wrap: wrap; }
+.flixie-web .fx-watch-editor .fx-watch-people-value { min-width: 0; }
+.flixie-web .fx-watch-editor .fx-watch-private summary { flex-wrap: wrap; }
+.flixie-web .fx-watch-editor .fx-watch-review { border: 0; border-inline-start: 1px solid var(--fx-line); margin: 0; padding: 0 0 0 24px; }
+.flixie-web .fx-watch-editor .fx-watch-review > legend { float: left; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; }
+.flixie-web .fx-watch-editor .fx-watch-review > legend span { color: var(--fx-muted); font-size: var(--fx-type-label); font-weight: 500; }
+.flixie-web .fx-watch-editor .fx-watch-field-label { clear: both; margin-bottom: 7px; }
+.flixie-web .fx-watch-editor .fx-watch-field-label label { font-size: var(--fx-type-label); font-weight: 650; }
+.flixie-web .fx-watch-editor .fx-watch-body-label { margin-top: 16px; }
+.flixie-web .fx-watch-editor .fx-watch-review textarea { min-height: 168px; font-size: var(--fx-type-control); }
+.flixie-web .fx-watch-editor .fx-watch-review input[type=text] { font-size: var(--fx-type-control); }
+.flixie-web .fx-watch-editor .fx-watch-review-options { display: block; margin-top: 10px; }
+.flixie-web .fx-watch-editor .fx-watch-help { margin-top: 8px; }
+.flixie-web .fx-watch-editor .fx-watch-footer { background: var(--fx-surface); padding: 16px 28px; max-height: calc(var(--fx-task-height, 100dvh) * .35); overflow: auto; }
+.flixie-web .fx-watch-editor .fx-watch-footer .fx-text-button { text-decoration: none; }
+.flixie-web .fx-watch-editor .fx-watch-footer .fx-button { min-height: 48px; }
+@container (max-width: 44rem) {
+  .flixie-web .fx-watch-editor .fx-watch-content { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .flixie-web .fx-watch-editor .fx-watch-review { padding: 24px 0 0; border-inline-start: 0; border-top: 1px solid var(--fx-line); }
+}
+@media (max-width: 680px) {
+  .flixie-web dialog.fx-watch-modal.fx-watch-editor.fx-mobile-task { width: calc(100% - 24px); max-height: calc(var(--fx-task-height, 100dvh) - 24px); border-radius: 16px; }
+  .flixie-web .fx-watch-editor > .fx-watch-heading { gap: 12px; padding: 18px; }
+  .flixie-web .fx-watch-editor .fx-watch-cover { width: 44px; }
+  .flixie-web .fx-watch-editor .fx-watch-content { padding: 20px 18px; }
+  .flixie-web .fx-watch-editor .fx-watch-footer { padding: 12px 18px; }
+  .flixie-web .fx-watch-editor .fx-watch-footer .fx-button { flex: 0 1 auto; }
+}

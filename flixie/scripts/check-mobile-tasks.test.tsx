@@ -104,7 +104,12 @@ test("rating/review draft survives keyboard resizing and saves one watch with it
   const t = await setup(api); let saved = false;
   try {
     await t.render(createElement(runtime.WatchLog, { film: title, onClose() {}, onSaved(review: boolean) { saved = review; } }));
+    assert(t.dialog().classList.contains('fx-watch-editor'));
+    assert(t.dialog().querySelector('.fx-watch-cover .fx-poster'), 'The watch editor identifies its film with complete poster artwork');
+    const ratingLabels=()=>[...t.dom.window.document.querySelectorAll('.fx-watch-rating-option span')].map(label=>label.textContent);
+    assert.deepEqual(ratingLabels(),Array.from({length:10},(_,index)=>String(index+1)));
     await act(async () => (t.dom.window.document.getElementById("fx-rating-8") as HTMLInputElement).click());
+    assert.deepEqual(ratingLabels(),Array.from({length:10},(_,index)=>String(index+1)), 'Scores stay readable after choosing a rating');
     await act(async () => t.dom.window.document.getElementById("fx-recommend-yes")!.click());
     await t.type("fx-review-title", "A fictional favourite"); await t.type("fx-review-body", "A fictional no-spoiler review.");
     t.viewport.height = 360; await t.resize();

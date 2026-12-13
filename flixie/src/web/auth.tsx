@@ -27,6 +27,7 @@ import {
 import { FlixieApi, ApiError, type Identity } from "./api";
 import { webConfig, type WebConfig } from "./config";
 import type { Account, JsonObject } from "./models";
+import { clearArticleSelectionsForIdentity } from '../editorial/articleSelection';
 import { signupJourney } from './signupJourney';
 
 export interface Session {
@@ -167,6 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const changed = lastUid.current !== active?.uid;
       lastUid.current = active?.uid ?? null;
       if (changed) signupJourney().identityChanged(active?.uid ?? null);
+      clearArticleSelectionsForIdentity(active?.uid ?? null);
       current.current = active
         ? { uid: active.uid, token: (force) => active.getIdToken(force) }
         : null;
@@ -275,6 +277,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     signOut: async () => {
       signupJourney().signOut();
+      clearArticleSelectionsForIdentity(null);
       generation.current++;
       current.current = null;
       setUser(null);

@@ -1,0 +1,70 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdir, writeFile, unlink } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import { JSDOM } from 'jsdom';
+import { act, createElement as h } from 'react';
+let sequence=0;
+async function fixture(guest=true){
+ const dom=new JSDOM('<div id="root"></div>',{url:'https://www.flixie.co.uk/picks/fictional-guide'});
+ Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,HTMLInputElement:dom.window.HTMLInputElement,Event:dom.window.Event,IS_REACT_ACT_ENVIRONMENT:true});
+ dom.window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}} as unknown as MediaQueryList);
+ dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
+ const file=resolve(`.impeccable/review/article-ui-${process.pid}-${sequence++}.mjs`);await mkdir(resolve('.impeccable/review'),{recursive:true});
+ const result=await build({stdin:{contents:`export {ConnectedPickActions,PickCollectionEntry} from './src/editorial/PickFilmActions';export {SessionContext} from './src/web/auth';export {FlixieApi} from './src/web/api';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
+ await writeFile(file,result.outputFiles[0].text);const m=await import(pathToFileURL(file).href);
+ const identity={uid:'fictional-reader',token:async()=> 'fixture'};
+ const member={id:'fixture-member',externalId:identity.uid,username:'film_friend',firstName:'Sam',avatar:{},profileBadges:[],country:'GB',completedSetup:true};
+ const calls:{path:string;body:Record<string,unknown>}[]=[];let fail=false;const watches:Record<string,object>={};const saves=new Set<number>();
+ const api=new m.FlixieApi('https://fixture.invalid',()=>identity,async(input:string,options:RequestInit)=>{
+  const path=new URL(String(input)).pathname;
+  if(options?.method==='POST'){
+   const body=options.body?JSON.parse(String(options.body)):{};calls.push({path,body});
+   if(fail){fail=false;return Response.json({error:'Fixture unavailable'},{status:503});}
+   if(path==='/watch-requests/log-watch'){watches[`movie:${body.movieId}`]={watchedAt:null,notes:''};return Response.json({id:body.draftId});}
+   saves.add(Number(path.split('/').at(-1)));return Response.json({});
+  }
+  if(path.includes('/picks/'))return Response.json({ratings:{},watches});
+  return Response.json({movies:[...saves].map(id=>({movie:{id,title:'Saved fixture'}})),shows:[]});
+ });
+ const post={slug:'fictional-guide',title:'Films for a night in',films:[{id:'alien',movieId:348,title:'Alien',year:1979,posterPath:'',paragraphs:[],cue:'',source:''},{id:'arrival',movieId:329865,title:'Arrival',year:2016,posterPath:'',paragraphs:[],cue:'',source:''}]};
+ let session={user:guest?null:member,identity:guest?null:identity,loading:false,error:'',api,local:false,signIn:async()=>{},join:async()=>{},provider:async()=>{throw {code:'auth/popup-closed-by-user'};},signOut:async()=>{},reset:async()=>{},reloadProfile:async()=>{}};
+ const {createRoot}=await import('react-dom/client');const root=createRoot(dom.window.document.getElementById('root')!);
+ const render=()=>root.render(h(m.SessionContext.Provider,{value:session},h(m.ConnectedPickActions,{slug:post.slug},h(m.PickCollectionEntry,{pick:post}))));
+ const settle=async()=>act(async()=>{await new Promise(resolve=>setTimeout(resolve,15));});
+ await act(async()=>render());await settle();
+ async function click(text:string,scope='body'){
+  const button=[...dom.window.document.querySelectorAll<HTMLButtonElement>(`${scope} button`)].find(b=>b.textContent?.trim()===text||b.getAttribute('aria-label')===text);
+  assert(button,`Missing button ${text}`);assert(!button.disabled,`Disabled button ${text}`);await act(async()=>button.click());await settle();
+ }
+ return {dom,calls,click,fail:()=>{fail=true;},signIn:async()=>{session={...session,user:member,identity};await act(async()=>render());await settle();},cleanup:async()=>{await act(async()=>root.unmount());dom.window.close();await unlink(file);},settle};
+}
+test('article choices survive close and signup; confirmation writes only the selected film actions',async()=>{
+ const f=await fixture();try{
+  await f.click('Choose titles from this post');await f.click('Select all');await f.click('I’ve watched','section[aria-label="Alien"]');
+  const select=f.dom.window.document.querySelector<HTMLSelectElement>('[aria-label="Rating for Alien"]')!;
+  await act(async()=>{select.value='8';select.dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));});
+  await f.click('Close');assert.equal(f.calls.length,0);await f.click('Choose titles from this post');
+  assert.equal(f.dom.window.document.querySelector<HTMLSelectElement>('[aria-label="Rating for Alien"]')?.value,'8');
+  await f.click('Continue to signup');assert.match(f.dom.window.document.querySelector('dialog')!.textContent!,/2 titles selected/);
+  const summary=f.dom.window.document.querySelector<HTMLElement>('[role=region][aria-label="Your selected titles"]')!;assert.equal(summary.tabIndex,0);summary.focus();assert.equal(f.dom.window.document.activeElement,summary);
+  await f.click('Sign in with Google');assert.equal(f.calls.length,0);
+  await f.click('Back to my choices');assert.equal(f.dom.window.document.querySelector<HTMLSelectElement>('[aria-label="Rating for Alien"]')?.value,'8');
+  await f.click('Continue to signup');await f.signIn();assert.equal(f.calls.length,0,'authentication alone does not write');
+  await f.click('Save 2 choices');assert.equal(f.calls.length,2);
+  assert.equal(f.calls[0].path,'/watch-requests/log-watch');assert.equal(f.calls[0].body.rating,8);assert.equal(f.calls[0].body.watchedAt,null);
+  assert.equal(f.calls[1].path,'/users/fixture-member/movie/watchlist/329865');
+  assert.match(f.dom.window.document.querySelector('dialog')!.textContent!,/2 titles are now/);
+ }finally{await f.cleanup();}
+});
+test('watch-only entry has no score; a failed save keeps choices and can retry',async()=>{
+ const f=await fixture(false);try{
+  await f.click('Choose titles from this post');await f.click('I’ve watched','section[aria-label="Alien"]');f.fail();await f.click('Save 1 choice');
+  assert.equal(f.dom.window.document.querySelector('[role="alert"]')!.textContent!,'Flixie could not complete that request. Please try again. Retry saves only the remaining choices.');
+  assert.equal(f.calls[0].body.rating,null);assert.equal(f.calls[0].body.watchedAt,null);
+  await f.click('Save 1 choice');assert.deepEqual(f.calls[1].body,f.calls[0].body);
+  assert.match(f.dom.window.document.querySelector('dialog')!.textContent!,/1 title is now/);
+ }finally{await f.cleanup();}
+});

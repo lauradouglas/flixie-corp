@@ -18,7 +18,7 @@ await writeFile(output, compiled.outputFiles[0].contents);
 const runtime = await import(pathToFileURL(output).href);
 after(() => unlink(output));
 
-async function setup(kind: 'movie' | 'show', guest = false, initialRating: number | null = kind === 'show' ? 8 : null) {
+async function setup(kind: 'movie' | 'show', guest = false, initialRating: number | null = kind === 'show' ? 8 : null, withGallery = false) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1/movies/348' });
   Object.defineProperty(dom.window, 'matchMedia', { value: () => Object.assign(new dom.window.EventTarget(), {matches:true}) });
   dom.window.HTMLElement.prototype.scrollTo = () => {};
@@ -31,7 +31,7 @@ async function setup(kind: 'movie' | 'show', guest = false, initialRating: numbe
   let favourite = false, saved = false, watched = false, rating = initialRating;
   const opens: Action[] = [], changes: string[] = [];
   const api = Object.assign(new FlixieApi('http://127.0.0.1:0', () => null, async () => { throw Error('Unexpected network'); }), {
-    title: async () => title, credits: async () => ({ cast: [], directors: [{ id: 525, name: 'Christopher Nolan' }] }), publicReviews: async () => [], images: async () => [], titleFriends: async () => ({ friends: [], average: null, ratedCount: 0, watchedCount: 0, recommendedCount: 0 }), options: async () => ({ stream: [], rent: [], buy: [] }), savedProviders: async () => [], cinemaStatus: async () => ({}), detectedCountry: async () => 'GB',
+    title: async () => title, credits: async () => ({ cast: withGallery ? Array.from({length:12}, (_,index) => ({id:index+1,name:`Fictional performer ${index+1}`,portrait:'',character:`Complete character name ${index+1}`,order:index})) : [], directors: [{ id: 525, name: 'Christopher Nolan' }] }), publicReviews: async () => [], images: async () => withGallery ? Array.from({length:10}, (_,index) => ({id:`image-${index}`,path:index<8?'/landscape-still.jpg':'/portrait-poster.jpg',kind:index<8?'still':'poster',width:index<8?1280:1000,height:index<8?720:1500})) : [], titleFriends: async () => ({ friends: [], average: null, ratedCount: 0, watchedCount: 0, recommendedCount: 0 }), options: async () => ({ stream: [], rent: [], buy: [] }), savedProviders: async () => [], cinemaStatus: async () => ({}), detectedCountry: async () => 'GB',
     favouriteRanking: async () => favourite ? [{ film: title, rank: 1 }] : [], setFavourite: async () => { favourite = !favourite; changes.push('favourite'); return []; },
     seasons: async () => [{ id: 1, number: 1, name: 'Season 1', episodes: [{ id: 11, number: 1, season: 1, name: 'Pilot', date: '2012-06-24', still: '', runtime: 60, overview: 'Public episode description.', watched }] }],
     movieRating: async () => rating,
@@ -153,6 +153,61 @@ test('mobile title actions retain movie watchlist, favourite, review, provider a
     assert.equal(doc.querySelector('.fx-title-options'), null);
     await t.click('.fx-provider-overview-heading button'); assert.equal(t.opens.at(-1)?.type, 'options');
     await t.click('.fx-title-rating-info'); assert(doc.querySelector('dialog[open]')); assert.match(doc.querySelector('dialog')!.textContent!, /wider community/);
+  } finally { await t.close(); }
+});
+
+test('cinematic movie pages retain every section and gallery action, with one review entry and honest private empty states', async () => {
+  const t = await setup('movie', false, null, true);
+  try {
+    const doc = t.dom.window.document;
+    assert.equal(doc.querySelectorAll('h1').length, 1);
+    assert.equal(doc.querySelectorAll('.fx-provider-overview').length, 1);
+    assert.equal(doc.querySelectorAll('.fx-title-rate').length, 1);
+    assert.match(doc.querySelector('.fx-title-about')!.textContent!, /A real synopsis/);
+    assert.match(doc.querySelector('#title-friends')!.textContent!, /Only visible to you.*Be the first in your circle/s);
+    assert.equal(doc.querySelectorAll('.fx-friend-opinions li').length, 0);
+    for (const link of doc.querySelectorAll<HTMLAnchorElement>('.fx-title-section-links a')) assert(doc.querySelector(link.hash));
+    assert(doc.querySelector('.fx-open-app'));
+    assert(doc.querySelector('.fx-download-prompt a.fx-store-apple'));
+    assert(doc.querySelector('.fx-download-prompt a.fx-store-google'));
+    assert(doc.querySelector('.fx-related'));
+    assert.equal(doc.querySelectorAll('.fx-cast-member').length, 10);
+    await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('#title-cast button')].find(button => button.textContent?.includes('Show more cast'))!.click());
+    assert.equal(doc.querySelectorAll('.fx-cast-member').length, 12);
+    assert.match(doc.querySelector('#title-cast')!.textContent!, /Complete character name 12/);
+    assert.equal(doc.querySelectorAll('.fx-photo-thumb').length, 6);
+    const firstStill = doc.querySelector<HTMLImageElement>('.fx-photo-thumb img')!;
+    await act(async () => firstStill.dispatchEvent(new t.dom.window.Event('load')));
+    assert.equal(firstStill.getAttribute('data-loading'), 'false', 'loaded gallery artwork is revealed');
+    await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('#title-photos button')].find(button => button.textContent?.includes('Show more stills'))!.click());
+    assert.equal(doc.querySelectorAll('.fx-photo-thumb').length, 8);
+    await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('.fx-photo-filters button')].find(button => button.textContent?.includes('Posters'))!.click());
+    assert.equal(doc.querySelectorAll('.fx-photo-thumb').length, 2);
+    await t.click('.fx-photo-thumb');
+    assert.match(doc.querySelector('dialog[open]')!.textContent!, /Poster 1 of 2/);
+    assert.match(doc.querySelector('.fx-photo-viewer img')!.getAttribute('src')!, /portrait-poster/);
+    await act(async () => doc.querySelector('.fx-photo-viewer img')!.dispatchEvent(new t.dom.window.Event('load')));
+    assert.equal(doc.querySelector('.fx-photo-viewer img')!.getAttribute('data-loading'), 'false');
+    await t.click('.fx-photo-navigation button:last-child');
+    assert.match(doc.querySelector('dialog[open]')!.textContent!, /Poster 2 of 2/);
+    await t.click('dialog button[aria-label="Close"]');
+    assert.equal(doc.querySelector('dialog'), null);
+    assert.match(doc.querySelector('#title-reviews')!.textContent!, /No public reviews yet/);
+    await t.click('.fx-write-review');
+    const review = t.opens.at(-1)!;
+    assert.equal(review.type, 'log');
+    if (review.type === 'log') assert.equal(review.film.id, 348);
+  } finally { await t.close(); }
+});
+
+test('guest cinematic review entry opens sign-in without revealing a private friends feed', async () => {
+  const t = await setup('movie', true);
+  try {
+    assert.equal(t.dom.window.document.querySelector('.fx-friend-privacy'), null);
+    assert.equal(t.dom.window.document.querySelector('.fx-friend-opinions'), null);
+    await t.click('.fx-write-review');
+    assert.equal(t.opens.at(-1)?.type, 'login');
+    assert.equal(t.changes.length, 0);
   } finally { await t.close(); }
 });
 

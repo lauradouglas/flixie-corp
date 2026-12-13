@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -237,7 +237,8 @@ function Photo({
 }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  useEffect(() => { setFailed(false); setLoaded(false); }, [photo.id]);
+  // Both callers key by photo.id. Resetting on mount can overwrite a cached
+  // image's load event and leave its artwork hidden behind the loading style.
   const source = imageUrl(photo.path, large ? "original" : "w780");
   return source && !failed ? (
     <>

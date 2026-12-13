@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, ChevronDown, LockKeyhole, ThumbsDown, ThumbsUp, Users } from "lucide-react";
 import { ApiError } from "./api";
 import { useSession } from "./auth";
-import { FilmMeta, Sheet } from "./components";
+import { FilmMeta, Poster, Sheet } from "./components";
 import { errorMessage } from "./hooks";
 import type { Film } from "./models";
 import { navigate } from "./routing";
@@ -11,6 +11,7 @@ import { WatchRatingOptions } from "./WatchRatingOptions";
 import { WatchCompanions } from "./WatchCompanions";
 import { localCalendarDay } from "./watchPlanCreation";
 import "./watch-log.css";
+import "./watch-log-editor.css";
 
 function initialDraft(initialRating?: number): WatchDraft {
   return {
@@ -72,7 +73,8 @@ export function WatchLog({ film, initialRating, onClose, onSaved }: {
 
   if (!user) return null;
   return <Sheet title={`Your take on ${film.title}`} description={<FilmMeta film={film} />}
-    presentation="modal" mobileFullScreen dismissible={!busy} onClose={close}>
+    presentation="modal" className="fx-watch-editor" headerArtwork={<div className="fx-watch-cover"><Poster film={film} /></div>}
+    mobileFullScreen dismissible={!busy} onClose={close}>
     <form className="fx-watch-form" onSubmit={submit} noValidate aria-busy={busy}>
       <div className="fx-watch-content">
         {watchSaved && <p className="fx-watch-status" role="status">Your watch entry is saved. Finish your review below.</p>}
@@ -86,8 +88,7 @@ export function WatchLog({ film, initialRating, onClose, onSaved }: {
             </div>
           </div>
           <fieldset className="fx-watch-rating">
-            <legend>Your rating</legend>
-            <output className="fx-watch-score" aria-live="polite" aria-label={draft.rating ? `${draft.rating} out of 10` : "No rating"}>{draft.rating ?? "—"}<small>/10</small></output>
+            <legend><span>Your rating</span><output className="fx-watch-score" aria-live="polite" aria-label={draft.rating ? `${draft.rating} out of 10` : "No rating"}>{draft.rating ?? "—"}<small>/10</small></output></legend>
             <WatchRatingOptions name="watch-rating" rating={draft.rating} onChange={value => change("rating", value)} />
             <div className="fx-watch-scale"><span>Not for me</span><button className="fx-text-button" type="button" onClick={() => change("rating", null)}>Clear rating</button><span>Loved it</span></div>
           </fieldset>
@@ -109,10 +110,10 @@ export function WatchLog({ film, initialRating, onClose, onSaved }: {
           </details>
         </fieldset>
         <fieldset className="fx-watch-review" disabled={busy || uncertain}>
-          <legend className="fx-sr-only">Your review</legend>
-          <div className="fx-watch-field-label"><label htmlFor="fx-review-title">Review title</label><span>Optional</span></div>
+          <legend>Review<span>Optional</span></legend>
+          <div className="fx-watch-field-label"><label htmlFor="fx-review-title">Review title</label></div>
           <input id="fx-review-title" type="text" value={draft.reviewTitle} onChange={e => change("reviewTitle", e.target.value)} maxLength={150} placeholder="Give your review a title" disabled={!draft.includeReview || busy || uncertain} />
-          <div className="fx-watch-field-label fx-watch-body-label"><label htmlFor="fx-review-body">Your review</label><span>Optional</span></div>
+          <div className="fx-watch-field-label fx-watch-body-label"><label htmlFor="fx-review-body">Your review</label></div>
           <textarea id="fx-review-body" value={draft.reviewBody} onChange={e => change("reviewBody", e.target.value)} maxLength={5000} rows={4} placeholder="What did you think?" disabled={!draft.includeReview || busy || uncertain} aria-describedby="fx-review-help" />
           <div className="fx-watch-review-options">
             <label className="fx-watch-check"><input type="checkbox" checked={draft.spoilers} onChange={e => change("spoilers", e.target.checked)} disabled={!draft.includeReview || busy || uncertain} />Contains spoilers</label>

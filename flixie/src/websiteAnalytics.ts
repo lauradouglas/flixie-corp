@@ -14,8 +14,10 @@ export interface SignupProperties {
   outcome?: 'saved' | 'already_saved';
 }
 const signupEvents = new Set<SignupEvent>(['website_join_cta_clicked','website_signup_viewed','website_signup_started','website_signup_completed','website_signin_completed','website_intent_completed','website_intent_failed','website_first_action_completed']);
+const registrationEvents = new Set(['website_signup_viewed', 'website_signup_started', 'website_signup_completed']);
 const events = new Set(['website_page_viewed', 'website_campaign_landed', 'website_store_clicked', ...signupEvents]);
 const controlled: Record<string, readonly string[]> = {
+  signup_platform:['web'],
   entry_point:['home','catalog','movie_detail','show_detail','picks_article','picks_index','navigation','unknown'],
   intent:['save','browse'], auth_method:['email','google','apple'], action:['join','watchlist_add'], reason:['save_failed'], outcome:['saved','already_saved'], store:['ios','android'],
 };
@@ -109,7 +111,10 @@ export class WebsiteAnalytics {
     const version = this.consentVersion;
     // Conversion events contain categories only, never title/profile IDs or form values.
     const page = signupEvents.has(event as SignupEvent) ? properties.entry_point ?? 'unknown' : this.page;
-    const payload = sanitized({ page, ...this.campaign, ...properties });
+    const payload = sanitized({
+      page, ...this.campaign, ...properties,
+      ...(registrationEvents.has(event) ? { signup_platform: 'web' } : {}),
+    });
     const send = () => {
       if (this.choice !== 'accepted' || version !== this.consentVersion || !this.sdk) return;
       try { this.sdk.capture(event, payload, { transport:'sendBeacon', send_instantly:true }); } catch { /* Analytics never interrupts navigation. */ }

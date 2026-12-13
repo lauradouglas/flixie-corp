@@ -12,7 +12,7 @@ import { imageUrl, type MediaKind } from "./models";
 import { titlePath } from "./routing";
 import { InitialPerson } from "./personContext";
 import {catalogPerson} from '../peopleCatalog';
-import { creditHasRole, displayPersonDate, selectTalentCredits, type CreditRole, type CreditSort, type Talent, type TalentCredit, type TalentCredits } from "./personDetails";
+import { creditHasRole, displayPersonDate, personBiographyPreview, selectTalentCredits, type CreditRole, type CreditSort, type Talent, type TalentCredit, type TalentCredits } from "./personDetails";
 import type { PersonSnapshot } from "../peopleCatalog";
 import DownloadPrompt from "./DownloadPrompt";
 import "./person-page.css";
@@ -27,15 +27,30 @@ export function PersonImage({ path, alt, large = false }: { path: string; alt: s
 }
 function Biography({ person }: { person: Talent }) {
   const [expanded, setExpanded] = useState(false);
-  const canExpand = person.biography.length > 600;
+  const preview = personBiographyPreview(person.biography);
+  const compactPreview = personBiographyPreview(person.biography, 220);
+  const canExpand = compactPreview !== person.biography;
   const bodyId = `fx-person-biography-${person.id}`;
   return <div className="fx-person-biography">
     <h2>Biography</h2>
     {person.biography ? <>
-      <p id={bodyId} className={canExpand && !expanded ? 'fx-person-bio-preview' : undefined}>{person.biography}</p>
-      {canExpand && <button type="button" className="fx-text-button fx-person-bio-toggle" aria-expanded={expanded} aria-controls={bodyId} onClick={() => setExpanded(value => !value)}>{expanded ? 'Read less' : 'Read full biography'}</button>}
+      <p id={bodyId} className={canExpand && !expanded ? 'fx-person-bio-preview' : undefined}>{expanded ? person.biography : <>{compactPreview}<span className="fx-person-bio-detail">{preview.slice(compactPreview.length)}</span><span hidden>{person.biography.slice(preview.length)}</span></>}</p>
+      {canExpand && <button type="button" className="fx-text-button fx-person-bio-toggle" data-mobile-only={!expanded && preview === person.biography} aria-expanded={expanded} aria-controls={bodyId} onClick={() => setExpanded(value => !value)}>{expanded ? 'Read less' : 'Read full biography'}</button>}
     </> : <p className="fx-muted">A biography is not available yet.</p>}
   </div>;
+}
+function PersonSectionLinks({ hasPhotos }: { hasPhotos: boolean }) {
+  const [active, setActive] = useState('#person-credits');
+  useEffect(() => {
+    const update = () => setActive(window.location.hash === '#person-photos' && hasPhotos ? '#person-photos' : '#person-credits');
+    update();
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, [hasPhotos]);
+  return <nav className="fx-title-section-links fx-person-section-links" aria-label="On this person">
+    <a href="#person-credits" aria-current={active === '#person-credits' ? 'location' : undefined} onClick={() => setActive('#person-credits')}>Filmography</a>
+    {hasPhotos && <a href="#person-photos" aria-current={active === '#person-photos' ? 'location' : undefined} onClick={() => setActive('#person-photos')}>Photos</a>}
+  </nav>;
 }
 function CreditCard({ credit }: { credit: TalentCredit }) {
   const roles = [...new Set([...credit.roles, ...credit.jobs.map(j => j.job)])];
@@ -94,7 +109,8 @@ export function PersonContent({ person, credits, creditState, favouriteAction, f
     <nav className="fx-breadcrumb" aria-label="Breadcrumb"><a href="/films">Films &amp; TV</a><ArrowRight size={13} aria-hidden="true" /><span>{person.name}</span></nav>
     <section className="fx-person-hero">
       <div className="fx-person-portrait"><PersonImage key={person.portrait} path={person.portrait} alt={person.name} /></div>
-      <div className="fx-person-summary"><div className="fx-person-heading"><div><h1>{person.name}</h1>{person.department && <p className="fx-person-department">{person.department}</p>}</div>{favouriteAction}</div>
+      <div className="fx-person-summary"><div className="fx-person-heading"><div><h1>{person.name}</h1>{person.department && <p className="fx-person-department">{person.department}</p>}</div>{favouriteAction}</div></div>
+      <div className="fx-person-details">
         <dl className="fx-person-facts">
           {person.birthDate && <div><dt>Born</dt><dd>{displayPersonDate(person.birthDate)}</dd></div>}
           {person.deathDate && <div><dt>Died</dt><dd>{displayPersonDate(person.deathDate)}</dd></div>}
@@ -105,7 +121,7 @@ export function PersonContent({ person, credits, creditState, favouriteAction, f
       </div>
       <Biography person={person} />
     </section>
-    <nav className="fx-title-section-links" aria-label="On this person"><a href="#person-credits">Filmography</a>{person.photos.length > 0 && <a href="#person-photos">Photos</a>}</nav>
+    <PersonSectionLinks hasPhotos={person.photos.length > 0} />
     {creditState?.loading ? <div id="person-credits"><Loading layout="collection" label="Loading credits…" /></div> : creditState?.error ? <div id="person-credits"><ErrorState message={creditState.error} retry={creditState.retry} /></div> : credits ? <Filmography credits={credits} /> : null}
     <Photos person={person} />
     <DownloadPrompt />

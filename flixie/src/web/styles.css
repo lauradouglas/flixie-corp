@@ -19,5 +19,10 @@
 @import './watchlist.css';
 @import '../editorial/flixie-picks.css';
 @import './signup.css';
+@import './cinematic-title.css';
 
 .fx-pick-pagination{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.fx-pick-pagination button:disabled{opacity:.45;cursor:default}
+
+/* Compact Home previews preserve full artwork instead of stretching four cards. */
+.flixie-web .fx-home-watchlist-preview .fx-film-shelf{display:flex;gap:16px;overflow-x:auto;align-items:flex-start;scroll-snap-type:x proximity;padding-bottom:12px;scrollbar-color:var(--fx-purple) var(--fx-lift)}
+.flixie-web .fx-home-watchlist-preview .fx-film-shelf>*{flex:0 0 clamp(112px,12vw,152px);min-width:0;max-width:152px;scroll-snap-align:start}
