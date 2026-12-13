@@ -1,9 +1,9 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { posterGrid } from './posterGrid';
 import { usePublishedPicks } from './publishedPicks';
 import { ArrowLeft, ArrowRight, ChevronDown, Star } from 'lucide-react';
 import { Poster as PosterFallback } from '../web/components';
-import { PickActionsProvider, PickFilmActions } from './PickFilmActions';
+import { PickActionsProvider, PickCollectionEntry, PickFilmActions } from './PickFilmActions';
 import Footer from '../components/Footer';
 import WebsiteAnalyticsChoice from '../components/WebsiteAnalyticsChoice';
 import PublicBrowseHeader from '../web/PublicBrowseHeader';
@@ -99,29 +99,46 @@ export function PickCard({
     </article>
   );
 }
-export function PicksHomeSection({ limit = 1 }: { limit?: number }) {
+export function PicksHomeSection({ limit = 5 }: { limit?: number }) {
   const result = usePublishedPicks();
-  const picks = result.items.slice(0, limit);
+  const picks = result.items.slice(0, Math.max(1, Math.min(5, Math.floor(limit) || 5)));
+  const rail = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: picks.length < 2 });
+  useEffect(() => {
+    const node = rail.current;
+    if (!node) return;
+    const measure = () => setEdges({ start: node.scrollLeft < 2,
+      end: node.scrollLeft + node.clientWidth >= node.scrollWidth - 2 });
+    measure();
+    node.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(node);
+    return () => { node.removeEventListener('scroll', measure); window.removeEventListener('resize', measure); observer?.disconnect(); };
+  }, [picks.map(p => p.slug).join(':')]);
+  function move(direction: number) {
+    const node = rail.current;
+    if (!node) return;
+    const card = node.firstElementChild as HTMLElement | null;
+    node.scrollBy({ left: direction * ((card?.offsetWidth ?? node.clientWidth) + 20),
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
   if (!picks.length) return null;
-  return (
-    <section
-      className="fx-picks-home fx-discovery-section"
-      aria-labelledby="flixie-picks-heading"
-    >
-      <div className="fx-discovery-heading">
-        <h2 id="flixie-picks-heading">Flixie Picks</h2>
-        <a href={picksPath}>
-          All picks <ArrowRight size={17} aria-hidden="true" />
-        </a>
-      </div>
-      <p className="fx-picks-home-intro">
-        Cinema releases and film guides for your next film night.
-      </p>
-      <div className={picks.length > 1 ? 'fx-picks-home-grid' : undefined}>
-        {picks.map((pick) => <PickCard key={pick.slug} pick={pick} />)}
-      </div>
-    </section>
-  );
+  return <section className="fx-picks-home fx-discovery-section" aria-labelledby="flixie-picks-heading">
+    <div className="fx-discovery-heading">
+      <h2 id="flixie-picks-heading">Flixie Picks</h2>
+      <a href={picksPath}>See more <ArrowRight size={17} aria-hidden="true" /></a>
+    </div>
+    <p className="fx-picks-home-intro">Cinema releases and film guides for your next film night.</p>
+    {picks.length > 1 && <div className="fx-picks-carousel-controls" aria-label="Browse Flixie Picks">
+      <button type="button" className="fx-icon-button" aria-label="Previous Flixie Picks" disabled={edges.start} onClick={() => move(-1)}><ArrowLeft size={20}/></button>
+      <button type="button" className="fx-icon-button" aria-label="Next Flixie Picks" disabled={edges.end} onClick={() => move(1)}><ArrowRight size={20}/></button>
+    </div>}
+    <div className="fx-picks-carousel" ref={rail} role="region" aria-label="Latest Flixie Picks" tabIndex={0}
+      onKeyDown={event => { if (event.target === event.currentTarget && ['ArrowLeft','ArrowRight'].includes(event.key)) {event.preventDefault();move(event.key === 'ArrowRight' ? 1 : -1);} }}>
+      {picks.map((pick) => <PickCard key={pick.slug} pick={pick}/>)}
+    </div>
+  </section>;
 }
 
 export function PickArticle({ pick }: { pick: FlixiePick }) {
@@ -180,7 +197,7 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
           ))}
         </div>
       )}
-      <aside className="fx-pick-save-benefit"><h2>{pick.slug==='december-2026-uk-cinema-picks'?'Make a shortlist for your next cinema trip.':'Keep your next watches together.'}</h2><p>Save a film from the guide to your watchlist. It’ll be there when you’re making plans.</p><a href="#pick-save-start">Choose a film below <ArrowRight size={17} aria-hidden="true"/></a></aside>
+      <PickCollectionEntry pick={pick}/>
       <div className="fx-pick-reading" id="pick-save-start">
         <div className="fx-pick-intro">
           {pick.intro.map((paragraph) => (

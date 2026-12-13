@@ -54,11 +54,11 @@ test('weekly TV has a dated saved fallback on failure, retries, and accepts an a
   });
 });
 
-test('signed-out Home shows the latest three published posts with article links and complete poster sets',async()=>{
+test('signed-out Home shows the latest five published posts with article links and complete poster sets',async()=>{
   const dom=new JSDOM('<div id="picks-home-test"></div>',{url:'https://www.flixie.co.uk/'});
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
   const originalFetch=globalThis.fetch;
-  const posts=Array.from({length:4},(_,index)=>({...flixiePicks[0],slug:`fictional-published-pick-${index}`,title:`Published film guide ${index}`}));
+  const posts=Array.from({length:6},(_,index)=>({...flixiePicks[0],slug:`fictional-published-pick-${index}`,title:`Published film guide ${index}`}));
   let available=posts;
   globalThis.fetch=async(input,init)=>{
     assert.equal(new URL(String(input)).pathname,'/picks');
@@ -69,13 +69,13 @@ test('signed-out Home shows the latest three published posts with article links 
   const {createRoot}=await import('react-dom/client');
   const root=createRoot(dom.window.document.getElementById('picks-home-test')!);
   try{
-    for(const count of [4,2,1,0]){
+    for(const count of [6,5,2,1,0]){
       available=posts.slice(0,count);
       await act(async()=>root.render(<PublicHomeContent key={count}/>));
       const section=dom.window.document.querySelector('.fx-picks-home');
       const cards=[...dom.window.document.querySelectorAll('.fx-picks-home .fx-pick-card')];
-      assert.equal(cards.length,Math.min(count,3));
-      assert.deepEqual(cards.map(card=>card.querySelector('h2')?.textContent),available.slice(0,3).map(post=>post.title));
+      assert.equal(cards.length,Math.min(count,5));
+      assert.deepEqual(cards.map(card=>card.querySelector('h2')?.textContent),available.slice(0,5).map(post=>post.title));
       for(const [index,card] of cards.entries()){
         assert.equal(card.querySelector('a.fx-button')?.getAttribute('href'),pickPath(posts[index]));
         const posters=[...card.querySelectorAll<HTMLImageElement>('img')];
@@ -85,12 +85,14 @@ test('signed-out Home shows the latest three published posts with article links 
       }
       if(count){
         assert(section?.querySelector('a[href="/picks"]'),'All picks keeps the complete archive available');
-        assert.equal(Boolean(section?.querySelector('.fx-picks-home-grid')),count>1);
+        assert(section?.querySelector('.fx-picks-carousel'));
+        assert.equal(section?.querySelector('a[href="/picks"]')?.textContent?.trim(),'See more');
+        assert.equal(Boolean(section?.querySelector('.fx-picks-carousel-controls')),count>1);
       }else assert.equal(section,null);
     }
     available=posts;
     await act(async()=>root.render(<PicksHomeSection/>));
-    assert.equal(dom.window.document.querySelectorAll('.fx-pick-card').length,1,'The signed-in Home preview retains its current limit');
+    assert.equal(dom.window.document.querySelectorAll('.fx-pick-card').length,5,'Signed-in Home shares the five-post carousel cap');
   }finally{
     await act(async()=>root.unmount());
     globalThis.fetch=originalFetch;

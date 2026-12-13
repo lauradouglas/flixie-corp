@@ -14,6 +14,7 @@ import AuthForm from '../web/AuthForm';
 import { PendingSaveNotice, usePendingSave, useSignupJourney } from '../web/SignupContinuation';
 import { pendingFilm, saveSignupHref, signupEntry, signupJourney } from '../web/signupJourney';
 import { Sheet } from '../web/components';
+import type { FlixiePick } from './flixiePicks';
 import { PickWatchDetails } from './PickWatchDetails';
 import type { PickReaderDetails } from '../web/api';
 import { useLoad, errorMessage } from '../web/hooks';
@@ -29,6 +30,7 @@ type Request = { film: Film; type: 'save' | 'rate'; owner: string | null };
 type ProviderProps = { children: ReactNode; slug?: string; onRated?: () => void };
 type Controls = {
   details: PickReaderDetails | undefined;
+  collection: (pick: FlixiePick) => void;
   request: (film: PickFilm, type: Request['type'], returnTo:string) => void;
   saved: (key: string) => boolean;
   canSave: boolean;
@@ -54,6 +56,7 @@ const asFilm = (film: PickFilm) =>
     pickMediaKind(film)
   );
 const mediaKey = (film: Pick<Film,'kind'|'id'>) => `${film.kind}:${film.id}`;
+const ArticleCollectionDialog = lazy(() => import('./ArticleCollectionDialog').then(module => ({ default: module.ArticleCollectionDialog })));
 const ShowRating = lazy(() => import('../web/ShowRating'));
 
 /** Reading stays server-rendered and public; account state starts after mount. */
@@ -74,6 +77,7 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
   const [revision, setRevision] = useState(0);
   const [request, setRequest] = useState<Request | null>(null);
   const [notice, setNotice] = useState('');
+  const [collection, setCollection] = useState<FlixiePick | null>(null);
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const lock = useRef(new Set<string>());
   const owner = user ? `${identity?.uid ?? user.externalId}:${user.id}` : null;
@@ -162,7 +166,7 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
   }
   const active = request?.owner === owner ? request : null;
   return (
-    <PickActions.Provider value={{ request: open, saved, canSave, canRate, busy:pending?.phase==='saving'?new Set([...busy,mediaKey(pending.film)]):busy, details: personal.data }}>
+    <PickActions.Provider value={{ request: open, saved, canSave, canRate, collection: setCollection, busy:pending?.phase==='saving'?new Set([...busy,mediaKey(pending.film)]):busy, details: personal.data }}>
       {user && library.error && (
         <p className="fx-pick-action-error" role="alert">
           Your Watchlist couldn’t be loaded.{' '}
@@ -182,6 +186,10 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
         if(selected&&!user)setRequest({film:pendingFilm(selected),type:'save',owner:null});
       }}/>
       {children}
+      {collection && <Suspense fallback={<p role="status">Opening your choices…</p>}><ArticleCollectionDialog key={collection.slug} slug={collection.slug} title={collection.title}
+        films={collection.films.filter(f => pickMediaId(f) > 0).map(asFilm)} library={library.data ?? []}
+        personal={personal.data} ready={canSave && !personal.loading && !personal.error && Boolean(personal.data)}
+        onClose={() => setCollection(null)} onSaved={() => { refresh(); personal.retry(); }}/></Suspense>}
       {request?.owner === null && !user && (
         <Sheet
           title={
@@ -306,4 +314,15 @@ export function PickFilmActions({
     {watch && <PickWatchDetails watch={watch} />}
     </>
   );
+}
+
+export function PickCollectionEntry({ pick }: { pick: FlixiePick }) {
+  const controls = useContext(PickActions);
+  if (!pick.films.some(f => pickMediaId(f) > 0)) return null;
+  return <aside className="fx-pick-save-benefit">
+    <h2>Make these picks your own.</h2>
+    <p>Choose all or just a few for your Watchlist. Seen a film already? Log it with an optional rating. Your choices stay with you through signup.</p>
+    {controls ? <button type="button" className="fx-button fx-primary" disabled={!controls.canRate} onClick={() => controls.collection(pick)}>Choose titles from this post</button> :
+      <a className="fx-button fx-primary" href={`/app/join?next=${encodeURIComponent(`/picks/${pick.slug}`)}`}>Sign up to keep your picks</a>}
+  </aside>;
 }

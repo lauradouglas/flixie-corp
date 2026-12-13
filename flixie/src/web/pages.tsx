@@ -280,7 +280,7 @@ export function HomePage({
               <SectionHeading to="/app/watchlist">
                 Waiting in your watchlist
               </SectionHeading>
-              <Shelf films={shown} actions={actions} />
+              <div className="fx-home-watchlist-preview"><Shelf films={shown} actions={actions} /></div>
             </section>
           )}
           <div className="fx-home-evening">
