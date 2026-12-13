@@ -13,7 +13,7 @@ import "./provider-overview.css";
 function ProviderLogo({ offer }: { offer: ProviderOffer }) {
   const [failed, setFailed] = useState(false);
   const src = imageUrl(offer.logo, "w92");
-  return src && !failed ? <img src={src} width={34} height={34} alt="" onError={() => setFailed(true)} /> :
+  return src && !failed ? <img src={src} width={44} height={44} alt="" onError={() => setFailed(true)} /> :
     <span className="fx-provider-initial" aria-hidden="true">{offer.name.slice(0, 1)}</span>;
 }
 
@@ -47,8 +47,8 @@ export function ProviderOverview({ film, onOptions, onSignIn }: {
         {offers.length > 0 && user && services.data && !services.error && !matches.length && <p className="fx-provider-overview-note">{services.data.length ? "No matches for your saved services." : "Add your services in the Flixie app to highlight your matches."}</p>}
         {visible.length ? <ul className="fx-overview-provider-list">
           {visible.map(offer => {
-            const contents = <><ProviderLogo offer={offer} /><span><strong>{offer.name}</strong><small>{offerLabel(offer)}</small></span></>;
-            return <li key={offer.id}>{offer.href ? <a className="fx-overview-provider" href={offer.href} target="_blank" rel="noopener noreferrer" aria-label={`${offer.name}, ${offerLabel(offer)} — viewing details on TMDB`}>{contents}</a> : <div className="fx-overview-provider">{contents}</div>}</li>;
+            const contents = <><ProviderLogo offer={offer} /><span className="fx-overview-provider-copy"><strong>{offer.name}</strong><small>{offerLabel(offer)}</small></span></>;
+            return <li key={offer.id}>{offer.href ? <a className="fx-overview-provider" href={offer.href} target="_blank" rel="noopener noreferrer" aria-label={`${offer.name}, ${offerLabel(offer)} — viewing details on TMDB`}>{contents}<ArrowUpRight className="fx-overview-provider-arrow" size={16} aria-hidden="true" /></a> : <div className="fx-overview-provider">{contents}</div>}</li>;
           })}
         </ul> : <p className="fx-provider-overview-note">{noHomeOffers}</p>}
         {offers.length > 0 && !user && <button className="fx-text-button" type="button" onClick={onSignIn}>Sign in to highlight your services</button>}

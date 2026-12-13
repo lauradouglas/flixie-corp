@@ -125,7 +125,7 @@
 .flixie-web .fx-cinematic-main { container: cinematic-main / inline-size; }
 .flixie-web .fx-cinematic-watch .fx-provider-overview { margin: 0; padding: 0 0 1.5rem; }
 .flixie-web .fx-cinematic-watch .fx-provider-overview-heading { flex-wrap: wrap; gap: .5rem 1rem; }
-.flixie-web .fx-cinematic-watch .fx-overview-provider-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 10rem),1fr)); }
+.flixie-web .fx-cinematic-watch :is(.fx-overview-provider-list,.fx-skeleton-providers) { grid-template-columns: minmax(0,1fr); }
 .flixie-web .fx-cinematic-content .fx-title-section { margin-top: 2rem; }
 .flixie-web .fx-cinematic-content .fx-title-friends { max-width: none; }
 .flixie-web .fx-cinematic-content .fx-title-friends .fx-empty { padding: 1.5rem 0; max-width: 52ch; }

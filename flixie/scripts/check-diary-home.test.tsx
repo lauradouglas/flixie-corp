@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
-import { DiaryRow, ReviewReader } from "../src/web/Diary";
+import { DiaryRow, DiaryViews, ReviewReader } from "../src/web/Diary";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createElement } from "react";
+import { act, createElement } from "react";
+import {createRoot} from 'react-dom/client';
+import {JSDOM} from 'jsdom';
 import { homeSavedFilms } from "../src/web/homeSelection";
 import {
   diaryCalendarDays,
@@ -92,6 +94,38 @@ test("cinema badge requires fresh positive membership for the exact country and 
     {},
   ])
     assert.equal(currentCinemaStatus(bad, "GB", now), null);
+});
+
+test('calendar stacks up to three posters for multiple watches and selecting the day retains every entry', async () => {
+  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/app/diary'});
+  const globals=['window','document','navigator','IS_REACT_ACT_ENVIRONMENT'] as const;
+  const previous=globals.map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)] as const);
+  for(const [key,value] of [['window',dom.window],['document',dom.window.document],['navigator',dom.window.navigator],['IS_REACT_ACT_ENVIRONMENT',true]] as const)
+    Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});
+  const root=createRoot(dom.window.document.getElementById('root')!);
+  const today=new Date(),month=String(today.getMonth()+1).padStart(2,'0');
+  const date=(day:number)=>`${today.getFullYear()}-${month}-${String(day).padStart(2,'0')}`;
+  const entries=Array.from({length:4},(_,index)=>Array.from({length:index+1},(_,watch)=>({...entry(`${index}-${watch}`,date(index+10)),movie:movie(348+watch)}))).flat();
+  try {
+    await act(async()=>root.render(createElement(DiaryViews,{entries})));
+    const calendar=[...dom.window.document.querySelectorAll('button')].find(button=>button.textContent==='Calendar')!;
+    await act(async()=>calendar.click());
+    for(let count=1;count<=4;count++){
+      const day=dom.window.document.querySelector<HTMLButtonElement>(`.fx-calendar-day[aria-label$=", ${count} ${count===1?'watch':'watches'}"]`)!;
+      assert(day);
+      const posters=day.querySelector('.fx-calendar-posters')!;
+      assert.equal(posters.getAttribute('data-count'),String(Math.min(count,3)));
+      assert.equal(posters.getAttribute('aria-hidden'),'true');
+      assert.equal(posters.querySelectorAll('.fx-poster').length,Math.min(count,3));
+      assert.equal(day.querySelector('small')?.textContent,count>1?`×${count}`:'');
+      await act(async()=>day.click());
+      assert.equal(day.getAttribute('aria-pressed'),'true');
+      assert.equal(dom.window.document.querySelectorAll('.fx-calendar-selection .fx-diary-entry').length,count);
+    }
+  } finally {
+    await act(async()=>root.unmount());dom.window.close();
+    for(const [key,descriptor] of previous)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);
+  }
 });
 test("cinema lookup is anonymous and country specific", async () => {
   let path = "";

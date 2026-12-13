@@ -10,7 +10,13 @@ View your app in AI Studio: https://ai.studio/apps/6614dab1-b5be-4af9-842c-71963
 
 ## Run Locally
 
-**Prerequisites:**  Node.js
+**Prerequisites:** Node.js 24.12 or newer. Run `nvm use` in this directory to use the checked version in `.nvmrc`.
+
+For an isolated diary/service-card UI preview, run
+`node scripts/preview-diary-calendar-fixture.mjs` and open
+`http://127.0.0.1:4296/`. The fixture uses fictional watches with real catalogue
+posters. `/providers` shows a saved Disney Plus match; `/providers?more` shows
+multiple stream/rental offers. API/account writes are disabled.
 
 
 1. Install dependencies:
