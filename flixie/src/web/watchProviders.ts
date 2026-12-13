@@ -1,5 +1,7 @@
 import { number, object, text, type MediaKind } from "./models";
 
+export const noHomeOffers = "No streaming, rental or purchase options are listed for this country yet.";
+
 export interface SavedProvider { id: number; name: string }
 export interface ProviderOffer extends SavedProvider {
   logo: string;
@@ -29,10 +31,14 @@ export function providerWatchUrl(raw: unknown, title: { id: number; kind: MediaK
     return url.href;
   } catch { return null; }
 }
-export function providerOffers(value: unknown, title: { id: number; kind: MediaKind }): ProviderOffer[] {
+export function providerGroups(value: unknown) {
   const outer = object(value), groups = object(outer.watchProviders ?? outer);
   if (!["stream", "rent", "buy"].every(key => Array.isArray(groups[key])))
     throw new Error("Viewing options could not be loaded. Please try again.");
+  return groups;
+}
+export function providerOffers(value: unknown, title: { id: number; kind: MediaKind }): ProviderOffer[] {
+  const groups = providerGroups(value);
   const merged = new Map<number, ProviderOffer>();
   for (const kind of ["stream", "rent", "buy"] as const) {
     for (const value of groups[kind] as unknown[]) {

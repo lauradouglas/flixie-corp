@@ -23,6 +23,47 @@ async function setup(path='/movies/348'){
 function session(api:Record<string,unknown>){return {user:null,identity:null,loading:false,error:'',local:false,api,signIn:async()=>{},join:async()=>{},provider:async()=>{},signOut:async()=>{},reset:async()=>{},reloadProfile:async()=>{}};}
 const apiDefaults={terms:async()=>({accepted:true}),credits:async()=>({cast:[],directors:[]}),publicReviews:async()=>[],options:async()=>({stream:[],rent:[],buy:[]}),detectedCountry:async()=>'GB',cinemaStatus:async()=>({}),seasons:async()=>[],images:async()=>[]};
 
+test('cinema-only movies keep their listing in All options and follow the selected country', async () => {
+ const t = await setup();
+ t.dom.window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+ t.dom.window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+ const api = {
+  ...apiDefaults,
+  title: async () => film({id:348, title:'Alien'}, 'movie'),
+  cinemaStatus: async (_id:number, region:string) => ({
+   region, inCinemas:region === 'GB', source:'TMDB now playing', checkedAt:new Date().toISOString(),
+  }),
+  options: async (_film:unknown, country:string) => country === 'CA' ? {} : ({
+   stream:country === 'US' ? [{id:8, providerName:'Netflix'}] : [], rent:[], buy:[],
+  }),
+ };
+ try {
+  await t.render(createElement(runtime.SessionContext.Provider,{value:session(api)},createElement(runtime.ConnectedApp)));
+  const overview = t.doc.querySelector('.fx-provider-overview')!;
+  const checkCinemaOnly = (element:Element) => {
+   assert.match(element.textContent!, /In cinemas/);
+   assert.match(element.textContent!, /No streaming, rental or purchase options/);
+   assert.doesNotMatch(element.textContent!, /No viewing options/);
+  };
+  checkCinemaOnly(overview);
+  await act(async () => overview.querySelector('button')!.click());
+  const dialog = t.doc.querySelector('dialog[open]')!;
+  checkCinemaOnly(dialog);
+  const select = dialog.querySelector<HTMLSelectElement>('#fx-country')!;
+  const changeCountry = (code:string) => act(async () => {
+   select.value = code;
+   select.dispatchEvent(new t.dom.window.Event('change', {bubbles:true}));
+  });
+  await changeCountry('US');
+  assert.match(dialog.textContent!, /Netflix/);
+  assert.doesNotMatch(dialog.textContent!, /In cinemas|No streaming/);
+  checkCinemaOnly(overview);
+  await changeCountry('CA');
+  assert.match(dialog.textContent!, /Viewing options could not be loaded/);
+  assert.doesNotMatch(dialog.textContent!, /Netflix|No streaming/);
+ } finally { await t.close(); }
+});
+
 test('app navigation gives each screen a readable tab label without copying private searches into metadata',async()=>{
  const t=await setup('/app/sign-in');
  try{
@@ -54,8 +95,8 @@ test('the actual route shell retains a resolved film title and replaces it with 
  const api={...apiDefaults,title:(id:number)=>id===348?Promise.resolve(movie):new Promise(resolve=>{finish=resolve;})};
  try{
   await t.render(createElement(runtime.SessionContext.Provider,{value:session(api)},createElement(runtime.InitialTitle.Provider,{value:{id:348,kind:'movie',title:'Alien',posterPath:'',overview:'A public synopsis.',genres:[]}},createElement(runtime.ConnectedApp))));
-  assert.equal(t.doc.title,'Alien: Watchlist & Where to Watch | Flixie');
-  assert.equal(t.doc.querySelector('meta[property="og:title"]')?.getAttribute('content'),'Alien: Watchlist & Where to Watch | Flixie');
+  assert.equal(t.doc.title,'Where to Watch Alien | Flixie');
+  assert.equal(t.doc.querySelector('meta[property="og:title"]')?.getAttribute('content'),'Where to Watch Alien | Flixie');
   await act(async()=>{t.dom.window.history.pushState(null,'','/shows/1413');t.dom.window.dispatchEvent(new t.dom.window.PopStateEvent('popstate'));});
   assert.equal(t.doc.title,'Films & TV | Flixie');
   await act(async()=>finish(film({id:1413,title:'American Horror Story',posterPath:''},'show')));
@@ -71,7 +112,7 @@ test('late replies from an earlier title cannot rename the current browser tab',
   await act(async()=>{t.dom.window.history.pushState(null,'','/movies/348');t.dom.window.dispatchEvent(new t.dom.window.PopStateEvent('popstate'));});
   await act(async()=>pending.get(348)!(film({id:348,title:'Alien',posterPath:''},'movie')));
   await act(async()=>pending.get(1413)!(film({id:1413,title:'American Horror Story',posterPath:''},'show')));
-  assert.equal(t.doc.title,'Alien: Watchlist & Where to Watch | Flixie');assert.equal(t.doc.querySelector('h1')?.textContent,'Alien');
+  assert.equal(t.doc.title,'Where to Watch Alien | Flixie');assert.equal(t.doc.querySelector('h1')?.textContent,'Alien');
  }finally{await t.close();}
 });
 

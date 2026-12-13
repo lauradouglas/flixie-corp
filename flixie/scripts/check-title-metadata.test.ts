@@ -8,11 +8,11 @@ import { createRoot } from 'react-dom/client';
 import { usePublicPageMetadata } from '../src/web/publicPageMetadata';
 
 test('movie and show metadata keeps year, search intent and complete descriptions', () => {
-  const metadata = titleMetadata({ title: 'Alien', releaseDate: '1979-05-25' });
-  assert.equal(metadata.title, 'Alien (1979): Watchlist & Where to Watch | Flixie');
-  assert.equal(metadata.description, 'Find where to watch Alien (1979), explore its cast and read public reviews. Save it to your Flixie watchlist.');
-  assert(!titleMetadata({ title: 'Upcoming show', releaseDate: '' }).title.includes('()'));
-  assert(!titleMetadata({ title: 'Unknown', releaseDate: 'TBA' }).title.includes('TBA'));
+  const metadata = titleMetadata({ kind: 'movie', title: 'Alien', releaseDate: '1979-05-25' });
+  assert.equal(metadata.title, 'Where to Watch Alien (1979) | Flixie');
+  assert.equal(metadata.description, 'Check whether Alien (1979) is in cinemas and see where to stream, rent or buy it in your country. Save it to your Flixie watchlist.');
+  assert.equal(titleMetadata({ kind: 'show', title: 'Upcoming show', releaseDate: '' }).title, 'Upcoming show: Watchlist & Where to Watch | Flixie');
+  assert.equal(titleMetadata({ kind: 'movie', title: 'Unknown', releaseDate: 'TBA' }).title, 'Where to Watch Unknown | Flixie');
 });
 
 test('prerendered catalog metadata uses the same formatter as hydrated title pages', () => {
@@ -32,7 +32,7 @@ test('loading a title preserves its year and updates search and social descripti
   globalThis.window = dom.window as unknown as Window & typeof globalThis;
   globalThis.document = dom.window.document;
   const root = createRoot(document.getElementById('root')!);
-  const metadata = titleMetadata({ title: 'Alien', releaseDate: '1979-05-25' });
+  const metadata = titleMetadata({ kind: 'movie', title: 'Alien', releaseDate: '1979-05-25' });
   function Page() {
     usePublicPageMetadata('/movies/348', metadata.title, metadata.description);
     return null;
