@@ -537,44 +537,7 @@ export function TitlePage({
     if (navigator.share) void navigator.share({title:f.title,url}).catch(()=>{});
     else void navigator.clipboard.writeText(url).then(()=>actions.toast('Link copied')).catch(()=>actions.toast('Use the page address to share this film.'));
   }
-  return (
-    <>
-      {result.error && <ErrorState message="The latest title details could not be loaded. Showing saved public details." retry={result.retry}/>}
-      <div className="fx-title-view">
-      <div className="fx-breadcrumb">
-        <Link to={user ? "/app" : "/"} className="fx-title-home" aria-label="Home"><ChevronLeft size={22} aria-hidden="true"/><span>Home</span></Link>
-        <ArrowRight size={13} />
-        <span>{f.title}</span>
-      </div>
-      <div className="fx-film-detail">
-        <TitleArtwork film={f}/>
-        <Poster film={f} />
-        <div className="fx-detail-body">
-          <div className="fx-detail-heading">
-            <h1>{f.title}</h1>
-            <TitleMetadata film={f} />
-            {f.tagline && <p className="fx-tagline">{f.tagline}</p>}
-          </div>
-          <div className="fx-detail-lower">
-            {f.overview && <section className="fx-title-about"><h2>About {kind === 'movie' ? 'the film' : 'the show'}</h2><p className="fx-synopsis">{f.overview}</p></section>}
-            {(directors.length > 0 || cast.length > 0) && (
-              <div className="fx-director">
-                {directors.length > 0 && (
-                  <>
-                    Directed by {directors.map((person, index) => <span key={person.id}>{index > 0 && ", "}<Link to={personPath(person.id)} className="fx-person-name">{person.name}</Link></span>)}
-                    <br />
-                  </>
-                )}
-                {cast.length > 0 && (
-                  <>
-                    With {cast.map((person, index) => <span key={person.id}>{index > 0 && ", "}<Link to={personPath(person.id)} className="fx-person-name">{person.name}</Link></span>)}
-                  </>
-                )}
-              </div>
-            )}
-            <CommunityRating film={f} compactOnMobile pending={!result.data&&result.loading}/>
-            <ProviderOverview film={f} onOptions={() => actions.open({ type: "options", film: f })} onSignIn={() => actions.open({ type: "login" })} />
-            {!user ? <GuestTitleActions film={f} onLogin={()=>actions.open({type:'login'})} onSave={()=>void actions.save(f,true)} onShare={shareTitle}/> : <div className={`fx-detail-actions ${kind === "movie" ? "fx-has-review" : ""}`}>
+  const titleActions = (!user ? <GuestTitleActions film={f} onLogin={()=>actions.open({type:'login'})} onSave={()=>void actions.save(f,true)} onShare={shareTitle}/> : <div className={`fx-detail-actions ${kind === "movie" ? "fx-has-review" : ""}`}>
                 <button
                   className="fx-button fx-primary fx-title-primary fx-title-rate"
                   aria-label={personalRating.data != null ? `Your rating: ${personalRating.data} out of 10. ${kind === 'movie' ? 'Rate and review' : 'Edit rating for'} ${f.title}` : undefined}
@@ -606,27 +569,68 @@ export function TitlePage({
                 Share
               </button>
               </div>
-            </div>}
-            {user && personalRating.error && <ErrorState message="Your rating could not be loaded." retry={personalRating.retry}/>}
-            <TitleAppLink href={appLink}/>
+            </div>);
+  const viewingOptions = <ProviderOverview film={f} onOptions={() => actions.open({ type: "options", film: f })} onSignIn={() => actions.open({ type: "login" })} />;
+  const titleFriends = (<FriendsSection
+        key={`friends:${user?.id ?? "guest"}:${kind}:${id}`}
+        film={f}
+        revision={revision}
+        onSignIn={() => actions.open({ type: "login" })}
+      />);
+  return (
+    <>
+      {result.error && <ErrorState message="The latest title details could not be loaded. Showing saved public details." retry={result.retry}/>}
+      <div className="fx-title-view fx-cinematic-title">
+      <div className="fx-breadcrumb">
+        <Link to={user ? "/app" : "/"} className="fx-title-home" aria-label="Home"><ChevronLeft size={22} aria-hidden="true"/><span>Home</span></Link>
+        <ArrowRight size={13} />
+        <span>{f.title}</span>
+      </div>
+      <div className="fx-film-detail">
+        <TitleArtwork film={f}/>
+        <Poster film={f} />
+        <div className="fx-detail-body">
+          <div className="fx-detail-heading">
+            <h1>{f.title}</h1>
+            <TitleMetadata film={f} />
+            {f.tagline && <p className="fx-tagline">{f.tagline}</p>}
+          </div>
+          <div className="fx-detail-lower">
+            {titleActions}<TitleAppLink href={appLink}/>
+            {f.overview && <section className="fx-title-about"><h2>About {kind === 'movie' ? 'the film' : 'the show'}</h2><p className="fx-synopsis">{f.overview}</p></section>}
+            {(directors.length > 0 || cast.length > 0) && (
+              <div className="fx-director">
+                {directors.length > 0 && (
+                  <>
+                    Directed by {directors.map((person, index) => <span key={person.id}>{index > 0 && ", "}<Link to={personPath(person.id)} className="fx-person-name">{person.name}</Link></span>)}
+                    <br />
+                  </>
+                )}
+                {cast.length > 0 && (
+                  <>
+                    With {cast.map((person, index) => <span key={person.id}>{index > 0 && ", "}<Link to={personPath(person.id)} className="fx-person-name">{person.name}</Link></span>)}
+                  </>
+                )}
+              </div>
+            )}
+            <CommunityRating film={f} compactOnMobile pending={!result.data&&result.loading}/>
+            {user && personalRating.error && <div className="fx-title-feedback"><ErrorState message="Your rating could not be loaded." retry={personalRating.retry}/></div>}
           </div>
         </div>
       </div>
       </div>
-      <nav className="fx-title-section-links" aria-label="On this title">
+      <nav className="fx-title-section-links fx-cinematic-section-links" aria-label="On this title">
         {kind === 'show' && <a href="#title-episodes">Episodes</a>}
         <a href="#title-friends">Friends</a>
         <a href="#title-cast">Cast</a>
         <a href="#title-photos">Photos</a>
         <a href="#title-reviews">Reviews</a>
       </nav>
-      {kind === 'show' && <ShowSeasons key={`${user?.externalId ?? 'guest'}:${id}`} id={id} revision={revision} onChange={actions.refresh} onSignIn={() => actions.open({type:'login'})} />}
-      <FriendsSection
-        key={`friends:${user?.id ?? "guest"}:${kind}:${id}`}
-        film={f}
-        revision={revision}
-        onSignIn={() => actions.open({ type: "login" })}
-      />
+      <div className="fx-cinematic-content">
+      <div className="fx-cinematic-watch">{viewingOptions}</div>
+      <div className="fx-cinematic-main">
+      {kind === 'show' && <ShowSeasons key={`${user?.externalId ?? 'guest'}:${id}`} id={id} previewCount={2} revision={revision} onChange={actions.refresh} onSignIn={() => actions.open({type:'login'})} />}
+      {kind === "movie" && titleFriends}
       <CastSection
         key={`cast:${kind}:${id}`}
         members={credits.data?.cast ?? []}
@@ -635,8 +639,10 @@ export function TitlePage({
         retry={credits.retry}
       />
       <PhotosSection key={`photos:${kind}:${id}`} film={f} />
-      <div className="fx-detail-bottom" id="title-reviews">
-        <section>
+      </div>
+      <div className="fx-detail-bottom fx-cinematic-community">
+        {kind === "show" && titleFriends}
+        <section id="title-reviews" className="fx-title-reviews">
           <h2>Around Flixie</h2>
           {reviews.loading ? (
             <Loading layout="activity" label="Loading public reviews…"/>
@@ -645,7 +651,10 @@ export function TitlePage({
           ) : reviews.data?.length ? (
             reviews.data.map((r) => <ReviewCard key={r.id} review={r} />)
           ) : (
-            <p className="fx-muted fx-rail-copy">No public reviews yet.</p>
+            <>
+              <p className="fx-muted fx-rail-copy">No public reviews yet.</p>
+              {kind === "movie" && <button type="button" className="fx-text-button fx-write-review" onClick={() => actions.open(user ? {type:"log",film:f} : {type:"login"})}>Write a review<ArrowRight size={16} aria-hidden="true"/></button>}
+            </>
           )}
         </section>
         {!user && (
@@ -670,6 +679,7 @@ export function TitlePage({
             </div>
           </aside>
         )}
+      </div>
       </div>
       <DownloadPrompt />
       <section className="fx-related">

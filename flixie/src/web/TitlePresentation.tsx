@@ -14,7 +14,7 @@ export function TitleArtwork({ film }: { film: Film }) {
   if (!src || failed) return null;
   return <picture className="fx-title-artwork" aria-hidden="true">
     <source media="(max-width: 680px), (max-width: 960px) and (max-height: 500px) and (pointer: coarse)" srcSet={imageUrl(path,'w780')}/>
-    <img src={src} loading="lazy" alt="" width={1280} height={720} onError={() => setFailed(true)}/>
+    <img src={src} loading="eager" fetchPriority="high" alt="" width={1280} height={720} onError={() => setFailed(true)}/>
   </picture>;
 }
 

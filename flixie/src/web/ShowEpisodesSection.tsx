@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { useSession } from './auth';
 import { Empty, ErrorState, Loading } from './components';
 import { errorMessage } from './hooks';
@@ -12,6 +12,7 @@ interface Props {
   revision: number;
   onChange: () => void;
   onSignIn: () => void;
+  previewCount?: number;
 }
 
 export default function ShowSeasons(props: Props) {
@@ -20,13 +21,14 @@ export default function ShowSeasons(props: Props) {
   return <SeasonEpisodes key={`${user?.externalId ?? 'guest'}:${user?.id ?? ''}:${props.id}`} {...props}/>;
 }
 
-function SeasonEpisodes({ id, revision, onChange, onSignIn }: Props) {
+function SeasonEpisodes({ id, revision, onChange, onSignIn, previewCount }: Props) {
   const { api, user } = useSession();
   const [seasons, setSeasons] = useState<ShowSeason[]>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const [spoilerChoice, setSpoilerChoice] = useState<EpisodeSpoilerChoice>();
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState('');
@@ -96,6 +98,9 @@ function SeasonEpisodes({ id, revision, onChange, onSignIn }: Props) {
 
   const season = seasons?.find(s => s.number === selected)
     ?? seasons?.find(s => s.number > 0) ?? seasons?.[0];
+  const canExpand = Boolean(previewCount && season && season.episodes.length > previewCount);
+  const episodes = season?.episodes ?? [];
+  const visibleEpisodes = !canExpand || expanded ? episodes : episodes.slice(0, previewCount);
   return <section id="title-episodes" className="fx-show-seasons">
     <h2>Seasons &amp; episodes</h2>
     {!seasons && loading ? <Loading layout="episodes" label="Loading seasons and episodes…"/>
@@ -104,7 +109,7 @@ function SeasonEpisodes({ id, revision, onChange, onSignIn }: Props) {
         {loadError && <ErrorState message={`Episode progress could not be refreshed. ${loadError}`} retry={retry}/>}
         {!season ? <Empty title="Episodes aren’t available yet">Check back when season details are available.</Empty> : <>
           <div className="fx-season-controls">
-            <label>Season<select value={season.number} onChange={event => { setSelected(Number(event.target.value)); setError(''); }}>
+            <label>Season<select value={season.number} onChange={event => { setSelected(Number(event.target.value)); setExpanded(false); setError(''); setStatus(''); }}>
               {seasons?.map(item => <option key={item.id} value={item.number}>
                 {item.number === 0 ? 'Specials' : `Season ${item.number}`} · {item.episodes.length} episodes
               </option>)}
@@ -120,7 +125,7 @@ function SeasonEpisodes({ id, revision, onChange, onSignIn }: Props) {
           {error && <p role="alert" className="fx-form-error">{error}</p>}
           <p className="fx-sr-only" role="status">{status}</p>
           {!season.episodes.length ? <p>No episodes are listed for this season yet.</p>
-            : <ol className="fx-episode-list">{season.episodes.map(episode => {
+            : <ol className="fx-episode-list" id={`title-episode-list-${id}`}>{visibleEpisodes.map(episode => {
               const visible = reveal || episode.watched;
               const released = episodeReleased(episode);
               const src = visible ? imageUrl(episode.still, 'w500') : undefined;
@@ -151,6 +156,12 @@ function SeasonEpisodes({ id, revision, onChange, onSignIn }: Props) {
                 </button>
               </li>;
             })}</ol>}
+          {canExpand && <button type="button" className="fx-text-button fx-all-episodes"
+            aria-expanded={expanded} aria-controls={`title-episode-list-${id}`}
+            onClick={() => setExpanded(value => !value)}>
+            {expanded ? `Show first ${previewCount} episodes` : `View all ${episodes.length} episodes`}
+            <ArrowRight size={16} aria-hidden="true"/>
+          </button>}
         </>}
       </>}
   </section>;
