@@ -292,16 +292,12 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
                       onClick={() => setSelected(selected === key ? null : key)}
                     >
                       <span>{Number(key.slice(8))}</span>
-                      {watches.length > 0 && <span className="fx-calendar-posters" data-count={Math.min(watches.length, 3)} aria-hidden="true">
-                        {watches.slice(0, 3).map(entry => <Poster key={entry.id} film={entry.movie} />)}
+                      {watches.length > 0 && <span className="fx-calendar-artwork" data-count={Math.min(watches.length, 3)}>
+                        <span className="fx-calendar-posters" data-count={Math.min(watches.length, 3)} aria-hidden="true">
+                          {watches.slice(0, 3).map(entry => <Poster key={entry.id} film={entry.movie} />)}
+                        </span>
+                        <small>{watches.length > 1 ? `×${watches.length}` : ""}</small>
                       </span>}
-                      <small>
-                        {watches.length
-                          ? watches.length > 1
-                            ? `×${watches.length}`
-                            : ""
-                          : ""}
-                      </small>
                     </button>
                   ) : (
                     <span

@@ -28,7 +28,7 @@
   min-height: 44px;
 }
 .flixie-web .fx-title-friends {
-  max-width: 52rem;
+  max-width: 44rem;
   container-type: inline-size;
 }
 .flixie-web .fx-friends-heading h2 {
@@ -43,7 +43,15 @@
   color: var(--fx-muted);
 }
 .flixie-web .fx-friend-summary {
-  margin: 24px 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  margin: 20px 0 12px;
+  padding: 18px 20px;
+  background: var(--fx-surface);
+  border-radius: 12px;
 }
 .flixie-web .fx-friend-average {
   display: flex;
@@ -79,8 +87,7 @@
 .flixie-web .fx-friend-counts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
-  margin-top: 12px;
+  gap: 8px 16px;
 }
 .flixie-web .fx-friend-counts:empty { display: none; }
 .flixie-web .fx-friend-counts p {
@@ -95,7 +102,6 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--fx-line);
 }
 .flixie-web .fx-friend-opinions li {
   display: grid;
@@ -103,7 +109,7 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
-  padding: 16px 0;
+  padding: 16px 12px;
 }
 .flixie-web .fx-friend-opinions li + li { border-top: 1px solid var(--fx-line); }
 .flixie-web .fx-friend-opinions .fx-avatar { width: 44px; height: 44px; flex-basis: 44px; }
@@ -133,7 +139,10 @@
   color: var(--fx-purple);
 }
 .flixie-web .fx-friend-rating {
-  font-size: 1.3125rem;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--fx-gold) 10%, var(--fx-surface));
+  font-size: var(--fx-type-subheading);
   color: var(--fx-gold);
   font-weight: 800;
   font-variant-numeric: tabular-nums;

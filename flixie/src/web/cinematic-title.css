@@ -127,7 +127,6 @@
 .flixie-web .fx-cinematic-watch .fx-provider-overview-heading { flex-wrap: wrap; gap: .5rem 1rem; }
 .flixie-web .fx-cinematic-watch :is(.fx-overview-provider-list,.fx-skeleton-providers) { grid-template-columns: minmax(0,1fr); }
 .flixie-web .fx-cinematic-content .fx-title-section { margin-top: 2rem; }
-.flixie-web .fx-cinematic-content .fx-title-friends { max-width: none; }
 .flixie-web .fx-cinematic-content .fx-title-friends .fx-empty { padding: 1.5rem 0; max-width: 52ch; }
 .flixie-web .fx-cinematic-community { display: block; margin-top: 2rem; padding-top: 1.5rem; }
 .flixie-web .fx-cinematic-community .fx-rail-copy { margin-top: 1rem; }

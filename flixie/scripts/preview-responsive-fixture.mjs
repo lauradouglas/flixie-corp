@@ -14,6 +14,7 @@ import {loadView} from './src/views';
 import {pageFromPath} from './src/site';
 import {account,film,plan,diaryEntry} from './src/web/models';
 import {userProfile} from './src/web/userProfiles';
+import {inboxPage} from './src/web/social';
 import {catalogPeople} from './src/peopleCatalog';
 import catalogue from './src/catalog/titles.json';
 import published from './.generated/published-picks.json';
@@ -38,6 +39,7 @@ const activities=movies.slice(0,6).map((f,index)=>({id:'fictional-activity-'+ind
 const season=id=>[1,2].map(number=>({id:number,number,name:'Season '+number,episodes:Array.from({length:4},(_,i)=>({id:number*100+i+1,season:number,number:i+1,name:i?'A very unexpected visitor':'Pilot',overview:'An old friend returns with news that will change everything for the team.',still:'',date:'2025-01-01',runtime:52,watched:i===0}))}));
 const providers=[{id:8,providerName:'Netflix',logoPath:'/t2yyOv40HZeVlLjYsCsPHnWLk4W.jpg'},{id:9,providerName:'Amazon Prime Video',logoPath:'/emthp39XA2YScoYL1p0sdbAH2WA.jpg'}];
 const paidProviders=[{id:2,providerName:'Apple TV Store',logoPath:'/qdEGArH3lKfFnAtYXMkSYk5wxuG.png'},{id:10,providerName:'Amazon Video',logoPath:'/jn6TLbtaTZntTRX9UYucHJvpQx1.png'}];
+const notices=people.map((sender,index)=>({id:'private-invite:fictional-inbox-'+index,userId:me.id,type:index?'MOVIE_WATCH_REQUEST':'FRIEND_REQUEST',data:index?{simplePlanId:'fictional-plan-0'}:{},title:index?'Your next film night is ready':'Friend request',message:'A fictional update with a longer message to check wrapping, actions and complete user borders.',read:index===1,notificationReceived:dates(-1),senderUser:sender}));
 let favouritePeople=[];
 const apiData={
  terms:()=>({accepted:true}),watchlist:()=>empty?[]:titles,watchlistDetails:()=>empty?[]:titles,watchSoon:()=>empty?[]:movies.slice(0,2),diary:()=>empty?[]:params.has('stacked')?stackedDiary:diary,
@@ -46,13 +48,15 @@ const apiData={
  profileFriends:()=>people,friendRequests:()=>[{id:'fictional-request',from:people[1],to:me,status:'PENDING',createdAt:dates(-1)}],searchPeople:()=>people,
  pickerGroups:()=>[{id:'fictional-film-club',name:'The Friday Night Film Club',members:[me,...people]}],
  savedProviders:()=>providers.map(p=>({id:p.id,name:p.providerName})),providerChoices:()=>providers,
- inbox:()=>({items:people.map((sender,index)=>({id:'fictional-inbox-'+index,title:index?'Your next film night is ready':'Friend request',message:'A fictional update with a longer message to check wrapping, actions and complete user borders.',read:index===1,createdAt:dates(-1),sender,destination:{href:'/app/friends',label:'View friend request',native:false}})),unreadCount:1,nextCursor:null}),
+ inbox:()=>inboxPage({items:notices,unreadCount:notices.filter(n=>!n.read).length,nextCursor:null},me.id),
+ setNotificationRead:(_,id,read)=>{const notice=notices.find(n=>n.id===id);if(!notice)throw Error('Unknown fictional notification');notice.read=read;window.responsiveFixture.mutations++;return {id,read};},
+ readAllNotifications:()=>{notices.forEach(notice=>notice.read=true);window.responsiveFixture.mutations++;return {success:true};},
  userProfile:(id)=>profile(id),profileSection:()=>({items:movies.slice(0,3).map(f=>({id:'fictional-post-'+f.id,type:'movie_review',film:f,createdAt:dates(-1),rating:8,title:'A thoughtful film night',body:'A fictional review about the story, characters and why it is worth discussing with friends.',containsSpoilers:false})),nextCursor:null}),
  favouriteRanking:(_,__,kind)=> (kind==='show'?shows:movies.slice(0,6)).map((film,index)=>({id:'fictional-favourite-'+index,rank:index+1,film})),
  favouritePeople:()=>{if(params.has('favouriteError'))throw Error('Your favourite people could not be loaded. Please try again.');return favouritePeople;},setPersonFavourite:(_,__,id,enabled)=>{favouritePeople=enabled?[...favouritePeople,{id}]:favouritePeople.filter(p=>p.id!==id);window.responsiveFixture.mutations++;return favouritePeople;},avatars:()=>Array.from({length:9},(_,i)=>({id:i+1,displayName:'Fictional avatar '+(i+1)})),
  title:(id,kind)=>title(id,kind),publicReviews:()=>people.map((person,index)=>({id:'fictional-public-review-'+index,person,title:'An excellent film to discuss',body:'A fictional public review with enough detail to check the layout at narrow widths and larger text.',containsSpoilers:index===1,rating:8,createdAt:dates(-1)})),
  credits:()=>({cast:catalogPeople.map(({person:p},i)=>({id:p.id,name:p.name,portrait:p.portrait,character:'Example character',order:i})),directors:catalogPeople.slice(0,1).map(p=>({id:p.person.id,name:p.person.name}))}),
- titleFriends:()=>({friends:people.map(person=>({person,rating:8,watched:true,recommends:true})),average:8,watchedCount:2,recommendedCount:2,ratedCount:2}),
+ titleFriends:()=>empty?{friends:[],average:null,watchedCount:0,recommendedCount:0,ratedCount:0}:params.has('noRatings')?{friends:people.map(person=>({person,rating:null,watched:true,recommends:false})),average:null,watchedCount:2,recommendedCount:0,ratedCount:0}:{friends:people.map((person,index)=>({person,rating:index?null:9,watched:!!index,recommends:!index})),average:9,watchedCount:1,recommendedCount:1,ratedCount:1},
  images:()=>movies.slice(0,4).map(f=>({id:String(f.id),path:f.posterPath,kind:'poster',width:1000,height:1500})),
  options:(film,country)=>{if(params.has('optionError'))throw Error('Viewing options could not be loaded. Please try again.');const link=provider=>({...provider,watchUrl:'https://www.themoviedb.org/'+(film.kind==='show'?'tv':'movie')+'/'+film.id+'/watch?locale='+country});return empty?{stream:[],rent:[],buy:[]}:{stream:providers.map(link),rent:paidProviders.map(link),buy:paidProviders.map(link)};},cinemaStatus:()=>null,movieRating:()=>8,showRating:()=>({rating:8,recommendation:'recommend'}),
  seasons:id=>season(id),person:id=>catalogPeople.find(p=>p.person.id===id)?.person??catalogPeople[0].person,personCredits:id=>catalogPeople.find(p=>p.person.id===id)?.credits??catalogPeople[0].credits,
