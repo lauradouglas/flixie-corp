@@ -271,6 +271,7 @@ export function Sheet({
   onKeyDown,
   presentation = "sheet",
   description,
+  headerArtwork,
   dismissible = true,
   className = "",
   mobileFullScreen = false,
@@ -282,6 +283,7 @@ export function Sheet({
   onKeyDown?: KeyboardEventHandler<HTMLDialogElement>;
   presentation?: "sheet" | "modal" | "lightbox";
   description?: ReactNode;
+  headerArtwork?: ReactNode;
   dismissible?: boolean;
   className?: string;
   mobileFullScreen?: boolean;
@@ -330,7 +332,7 @@ export function Sheet({
       aria-describedby={description ? descriptionId : undefined}
     >
       <div className={presentation === "lightbox" ? "fx-lightbox-heading" : presentation === "modal" ? "fx-watch-heading" : "fx-sheet-top"}>
-        {presentation === "modal" && <img className="fx-watch-brand" src="/web/flixie-f.png" alt="" width={36} height={36} />}
+        {presentation === "modal" && (headerArtwork ?? <img className="fx-watch-brand" src="/web/flixie-f.png" alt="" width={36} height={36} />)}
         <div>
           <h2 id={labelId}>{title}</h2>
           {description && <div id={descriptionId}>{description}</div>}

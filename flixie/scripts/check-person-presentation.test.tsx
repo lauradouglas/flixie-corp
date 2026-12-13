@@ -60,7 +60,10 @@ test('read full biography and read less keep one accessible passage with the exa
   try {
     const paragraph = () => t.doc.querySelector('.fx-person-biography p')!;
     const toggle = () => t.doc.querySelector('.fx-person-bio-toggle')!;
-    assert.equal(paragraph().textContent, personBiographyPreview(snapshot.person.biography));
+    const visiblePreview = () => [...paragraph().childNodes].filter(node => !(node instanceof window.HTMLElement && node.hidden)).map(node => node.textContent).join('');
+    assert.equal(paragraph().textContent, snapshot.person.biography);
+    assert.equal(visiblePreview(), personBiographyPreview(snapshot.person.biography));
+    assert.equal(paragraph().querySelector('[hidden]')!.textContent, snapshot.person.biography.slice(personBiographyPreview(snapshot.person.biography).length));
     assert.equal(paragraph().childNodes[0].textContent, personBiographyPreview(snapshot.person.biography, 220));
     assert.equal(toggle().getAttribute('aria-controls'), paragraph().id);
     assert.equal(toggle().getAttribute('aria-expanded'), 'false');
@@ -69,7 +72,8 @@ test('read full biography and read less keep one accessible passage with the exa
     assert.equal(toggle().getAttribute('aria-expanded'), 'true');
     assert.equal(t.doc.querySelectorAll('.fx-person-biography p').length, 1);
     await t.click('.fx-person-bio-toggle');
-    assert.equal(paragraph().textContent, personBiographyPreview(snapshot.person.biography));
+    assert.equal(paragraph().textContent, snapshot.person.biography);
+    assert.equal(visiblePreview(), personBiographyPreview(snapshot.person.biography));
   } finally { await t.close(); }
 });
 

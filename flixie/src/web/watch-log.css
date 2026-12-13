@@ -90,15 +90,6 @@
   .flixie-web .fx-watch-footer .fx-button { flex: 1; padding: 12px; }
   .flixie-web .fx-watch-error { padding: 12px 18px; }
 }
-.flixie-web .fx-watch-rating-option .fx-star-filled {
-  color: var(--fx-gold);
-  background: color-mix(in srgb, var(--fx-gold) 6%, var(--fx-surface));
-}
-.flixie-web .fx-watch-rating-option input:checked + .fx-star-filled {
-  color: var(--fx-gold);
-  background: color-mix(in srgb, var(--fx-gold) 15%, var(--fx-surface));
-  border-color: var(--fx-gold);
-}
 .flixie-web .fx-watch-date-options { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
 .flixie-web .fx-watch-date > span { color: var(--fx-muted); font-size: .875rem; }
 .flixie-web .fx-watch-companions { margin-block: 3px; }

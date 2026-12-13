@@ -15,7 +15,9 @@ Desktop uses a bounded portrait beside the name, facts and biography; phones
 place facts/biography below the portrait/name row. A complete-sentence compact
 preview replaces visual line clipping on narrow containers, and Read full
 biography shows the exact original copy in the same paragraph. Additional
-preview text is a separate non-duplicated span hidden on narrow containers.
+preview text is a separate non-duplicated span hidden on narrow containers. The
+remaining biography is retained once in the same paragraph, hidden until the
+reader expands it, preserving the existing complete-markup regression guarantee.
 Meaningful role/title text remains visible and wraps on phones.
 
 Known for shows three portrait posters at normal phone widths, and reflows to

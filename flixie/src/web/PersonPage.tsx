@@ -34,7 +34,7 @@ function Biography({ person }: { person: Talent }) {
   return <div className="fx-person-biography">
     <h2>Biography</h2>
     {person.biography ? <>
-      <p id={bodyId}>{expanded ? person.biography : <>{compactPreview}<span className="fx-person-bio-detail">{preview.slice(compactPreview.length)}</span></>}</p>
+      <p id={bodyId} className={canExpand && !expanded ? 'fx-person-bio-preview' : undefined}>{expanded ? person.biography : <>{compactPreview}<span className="fx-person-bio-detail">{preview.slice(compactPreview.length)}</span><span hidden>{person.biography.slice(preview.length)}</span></>}</p>
       {canExpand && <button type="button" className="fx-text-button fx-person-bio-toggle" data-mobile-only={!expanded && preview === person.biography} aria-expanded={expanded} aria-controls={bodyId} onClick={() => setExpanded(value => !value)}>{expanded ? 'Read less' : 'Read full biography'}</button>}
     </> : <p className="fx-muted">A biography is not available yet.</p>}
   </div>;
