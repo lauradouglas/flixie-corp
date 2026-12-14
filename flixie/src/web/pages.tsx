@@ -6,7 +6,8 @@ import { InitialTitle } from "./PublicTitleShell";
 import { CastSection, FriendsSection, PhotosSection } from "./TitleSections";
 import { ProviderOverview } from "./ProviderOverview";
 import { DiaryRow, DiaryViews } from "./Diary";
-import { homeSavedFilms } from "./homeSelection";
+import { homeSavedFilms, homeWatchlistPreview } from "./homeSelection";
+import { mergeWatchlistDetails } from './watchlistSelection';
 import TitleFavourite from './TitleFavourite';
 import CommunityRating from './CommunityRating';
 import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './TitlePresentation';
@@ -17,8 +18,10 @@ import {
   ArrowRight,
   BookmarkCheck,
   BookmarkPlus,
+  CalendarDays,
   Check,
   ChevronLeft,
+  ChevronRight,
   Clapperboard,
   Share2,
   Star,
@@ -220,16 +223,34 @@ export function HomePage({
   // Owner-scoped keys still discard responses from a previous account.
   const key = `${user.id}:${revision}`;
   const soon = useLoad(`home-soon:${key}`, () => api.watchSoon());
+  const details = useLoad(`home-details:${key}`, signal => api.watchlistDetails(user.externalId, user.id, signal));
   const diary = useLoad(`home-diary:${key}`, () => api.diary(user.id, true));
   const shows = useLoad(`home-shows:${key}`, () => api.continued(user.id));
   const friends = useLoad(`home-friends:${key}`, () => api.friends(user.id));
   const planFeed = useLoad(`home-plans:${key}`, () => api.plans());
-  const savedPreview = homeSavedFilms(soon.data, library.data),
+  const savedTitles = mergeWatchlistDetails(library.data ?? [], details.data ?? []);
+  const savedPreview = homeSavedFilms(soon.data, savedTitles),
     selected = savedPreview[0]?.film;
-  const shelf = (library.data ?? []).filter(
-    (f) => f.id !== selected?.id || f.kind !== selected?.kind,
-  );
-  const shown = (shelf.length >= 4 ? shelf : (library.data ?? [])).slice(0, 4);
+  const shown = homeWatchlistPreview(soon.data, savedTitles);
+  const savedShelf = useRef<HTMLDivElement>(null);
+  const [shelfEdge, setShelfEdge] = useState({ start: true, end: true });
+  const previewKey = shown.map(({film}) => `${film.kind}:${film.id}`).join(',');
+  function measureShelf() {
+    const node = savedShelf.current;
+    const next = { start: !node || node.scrollLeft <= 2, end: !node || node.scrollLeft + node.clientWidth >= node.scrollWidth - 2 };
+    setShelfEdge(previous => previous.start === next.start && previous.end === next.end ? previous : next);
+  }
+  useEffect(() => {
+    measureShelf();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measureShelf);
+    if (savedShelf.current) observer?.observe(savedShelf.current);
+    window.addEventListener('resize', measureShelf);
+    return () => { observer?.disconnect(); window.removeEventListener('resize', measureShelf); };
+  }, [previewKey]);
+  function scrollSaved(direction: -1 | 1) {
+    const node = savedShelf.current;
+    if (node) node.scrollBy({left: direction * node.clientWidth, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  }
   const plans = (planFeed.data ?? []).filter((p) => p.status !== "cancelled");
   return (
     <>
@@ -281,7 +302,24 @@ export function HomePage({
               <SectionHeading to="/app/watchlist">
                 Waiting in your watchlist
               </SectionHeading>
-              <div className="fx-home-watchlist-preview"><Shelf films={shown} actions={actions} /></div>
+              <div className="fx-home-watchlist-tools">
+                <p className="fx-home-watchlist-order">Watch soon first, then upcoming release dates.</p>
+                {!(shelfEdge.start && shelfEdge.end) && <div className="fx-home-watchlist-controls" role="group" aria-label="Browse saved titles">
+                  <button className="fx-icon-button" aria-label="Previous saved titles" disabled={shelfEdge.start} onClick={()=>scrollSaved(-1)}><ChevronLeft size={20}/></button>
+                  <button className="fx-icon-button" aria-label="Next saved titles" disabled={shelfEdge.end} onClick={()=>scrollSaved(1)}><ChevronRight size={20}/></button>
+                </div>}
+              </div>
+              <div className="fx-home-watchlist-preview">
+                <div className="fx-film-shelf" ref={savedShelf} onScroll={measureShelf} tabIndex={0} role="group" aria-label="Your saved films and TV">
+                  {shown.map(({film, watchSoon, upcomingDate}) => <div key={`${film.kind}:${film.id}`}>
+                    <FilmCard film={film} saved={actions.saved(film)} onSave={actions.save} busy={actions.busyIds.has(`${film.kind}:${film.id}`)}/>
+                    {watchSoon && <p className="fx-home-watchlist-label fx-home-watch-soon"><BookmarkCheck size={14} aria-hidden="true"/><span>Watch soon</span></p>}
+                    {upcomingDate && <p className="fx-home-watchlist-label"><CalendarDays size={14} aria-hidden="true"/><span>Release <time dateTime={upcomingDate}>{new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(`${upcomingDate}T00:00:00Z`))}</time></span></p>}
+                  </div>)}
+                </div>
+              </div>
+              {details.error && <p className="fx-home-watchlist-note" role="alert">Release dates could not be loaded. Your saved titles are still shown. <button className="fx-text-button" onClick={details.retry}>Try release dates again</button></p>}
+              {soon.error && <p className="fx-home-watchlist-note" role="alert">Watch soon picks could not be loaded. <button className="fx-text-button" onClick={soon.retry}>Try Watch soon again</button></p>}
             </section>
           )}
           <div className="fx-home-evening">
