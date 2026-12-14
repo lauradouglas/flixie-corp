@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { act, createElement } from "react";
 import {createRoot} from 'react-dom/client';
 import {JSDOM} from 'jsdom';
-import { homeSavedFilms } from "../src/web/homeSelection";
+import { homeSavedFilms, homeWatchlistPreview, homeWatchlistPreviewLimit } from "../src/web/homeSelection";
 import {
   diaryCalendarDays,
   diaryDateKey,
@@ -22,6 +22,30 @@ import Footer from "../src/components/Footer";
 import { FlixieApi } from "../src/web/api";
 
 const movie = (id: number) => film({ id, title: `Film ${id}` });
+test('Home watchlist shows twelve saved titles with Watch soon first, then nearest upcoming dates, then stable remaining order',()=>{
+  const today=new Date(2026,11,14);
+  const dated=(id:number,date:string,kind:'movie'|'show'='movie')=>film({id,title:`Title ${id}`,releaseDate:date},kind);
+  const saved=[dated(1,'2000-01-01'),dated(2,'2027-08-12'),dated(3,'2026-12-18'),dated(4,'2026-12-15'),dated(5,'2026-12-14'),dated(6,'2026-12-15','show'),dated(7,'invalid'),...Array.from({length:12},(_,index)=>movie(index+10))];
+  const soon=[saved[4],saved[0],movie(999)];
+  const before=JSON.stringify({saved,soon});
+  const result=homeWatchlistPreview(soon,saved,today);
+  assert.equal(result.length,12);assert.equal(homeWatchlistPreviewLimit,12);
+  assert.deepEqual(result.slice(0,7).map(item=>item.film.id),[5,1,4,6,3,2,7]);
+  assert.deepEqual(result.filter(item=>item.watchSoon).map(item=>item.film.id),[5,1]);
+  assert.equal(result[0].upcomingDate,null,'today is not an upcoming calendar date');
+  assert.equal(result[2].upcomingDate,'2026-12-15');
+  assert.equal(JSON.stringify({saved,soon}),before,'selection must not reorder input state');
+});
+test('Home watchlist keeps film/TV identities distinct and ignores removed, duplicate, invalid and missing dates',()=>{
+  const now=new Date(2026,11,14);
+  const saved=[movie(348),film({id:348,title:'Separate TV title',firstAirDate:'2026-12-15'},'show'),film({id:2,releaseDate:'2026-02-30'}),film({id:3,releaseDate:'2026-12-16T00:00:00.000Z'}),film({id:4,releaseDate:'2026-12'}),movie(348)];
+  const selected=homeWatchlistPreview([movie(999),movie(348),movie(348)],saved,now);
+  assert.deepEqual(selected.map(item=>`${item.film.kind}:${item.film.id}`),['movie:348','show:348','movie:3','movie:2','movie:4']);
+  assert.deepEqual(selected.filter(item=>item.upcomingDate).map(item=>item.upcomingDate),['2026-12-15','2026-12-16']);
+  assert.equal(selected.filter(item=>item.watchSoon).length,1);
+  assert.deepEqual(homeWatchlistPreview([movie(999)],[],now),[],'a stale Watch soon response cannot restore a removed saved title');
+  assert.equal(homeWatchlistPreview([], [movie(1)], now).length,1);
+});
 const entry = (id: string, watchedAt: string | null) =>
   ({
     id,

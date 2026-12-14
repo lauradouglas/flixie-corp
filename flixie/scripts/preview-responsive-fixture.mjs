@@ -29,6 +29,10 @@ const people=[{id:'fictional-maya',username:long?'maya_loves_long_films':'maya_c
 const movies=catalogue.titles.filter(f=>f.kind==='movie').slice(0,18).map(f=>film(f));
 const shows=catalogue.titles.filter(f=>f.kind==='show').map(f=>film(f,'show'));
 const titles=[...movies,...shows];
+// Only this explicit fictional scenario substitutes catalogue dates.
+const futureDate=days=>{const date=new Date();date.setDate(date.getDate()+days);return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');};
+const homeTitles=params.has('priority')?titles.map((item,index)=>({...item,releaseDate:index===12?futureDate(7):index===13?futureDate(2):index===14?futureDate(30):'2000-01-01'})):titles;
+let fixtureSaved=[...homeTitles],detailReads=0;
 const title=(id,kind='movie')=>titles.find(f=>f.id===id&&f.kind===kind)??film({...catalogue.titles.find(f=>f.id===id),id,title:kind==='show'?'The Newsroom':'The Lord of the Rings: The Return of the King',genres:['Drama','Science Fiction']},kind);
 const dates=offset=>{const date=new Date();date.setDate(date.getDate()+offset);date.setHours(19,30,0,0);return date.toISOString()};
 const diary=movies.slice(0,8).map((movie,index)=>diaryEntry({id:'fictional-watch-'+index,userId:me.id,movie:movie.raw,watchedAt:dates(-index),rating:9-index%3,notes:'A fictional film night with friends, a favourite scene and plenty to talk about afterwards.',watchedAtCinema:index%2===0,reviews:index===0?[{id:'fictional-review',userId:me.id,watchEntryId:'fictional-watch-0',title:'A film worth revisiting',body:'A fictional review with enough detail to check reading and line wrapping.',containsSpoilers:true}]:[]}));
@@ -42,7 +46,11 @@ const paidProviders=[{id:2,providerName:'Apple TV Store',logoPath:'/qdEGArH3lKfF
 const notices=people.map((sender,index)=>({id:'private-invite:fictional-inbox-'+index,userId:me.id,type:index?'MOVIE_WATCH_REQUEST':'FRIEND_REQUEST',data:index?{simplePlanId:'fictional-plan-0'}:{},title:index?'Your next film night is ready':'Friend request',message:'A fictional update with a longer message to check wrapping, actions and complete user borders.',read:index===1,notificationReceived:dates(-1),senderUser:sender}));
 let favouritePeople=[];
 const apiData={
- terms:()=>({accepted:true}),watchlist:()=>empty?[]:titles,watchlistDetails:()=>empty?[]:titles,watchSoon:()=>empty?[]:movies.slice(0,2),diary:()=>empty?[]:params.has('stacked')?stackedDiary:diary,
+ terms:()=>({accepted:true}),watchlist:()=>empty?[]:params.has('priority')?fixtureSaved.map(item=>({...item,releaseDate:''})):fixtureSaved,
+ watchlistDetails:()=>{if(params.has('dateError')&&detailReads++===0)throw Error('Fictional release metadata unavailable');return empty?[]:fixtureSaved;},
+ watchSoon:()=>empty?[]:params.has('priority')?[homeTitles[7],homeTitles[2]]:movies.slice(0,2),
+ save:(_,item,enabled)=>{fixtureSaved=enabled?[...fixtureSaved.filter(saved=>saved.kind!==item.kind||saved.id!==item.id),item]:fixtureSaved.filter(saved=>saved.kind!==item.kind||saved.id!==item.id);window.responsiveFixture.mutations++;},
+ diary:()=>empty?[]:params.has('stacked')?stackedDiary:diary,
  continued:()=>shows.map(f=>({showId:f.id,title:f.title,posterPath:f.posterPath,watched:3,total:12,last:{season:1,episode:3,title:'The third episode'}})),
  showProgress:()=>({seasons:season(1)}),friends:()=>activities,plans:()=>plans,watchPlan:(_,id)=>plans.find(p=>p.id===id),
  profileFriends:()=>people,friendRequests:()=>[{id:'fictional-request',from:people[1],to:me,status:'PENDING',createdAt:dates(-1)}],searchPeople:()=>people,

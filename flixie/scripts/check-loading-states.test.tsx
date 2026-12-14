@@ -25,12 +25,50 @@ async function setup(){
 }
 const actions={open(){},save:async()=>{},saved:()=>false,busyIds:new Set<string>(),refresh(){},toast(){}};
 
+test('Home renders twelve prioritised saved titles, removes in place and retries only release metadata without restoring removed films',async()=>{
+  const t=await setup();
+  const future=(days:number)=>{const date=new Date();date.setDate(date.getDate()+days);return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');};
+  const details=Array.from({length:14},(_,index)=>film({id:index+1,title:`Saved ${index+1}`,releaseDate:index===13?future(2):index===12?future(7):'2000-01-01'}));
+  let items=details.map(item=>film({id:item.id,title:item.title})),revision=0,fail=false,detailReads=0,otherReads=0;
+  const user=account({id:'fictional-home',externalId:'fictional-home-uid',username:'home'},'fictional-home-uid');
+  const api={watchSoon:async()=>{otherReads++;return [details[11]];},watchlistDetails:async()=>{detailReads++;if(fail)throw Error('Fictional metadata failure');return details;},diary:async()=>{otherReads++;return [];},continued:async()=>[],friends:async()=>[],plans:async()=>[]};
+  const titles=()=>[...t.doc.querySelectorAll('.fx-home-watchlist-preview .fx-film-title')].map(node=>node.textContent);
+  const render=()=>t.render(createElement(runtime.SessionContext.Provider,{value:{api,user}},createElement(runtime.HomePage,{user,library:{data:items,loading:false,error:'',retry(){}},revision,actions:{...actions,saved:()=>true,save:async(item:ReturnType<typeof film>,enabled:boolean)=>{assert.equal(enabled,false);items=items.filter(saved=>saved.id!==item.id);await render();}}})));
+  try{
+    await render();
+    assert.equal(titles().length,12);
+    assert.deepEqual(titles().slice(0,4),['Saved 12','Saved 14','Saved 13','Saved 1']);
+    assert.match(t.doc.querySelector('.fx-home-watchlist-preview')!.textContent!,/Watch soon/);
+    assert.equal(t.doc.querySelectorAll('.fx-home-watchlist-preview time').length,2);
+    const shelf=t.doc.querySelector<HTMLElement>('.fx-home-watchlist-preview .fx-film-shelf')!;
+    Object.defineProperties(shelf,{clientWidth:{configurable:true,value:400},scrollWidth:{configurable:true,value:1600}});
+    shelf.scrollBy=options=>{shelf.scrollLeft=Math.max(0,Math.min(1200,shelf.scrollLeft+Number((options as ScrollToOptions).left)));shelf.dispatchEvent(new t.dom.window.Event('scroll'));};
+    await act(async()=>t.dom.window.dispatchEvent(new t.dom.window.Event('resize')));
+    const previous=()=>t.doc.querySelector<HTMLButtonElement>('button[aria-label="Previous saved titles"]')!,next=()=>t.doc.querySelector<HTMLButtonElement>('button[aria-label="Next saved titles"]')!;
+    assert(previous().disabled);assert(!next().disabled);
+    await act(async()=>next().click());assert.equal(shelf.scrollLeft,400);assert(!previous().disabled);
+    await act(async()=>previous().click());assert.equal(shelf.scrollLeft,0);assert(previous().disabled);
+    await act(async()=>t.doc.querySelector<HTMLButtonElement>('.fx-home-watchlist-preview button[aria-label="Remove Saved 12 from watchlist"]')!.click());
+    assert.equal(titles().length,12);assert(!titles().includes('Saved 12'));
+    assert.deepEqual(titles().slice(0,2),['Saved 14','Saved 13']);
+    fail=true;revision++;await render();
+    assert.equal(titles().length,12);
+    assert.match(t.doc.querySelector('.fx-home-watchlist-note')!.textContent!,/Release dates could not be loaded/);
+    const before=otherReads;fail=false;
+    await act(async()=>[...t.doc.querySelectorAll('button')].find(button=>button.textContent==='Try release dates again')!.click());
+    assert.equal(detailReads,3);assert.equal(otherReads,before);
+    assert.equal(t.doc.querySelector('.fx-home-watchlist-note'),null);
+    assert.deepEqual(titles().slice(0,2),['Saved 14','Saved 13']);
+    assert(!titles().includes('Saved 12'),'stale detail/Watch soon results cannot restore a removed title');
+  }finally{await t.close();}
+});
+
 test('Home reveals independent sections, retries only a failed feed, and discards the previous owner’s replies',async()=>{
   const t=await setup();
   const pending=new Map<string,{resolve:(value:unknown)=>void;reject:(error:Error)=>void}>();
   const calls:Record<string,number>={};
   const request=(key:string)=>{calls[key]=(calls[key]??0)+1;return new Promise((resolve,reject)=>pending.set(key,{resolve,reject}));};
-  const api={watchSoon:()=>request('soon'),diary:(id:string)=>request('diary:'+id),continued:(id:string)=>request('shows:'+id),friends:(id:string)=>request('friends:'+id),plans:()=>request('plans')};
+  const api={watchSoon:()=>request('soon'),watchlistDetails:()=>request('details'),diary:(id:string)=>request('diary:'+id),continued:(id:string)=>request('shows:'+id),friends:(id:string)=>request('friends:'+id),plans:()=>request('plans')};
   const library={data:[film({id:348,title:'Alien'})],loading:false,error:'',retry(){}};
   const render=(id:string)=>t.render(createElement(runtime.SessionContext.Provider,{value:{api}},createElement(runtime.HomePage,{user:account({id,externalId:id,username:id},id),library,actions,revision:0})));
   try{
@@ -47,9 +85,11 @@ test('Home reveals independent sections, retries only a failed feed, and discard
     assert(!t.doc.body.textContent!.includes('Friends’ activity could not be loaded.'));
     await act(async()=>pending.get('diary:alex')!.reject(Error('Unavailable')));
     assert(t.doc.body.textContent!.includes('Your recent film night could not be loaded.'));
-    const stale=pending.get('shows:alex')!;await render('jamie');
+    const stale=pending.get('shows:alex')!,oldDetails=pending.get('details')!;await render('jamie');
     await act(async()=>stale.resolve([{id:1,title:'Previous account show',watched:1,total:2}]));
+    await act(async()=>oldDetails.resolve([film({id:348,title:'Previous account saved title',releaseDate:'2099-01-01'})]));
     assert(!t.doc.body.textContent!.includes('Previous account show'));
+    assert(!t.doc.body.textContent!.includes('Previous account saved title'));
     assert(t.doc.querySelector('.fx-loading-posterRows'));
   }finally{await t.close();}
 });
