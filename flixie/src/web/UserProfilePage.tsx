@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpDown, Check, Image, LockKeyhole, Pencil, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpDown, Check, History, Image, LockKeyhole, Pencil, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { useSession } from './auth';
 import { Avatar, Empty, ErrorState, Link, Loading, Poster, Sheet } from './components';
 import { errorMessage, useLoad } from './hooks';
@@ -12,6 +12,7 @@ import FavouriteSearch from './FavouriteSearch';
 import './favourite-membership.css';
 import { badgeLabels, type ProfilePost, type UserProfile } from './userProfiles';
 import './user-profile.css';
+import './watched.css';
 
 function FavouriteRail({ title, kind, items, onRank, onAdd, onRemove, removing }: {title:string;kind:MediaKind;items:Film[];onRank?:()=>void;onAdd?:()=>void;onRemove?:(film:Film)=>void;removing:string|null}) {
   if(!items.length&&!onAdd)return null;
@@ -82,6 +83,7 @@ export default function UserProfilePage({id='me',revision}:{id?:string;revision:
     <header className="fx-profile-header"><div className="fx-profile-identity"><Avatar large person={profile}/><div><h1>{profile.firstName||profile.username}</h1><p className="fx-muted">@{profile.username}</p><p className="fx-small fx-muted">{profile.createdAt?`Member since ${new Date(profile.createdAt).toLocaleDateString('en-GB',{month:'short',year:'numeric'})}`:''}</p></div></div>
       {self?<div className="fx-profile-actions"><button className="fx-button" onClick={()=>setEditor('profile')}><Pencil size={16}/>Edit profile</button><button className="fx-button" onClick={()=>setEditor('avatar')}><Image size={16}/>Change avatar</button><button className="fx-text-button" onClick={()=>setEditor('border')}><ShieldCheck size={16}/>Avatar border</button></div>:<p className="fx-profile-relationship">{profile.relationship==='friend'?<><Check size={16}/>Friends</>:<><Users size={16}/>Community member</>}</p>}
     </header>
+    {self && <Link to="/app/watchlist?view=watched" className="fx-profile-history"><History size={22} aria-hidden="true"/><span><strong>Watch history</strong><small>{profile.stats ? `${profile.stats.films} ${profile.stats.films === 1 ? 'film' : 'films'} · ${profile.stats.shows} ${profile.stats.shows === 1 ? 'show' : 'shows'}` : 'Your watched films and shows'}</small></span><ArrowRight size={20} aria-hidden="true"/></Link>}
     <div className="fx-profile-badges">{profile.profileBadges.filter(key=>badgeLabels[key]&&key!=='BORDER_CHRISTMAS_LIGHTS').map(key=><button type="button" key={key} onClick={()=>setBadge(key)}>{badgeLabels[key]}</button>)}</div>
     {profile.bio&&<p className="fx-profile-bio">{profile.bio}</p>}
     {self&&<p className="fx-profile-privacy"><LockKeyhole size={15}/>{profile.sharing?'Your reviews are shared with the community.':'Your activity and reviews are shared with friends.'} Sharing settings are managed in the app.</p>}

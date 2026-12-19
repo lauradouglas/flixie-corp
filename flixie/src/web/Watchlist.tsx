@@ -1,4 +1,4 @@
-import {useId, useState, type ChangeEvent} from 'react';
+import {useEffect, useId, useState, type ChangeEvent} from 'react';
 import {Search, SlidersHorizontal, X} from 'lucide-react';
 import {useSession} from './auth';
 import {Empty, ErrorState, FilmCard, Loading} from './components';
@@ -7,17 +7,38 @@ import type {Film} from './models';
 import type {PageActions} from './pages';
 import {defaultWatchlistFilters, mergeWatchlistDetails, selectWatchlist, watchlistFilterCount, watchlistOptions, watchlistSorts, type WatchlistFilters} from './watchlistSelection';
 import './watchlist.css';
+import WatchedPage from './Watched';
+import {navigate} from './routing';
 
 interface Props {
   library: {data?: Film[]; loading: boolean; error: string; retry: () => void};
   actions: PageActions;
   revision?: number;
+  showWatched?: boolean;
 }
 export default function WatchlistPage(props: Props) {
   const {user} = useSession();
   return <WatchlistContent key={`${user?.externalId ?? 'guest'}:${user?.id ?? ''}`} {...props}/>;
 }
-function WatchlistContent({library, actions, revision = 0}: Props) {
+function WatchlistContent(props: Props) {
+  const [watched, setWatched] = useState(props.showWatched ?? new URLSearchParams(window.location.search).get('view') === 'watched');
+  const [historyMounted, setHistoryMounted] = useState(watched);
+  useEffect(() => {if (props.showWatched !== undefined) setWatched(props.showWatched);}, [props.showWatched]);
+  function changeView(value: boolean) {
+    setWatched(value);
+    if (value) setHistoryMounted(true);
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set('view', 'watched'); else url.searchParams.delete('view');
+    navigate(url.pathname + url.search, true);
+  }
+  return <section aria-label="Your library">
+    <h1 className="fx-sr-only">{watched ? 'Watched' : 'Watchlist'}</h1>
+    <div className="fx-library-switch" role="group" aria-label="Library view"><button type="button" aria-pressed={!watched} onClick={() => changeView(false)}>Watchlist</button><button type="button" aria-pressed={watched} onClick={() => changeView(true)}>Watched</button></div>
+    <div className="fx-library-view" hidden={watched}><SavedWatchlist {...props}/></div>
+    {(historyMounted || watched) && <div className="fx-library-view" hidden={!watched}><WatchedPage actions={props.actions} revision={props.revision ?? 0}/></div>}
+  </section>;
+}
+function SavedWatchlist({library, actions, revision = 0}: Props) {
   const {api, user} = useSession();
   const [filters, setFilters] = useState<WatchlistFilters>(defaultWatchlistFilters);
   const [expanded, setExpanded] = useState(false);
@@ -33,9 +54,8 @@ function WatchlistContent({library, actions, revision = 0}: Props) {
     return (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setFilters(value => ({...value, [key]: event.target.value}));
   }
   function clear() { setFilters({...defaultWatchlistFilters}); }
-  return <section className="fx-watchlist-page" aria-labelledby="watchlist-heading">
+  return <section className="fx-watchlist-page" aria-label="Watchlist">
     <div className="fx-welcome">
-      <div><h1 id="watchlist-heading">Your watchlist</h1><p>Good films, ready when you are.</p></div>
       <button type="button" className="fx-button fx-soft" onClick={() => actions.open({type:'picker'})}>Help me choose</button>
     </div>
     {library.loading ? <Loading layout="collection" label="Loading your watchlist…"/> : library.error ? <ErrorState message={library.error} retry={library.retry}/> : items.length ? <>
