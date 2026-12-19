@@ -316,30 +316,30 @@
       "navigation-active": {
         "role": "neutral",
         "displayName": "Active Navigation",
-        "canonical": "light-dark(#e8ddff, #302743)",
+        "canonical": "light-dark(#eee7f6, #292b3e)",
         "tonalRamp": [
-          "oklch(15.00% 0.04721 300.22)",
-          "oklch(26.43% 0.04721 300.22)",
-          "oklch(37.86% 0.04721 300.22)",
-          "oklch(49.29% 0.04721 300.22)",
-          "oklch(60.71% 0.04721 300.22)",
-          "oklch(72.14% 0.04721 300.22)",
-          "oklch(83.57% 0.04721 300.22)",
-          "oklch(95.00% 0.04721 300.22)"
+          "oklch(15.00% 0.02134 306.83)",
+          "oklch(26.43% 0.02134 306.83)",
+          "oklch(37.86% 0.02134 306.83)",
+          "oklch(49.29% 0.02134 306.83)",
+          "oklch(60.71% 0.02134 306.83)",
+          "oklch(72.14% 0.02134 306.83)",
+          "oklch(83.57% 0.02134 306.83)",
+          "oklch(95.00% 0.02134 306.83)"
         ],
         "themeValues": {
-          "light": "#e8ddff",
-          "dark": "#302743"
+          "light": "#eee7f6",
+          "dark": "#292b3e"
         },
         "darkTonalRamp": [
-          "oklch(15.00% 0.05091 298.02)",
-          "oklch(26.43% 0.05091 298.02)",
-          "oklch(37.86% 0.05091 298.02)",
-          "oklch(49.29% 0.05091 298.02)",
-          "oklch(60.71% 0.05091 298.02)",
-          "oklch(72.14% 0.05091 298.02)",
-          "oklch(83.57% 0.05091 298.02)",
-          "oklch(95.00% 0.05091 298.02)"
+          "oklch(15.00% 0.03460 279.40)",
+          "oklch(26.43% 0.03460 279.40)",
+          "oklch(37.86% 0.03460 279.40)",
+          "oklch(49.29% 0.03460 279.40)",
+          "oklch(60.71% 0.03460 279.40)",
+          "oklch(72.14% 0.03460 279.40)",
+          "oklch(83.57% 0.03460 279.40)",
+          "oklch(95.00% 0.03460 279.40)"
         ]
       },
       "picker-ground": {
@@ -2853,6 +2853,24 @@
           "No native app button, API, auth, stored-state or navigation change",
           "No physical-device claim"
         ]
+      },
+      "navigationHighlight": {
+        "brief": ".impeccable/navigation-highlight-brief.md",
+        "authority": "The user requested a different Home/sidebar highlight and clarified the secondary buttons already selected: the Solid neutral style.",
+        "sources": [
+          "src/theme.css --fx-lift/--fx-ink",
+          "src/web/web.css .fx-nav-button[aria-current=\"page\"]",
+          "src/web/production.css .fx-nav-button.fx-current",
+          "src/web/mobile-navigation.css .fx-mobile-tab[aria-current=page]"
+        ],
+        "currentState": {
+          "backgroundToken": "{colors.fx-lift}",
+          "inkToken": "{colors.fx-ink}",
+          "sidebarSpecimen": "navigation-item-current",
+          "phoneSpecimen": "mobile-tab-current"
+        },
+        "preserved": "Existing geometry, typography, counts, aria-current semantics, focus, routing, responsive topology, primary actions, public-header marker, profile outline and semantic colours.",
+        "documentationPass": "Scoped source/token/specimen reconciliation and JSON/YAML parsing only; no runtime, capture, detector, regression, build or release verification by documenter."
       }
     },
     "notCanonized": [
@@ -2941,10 +2959,10 @@
     {
       "name": "Current Navigation Item",
       "kind": "nav",
-      "refersTo": "navigation-item",
-      "description": "Wider signed-in sidebar item; the selected phone shell uses the separate five-tab navigation specimen.",
-      "html": "<nav aria-label=\"Main navigation\"><a class=\"ds-navigation ds-current\" href=\"/app\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z\"/><path d=\"M9 21v-9h6v9\"/></svg>Home</a></nav>",
-      "css": ".ds-navigation{font-family:FlixieManrope,Arial,sans-serif;display:flex;align-items:center;gap:11px;width:100%;box-sizing:border-box;padding:11px 12px;border-radius:9px;color:var(--fx-muted,light-dark(#62566f,#b7c2d0));font-size:var(--fx-type-label,.875rem);font-weight:650;line-height:1.5;text-decoration:none}.ds-navigation.ds-current{background:light-dark(#e8ddff,#302743);color:var(--fx-purple,light-dark(#6534b8,#b9a0ff))}.ds-navigation:hover{color:var(--fx-purple,light-dark(#6534b8,#b9a0ff))}.ds-navigation:focus-visible{outline:3px solid var(--fx-purple,light-dark(#6534b8,#b9a0ff));outline-offset:3px}"
+      "refersTo": "navigation-item-current",
+      "description": "Wider signed-in sidebar item with the user-approved Solid neutral lifted fill and ink for the current destination; existing shape and type remain. The selected phone shell uses the separate five-tab navigation specimen.",
+      "html": "<nav aria-label=\"Main navigation\"><a class=\"ds-navigation ds-current\" href=\"/app\" aria-current=\"page\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z\"/><path d=\"M9 21v-9h6v9\"/></svg>Home</a></nav>",
+      "css": ".ds-navigation{font-family:FlixieManrope,Arial,sans-serif;display:flex;align-items:center;gap:11px;width:100%;box-sizing:border-box;padding:11px 12px;border-radius:9px;color:var(--fx-muted,light-dark(#62566f,#b7c2d0));font-size:var(--fx-type-label,.875rem);font-weight:650;line-height:1.5;text-decoration:none}.ds-navigation[aria-current=page]{background:var(--fx-lift,light-dark(#eee7f6,#292b3e));color:var(--fx-ink,light-dark(#261735,#f5f7fa))}.ds-navigation:not([aria-current=page]):hover{color:var(--fx-purple,light-dark(#6534b8,#b9a0ff))}.ds-navigation:focus-visible{outline:3px solid var(--fx-purple,light-dark(#6534b8,#b9a0ff));outline-offset:3px}"
     },
     {
       "name": "Selected Choice",
@@ -3074,9 +3092,9 @@
       "name": "Selected Mobile Bottom Navigation",
       "kind": "nav",
       "refersTo": "mobile-tab-current",
-      "description": "Static five-tab specimen of the user-selected signed-in phone topology. Runtime fixes it to the bottom only at the recorded viewport selector, measures its height for clearance and keeps own profile/search/inbox in header. Links are real destinations.",
+      "description": "Static five-tab specimen of the user-selected signed-in phone topology, with the current tab sharing the sidebar's Solid neutral lifted fill and ink. Runtime fixes it to the bottom only at the recorded viewport selector, measures its height for clearance and keeps own profile/search/inbox in header. Links are real destinations.",
       "html": "<nav class=\"ds-bottom-tabs\" aria-label=\"Main navigation\"><a class=\"ds-bottom-tab\" href=\"/app\" aria-current=\"page\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></svg><span>Home</span></a><a class=\"ds-bottom-tab\" href=\"/app/watchlist\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z\"/></svg><span>Watchlist</span></a><a class=\"ds-bottom-tab\" href=\"/app/diary\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/></svg><span>Diary</span></a><a class=\"ds-bottom-tab\" href=\"/app/friends\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/></svg><span>Friends</span></a><a class=\"ds-bottom-tab\" href=\"/app/plans\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"M8 14h.01\"/><path d=\"M12 14h.01\"/><path d=\"M16 14h.01\"/><path d=\"M8 18h.01\"/><path d=\"M12 18h.01\"/><path d=\"M16 18h.01\"/></svg><span>Plans</span></a></nav>",
-      "css": ".ds-bottom-tabs{font-family:FlixieManrope,Arial,sans-serif;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:5px 4px 8px;background:var(--fx-surface,light-dark(#fff,#1e1f30));border-top:1px solid var(--fx-line,light-dark(#dbd1e7,#3e4058))}.ds-bottom-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:54px;padding:5px 2px;border-radius:8px;text-align:center;text-decoration:none;color:var(--fx-muted,light-dark(#62566f,#b7c2d0));font-size:.75rem;font-weight:650;line-height:1.5;overflow-wrap:anywhere}.ds-bottom-tab svg{flex:none}.ds-bottom-tab[aria-current=page]{background:var(--fx-lift,light-dark(#eee7f6,#292b3e));color:var(--fx-purple,light-dark(#6534b8,#b9a0ff))}.ds-bottom-tab:hover{background:var(--fx-lift,light-dark(#eee7f6,#292b3e))}.ds-bottom-tab:focus-visible{outline:3px solid var(--fx-purple,light-dark(#6534b8,#b9a0ff));outline-offset:-3px}.ds-bottom-tab:active{filter:brightness(.95)}"
+      "css": ".ds-bottom-tabs{font-family:FlixieManrope,Arial,sans-serif;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:5px 4px 8px;background:var(--fx-surface,light-dark(#fff,#1e1f30));border-top:1px solid var(--fx-line,light-dark(#dbd1e7,#3e4058))}.ds-bottom-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:54px;padding:5px 2px;border-radius:8px;text-align:center;text-decoration:none;color:var(--fx-muted,light-dark(#62566f,#b7c2d0));font-size:.75rem;font-weight:650;line-height:1.5;overflow-wrap:anywhere}.ds-bottom-tab svg{flex:none}.ds-bottom-tab[aria-current=page]{background:var(--fx-lift,light-dark(#eee7f6,#292b3e));color:var(--fx-ink,light-dark(#261735,#f5f7fa))}.ds-bottom-tab:hover{background:var(--fx-lift,light-dark(#eee7f6,#292b3e))}.ds-bottom-tab:focus-visible{outline:3px solid var(--fx-purple,light-dark(#6534b8,#b9a0ff));outline-offset:-3px}.ds-bottom-tab:active{filter:brightness(.95)}"
     },
     {
       "name": "Header Inbox Bell",
@@ -3113,7 +3131,7 @@
   ],
   "narrative": {
     "northStar": "Flixie's existing app identity",
-    "overview": "This document records the connected browser implementation in `src/web/`, the public catalogue in `src/components/CatalogView.tsx`, the shared mobile app prompt and the shared website footer. It extends the approved Flixie concept with the existing account and backend. The white/purple wordmark, bundled Manrope, official Pip and F assets, full portrait film artwork and each person's own badge border remain the visual authority.\n\nCompact navigation and tonal lavender or navy surfaces keep personal films and actions easy to scan. Film artwork carries the visual interest; purple marks actions and selected states. Desktop can show personal film, television, friend and plan information in parallel; smaller containers reflow the same content. Public pages distinguish title information, rating sources and deliberately public reviews from personal account content.\n\nThis is a scoped browser system. The pre-existing marketing pages and their Inter/Space Grotesk styles remain separate; the approved shared footer brings the same Manrope navigation, support/legal and store destinations to marketing, catalogue, public detail, sign-in and signed-in shells. Corporate pages retain their marketing footer palette; inside the connected browser shell the footer follows the existing app light/dark roles. Browser dimensions here do not replace native Flutter tokens. Product scope and release dependencies live in `PRODUCT.md` and `docs/web-app.md`; surface composition stays in `.impeccable/web-app-brief.md` and `.impeccable/home-footer-brief.md`.\n\n\n\n15November2026: the user explicitly extends the app palette to corporate pages and footer; prior fixed marketing-colour scope is superseded for colours only. Existing corporate typography/layout/content and routes remain.",
+    "overview": "This document records the connected browser implementation in `src/web/`, the public catalogue in `src/components/CatalogView.tsx`, the shared mobile app prompt and the shared website footer. It extends the approved Flixie concept with the existing account and backend. The white/purple wordmark, bundled Manrope, official Pip and F assets, full portrait film artwork and each person's own badge border remain the visual authority.\n\nCompact navigation and tonal lavender or navy surfaces keep personal films and actions easy to scan. Film artwork carries the visual interest; purple marks primary actions and selected choices, while current member navigation uses the Solid neutral lifted surface and ink. Desktop can show personal film, television, friend and plan information in parallel; smaller containers reflow the same content. Public pages distinguish title information, rating sources and deliberately public reviews from personal account content.\n\nThis is a scoped browser system. The pre-existing marketing pages and their Inter/Space Grotesk styles remain separate; the approved shared footer brings the same Manrope navigation, support/legal and store destinations to marketing, catalogue, public detail, sign-in and signed-in shells. Corporate pages retain their marketing footer palette; inside the connected browser shell the footer follows the existing app light/dark roles. Browser dimensions here do not replace native Flutter tokens. Product scope and release dependencies live in `PRODUCT.md` and `docs/web-app.md`; surface composition stays in `.impeccable/web-app-brief.md` and `.impeccable/home-footer-brief.md`.\n\n\n\n15November2026: the user explicitly extends the app palette to corporate pages and footer; prior fixed marketing-colour scope is superseded for colours only. Existing corporate typography/layout/content and routes remain.",
     "keyCharacteristics": [
       "White flix / purple ie in one shared artwork on dark chrome; the latest website instruction aligns visible letter bottoms and uses one font, weight and size.",
       "Bundled Manrope, strong title weights and readable body copy.",

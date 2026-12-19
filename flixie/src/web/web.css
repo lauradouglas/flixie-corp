@@ -249,8 +249,8 @@
   font-weight: 650;
 }
 .flixie-web .fx-nav-button[aria-current="page"] {
-  background: light-dark(#e8ddff, #302743);
-  color: var(--fx-purple);
+  background: var(--fx-lift);
+  color: var(--fx-ink);
 }
 .flixie-web .fx-nav-button .fx-count {
   margin-left: 0;

@@ -70,8 +70,8 @@
   outline-offset: 3px;
 }
 .flixie-web .fx-nav-button.fx-current {
-  background: light-dark(#e8ddff, #302743);
-  color: var(--fx-purple);
+  background: var(--fx-lift);
+  color: var(--fx-ink);
 }
 .flixie-web .fx-footer {
   max-width: 1920px;
