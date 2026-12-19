@@ -49,7 +49,7 @@ import { InitialPerson } from "./personContext";
 import MobileAppPrompt from "./MobileAppPrompt";
 import { renderHead } from "../seo";
 import { pageFromPath } from "../site";
-import NotificationsPage, { NotificationBell } from './Notifications';
+import NotificationsPage, { NotificationBell, NotificationPanel } from './Notifications';
 import MobileNavigation, { appNavigation, activeNavigation } from "./MobileNavigation";
 import PublicBrowseHeader from './PublicBrowseHeader';
 import PublicHomePage,{PublicHomeShell} from './PublicHome';
@@ -86,6 +86,30 @@ export function ConnectedApp() {
     [query, setQuery] = useState(""),
     [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [wideNotifications, setWideNotifications] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 641px)').matches);
+  const [notificationOwner, setNotificationOwner] = useState<string | null>(null);
+  const [notificationRevision, setNotificationRevision] = useState(0);
+  const notificationPath = window.location.pathname + window.location.search;
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia('(min-width: 641px)');
+    const update = () => setWideNotifications(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  useEffect(() => { setNotificationOwner(null); }, [notificationPath, user?.id]);
+  useEffect(() => {
+    if (!wideNotifications && notificationOwner === user?.id) {
+      setNotificationOwner(null);
+      navigate('/app/notifications');
+    }
+  }, [wideNotifications, notificationOwner, user?.id]);
+  const notificationsOpen = !!user && wideNotifications && (notificationOwner === user.id || route.page === 'notifications');
+  const refreshNotifications = () => setNotificationRevision(value => value + 1);
+  function closeNotifications() {
+    setNotificationOwner(null);
+    if (route.page === 'notifications') navigate('/app', true);
+  }
   const memberHeader = useRef<HTMLElement>(null);
   const [headerHeight, setHeaderHeight] = useState(84);
   useLayoutEffect(() => {
@@ -261,7 +285,9 @@ export function ConnectedApp() {
       case "user-profile":
         return <UserProfilePage key={`${user.id}:${route.id}`} id={route.id} revision={revision}/>;
       case "notifications":
-        return <NotificationsPage key={user.id} revision={revision} onChanged={refresh}/>;
+        if (!wideNotifications) return <NotificationsPage key={user.id} revision={revision} onChanged={refreshNotifications}/>;
+        // A direct inbox link on a wide screen opens over Home.
+        return <HomePage user={user} library={library} actions={actions} revision={revision}/>;
       case "plans":
         return (
           <PlansPage owner={user.id} revision={revision} actions={actions} planId={route.page === "plans" ? route.planId : undefined} />
@@ -315,7 +341,7 @@ export function ConnectedApp() {
               >
                 <LogOut size={18} />
               </button>
-              <NotificationBell key={user.id} revision={revision} current={route.page === "notifications"}/>
+              <NotificationBell key={user.id} revision={revision + notificationRevision} current={route.page === "notifications"} expanded={notificationsOpen} onOpen={wideNotifications ? () => setNotificationOwner(user.id) : undefined}/>
               <Link to="/app/profile" className="fx-header-profile" aria-label="Your profile" aria-current={activePage === "profile" ? "page" : undefined}><Avatar person={user}/></Link>
             </>
           ) : (
@@ -422,6 +448,7 @@ export function ConnectedApp() {
         </div>
       </div>
       {!user && <><Footer year={new Date().getFullYear()} compact /><WebsiteAnalyticsChoice page={pageFromPath(window.location.pathname)} inline/></>}
+      {notificationsOpen && <NotificationPanel key={user.id} revision={revision} onChanged={refreshNotifications} onClose={closeNotifications} onNavigate={() => setNotificationOwner(null)}/>}
       {action?.type === "terms" && user && (
         <TermsSheet
           version={action.version}
