@@ -562,3 +562,12 @@ The production release uses the existing checked PR/Azure workflow and exact
 release-marker verification, with deployment notifications disabled. This scope
 does not release native apps or backend changes. Preparation and evidence:
 `docs/website-release-2026-12-19.md` and the conversation's release receipt.
+
+## Solid neutral navigation highlight —19December2026
+
+The user asks to replace the purple selected Home highlight in the signed-in
+website sidebar and clarifies that it should match the secondary buttons just
+changed. Current sidebar links and their responsive phone tabs therefore share
+the approved Solid neutral lifted fill and primary ink. Existing current-page
+semantics, navigation structure and component geometry remain with their owners.
+This is a website refinement separate from the completed native TestFlight210.
