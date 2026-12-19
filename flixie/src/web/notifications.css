@@ -1,0 +1,64 @@
+/* The member inbox is a right-side panel from tablet widths upward. */
+.flixie-web .fx-notification-panel {
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(30rem, calc(100% - 32px));
+  max-width: calc(100% - 32px);
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  border-radius: 0;
+  overflow: hidden;
+  box-shadow: -16px 0 48px #0004;
+}
+.flixie-web .fx-notification-panel[open] { display: flex; flex-direction: column; }
+.flixie-web .fx-notification-panel::backdrop { background: #09091466; }
+.flixie-web .fx-notification-panel .fx-sheet-top {
+  position: static;
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: max(20px, env(safe-area-inset-top)) 20px 16px;
+  border-bottom: 0;
+}
+.flixie-web .fx-notification-panel .fx-sheet-top h2 { font-size: 1.375rem; }
+.flixie-web .fx-notification-bell[aria-expanded=true] { background: var(--fx-lift); color: var(--fx-purple); }
+.flixie-web .fx-notifications { min-width: 0; max-width: 48rem; }
+.flixie-web .fx-notifications-in-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.flixie-web .fx-notifications-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding-bottom: 12px; border-bottom: 1px solid var(--fx-line); }
+.flixie-web .fx-notifications-in-panel .fx-notifications-toolbar { padding: 0 20px 12px; flex: none; }
+.flixie-web .fx-notifications-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; flex: 1; }
+.flixie-web .fx-notifications-filters button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--fx-muted); font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer; }
+.flixie-web .fx-notifications-filters button[aria-pressed=true] { background: var(--fx-lift); color: var(--fx-purple); }
+.flixie-web .fx-notifications-filters button span { font-size: .75rem; font-variant-numeric: tabular-nums; }
+.flixie-web .fx-notifications-read-all { flex-basis: 100%; }
+.flixie-web .fx-notifications-read-all .fx-text-button { font-size: .875rem; min-height: 44px; padding: 8px 0; }
+.flixie-web .fx-notifications-scroll { min-height: 0; }
+.flixie-web .fx-notifications-in-panel .fx-notifications-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); scrollbar-color: var(--fx-line) var(--fx-surface); }
+.flixie-web .fx-notifications-list { margin: 0; padding: 0; list-style: none; }
+.flixie-web .fx-notifications-list > li { display: flex; align-items: flex-start; gap: 14px; padding: 18px 4px; }
+.flixie-web .fx-notifications-list > li + li { border-top: 1px solid var(--fx-line); }
+.flixie-web .fx-notifications-in-panel .fx-notifications-list > li { padding: 18px 20px; }
+.flixie-web .fx-notifications-list > li[data-unread=true] { background: color-mix(in srgb, var(--fx-purple) 5%, var(--fx-surface)); }
+.flixie-web .fx-notifications-list > li > :is(.fx-avatar, img) { flex: none; margin-top: 3px; }
+.flixie-web .fx-notifications-copy { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.flixie-web .fx-notifications-copy :is(h2, h3) { margin: 0; color: var(--fx-ink); font-size: .875rem; font-weight: 750; line-height: 1.5; }
+.flixie-web .fx-notifications-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--fx-purple); margin: 0 0 1px 8px; }
+.flixie-web .fx-notifications-copy .fx-notifications-sender { margin: 2px 0 7px; font-size: .75rem; line-height: 1.5; color: var(--fx-muted); }
+.flixie-web .fx-notifications-copy .fx-notifications-message { margin: 5px 0 8px; font-size: .875rem; line-height: 1.5; color: var(--fx-ink); }
+.flixie-web .fx-notifications-copy time { display: block; font-size: .75rem; line-height: 1.5; color: var(--fx-muted); font-variant-numeric: tabular-nums; }
+.flixie-web .fx-notifications-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
+.flixie-web .fx-notifications-actions .fx-text-button { font-size: .875rem; padding: 6px 0; min-height: 44px; }
+.flixie-web .fx-notifications-read { color: var(--fx-muted); }
+.flixie-web .fx-notifications-read[aria-pressed=true] { color: var(--fx-purple); }
+.flixie-web .fx-notifications-more { display: flex; margin: 16px auto 24px; max-width: calc(100% - 40px); }
+.flixie-web .fx-notifications-in-panel :is(.fx-error, .fx-empty) { margin: 20px; }
+.flixie-web .fx-notifications :is(.fx-error, .fx-empty) p { font-size: .875rem; line-height: 1.5; }
+@media (hover: hover) {
+  .flixie-web .fx-notifications-filters button:hover { background: var(--fx-lift); color: var(--fx-ink); }
+  .flixie-web .fx-notifications-read:hover { background: var(--fx-lift); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flixie-web .fx-notification-panel[open] { animation: fx-inbox-enter 180ms cubic-bezier(.16, 1, .3, 1); }
+  @keyframes fx-inbox-enter { from { transform: translateX(32px); opacity: .65; } to { transform: translateX(0); opacity: 1; } }
+}
