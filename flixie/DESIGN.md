@@ -26,7 +26,7 @@ colors:
   fx-gold: "light-dark(#8c630e, #ffc857)"
   fx-mint: "light-dark(#207568, #95e3d7)"
   sidebar-ground: "light-dark(#f9f6fe, #181925)"
-  navigation-active: "light-dark(#e8ddff, #302743)"
+  navigation-active: "light-dark(#eee7f6, #292b3e)"
   picker-ground: "light-dark(#e8ddff, #292239)"
   chrome-bg: "#10111b"
   chrome-surface: "#1e1f30"
@@ -310,6 +310,12 @@ components:
     rounded: "{rounded.control}"
     padding: "11px 12px"
     width: "100%"
+  navigation-item-current:
+    backgroundColor: "{colors.navigation-active}"
+    textColor: "{colors.fx-ink}"
+    rounded: "{rounded.control}"
+    padding: "11px 12px"
+    width: "100%"
   mobile-tab:
     textColor: "{colors.fx-muted}"
     typography: "{typography.mobile-tab-label}"
@@ -317,7 +323,7 @@ components:
     padding: "5px 2px"
   mobile-tab-current:
     backgroundColor: "{colors.fx-lift}"
-    textColor: "{colors.fx-purple}"
+    textColor: "{colors.fx-ink}"
     typography: "{typography.mobile-tab-label}"
     rounded: "{rounded.field}"
     padding: "5px 2px"
@@ -425,7 +431,7 @@ components:
 
 This document records the connected browser implementation in `src/web/`, the public catalogue in `src/components/CatalogView.tsx`, the shared mobile app prompt and the shared website footer. It extends the approved Flixie concept with the existing account and backend. The white/purple wordmark, bundled Manrope, official Pip and F assets, full portrait film artwork and each person's own badge border remain the visual authority.
 
-Compact navigation and tonal lavender or navy surfaces keep personal films and actions easy to scan. Film artwork carries the visual interest; purple marks actions and selected states. Desktop can show personal film, television, friend and plan information in parallel; smaller containers reflow the same content. Public pages distinguish title information, rating sources and deliberately public reviews from personal account content.
+Compact navigation and tonal lavender or navy surfaces keep personal films and actions easy to scan. Film artwork carries the visual interest; purple marks primary actions and selected choices, while current member navigation uses the Solid neutral lifted surface and ink. Desktop can show personal film, television, friend and plan information in parallel; smaller containers reflow the same content. Public pages distinguish title information, rating sources and deliberately public reviews from personal account content.
 
 This is a scoped browser system. The pre-existing marketing pages and their Inter/Space Grotesk styles remain separate; the approved shared footer brings the same Manrope navigation, support/legal and store destinations to marketing, catalogue, public detail, sign-in and signed-in shells. Corporate pages retain their marketing footer palette; inside the connected browser shell the footer follows the existing app light/dark roles. Browser dimensions here do not replace native Flutter tokens. Product scope and release dependencies live in `PRODUCT.md` and `docs/web-app.md`; surface composition stays in `.impeccable/web-app-brief.md` and `.impeccable/home-footer-brief.md`.
 
@@ -476,7 +482,7 @@ The existing purple identity sits on paired lavender and navy grounds. Frontmatt
 ### Primary
 
 - **Flixie Brand Purple** (`fx-brand`): fixed primary action fill, saved poster control and the purple part of the wordmark.
-- **Readable Purple** (`fx-purple`): selected choices, active navigation, text actions, focus and TV progress. It adapts to the surrounding content palette rather than using the fixed brand fill for every role.
+- **Readable Purple** (`fx-purple`): selected choices, text actions, focus and TV progress. It adapts to the surrounding content palette rather than using the fixed brand fill for every role.
 - **Chrome Lavender** (`chrome-focus`): search focus, the public header’s active marker and text actions against persistent dark chrome.
 - **Public Header Sign-in Lavender** (`public-header-sign-in`): the approved Sign in text against dark public-header chrome only. It is a local component role, not an additional global accent palette.
 
@@ -493,7 +499,8 @@ The eight mood-icon roles are intentional paired accents, confined to the first 
 - **Page Ground / Surface / Lifted Surface** (`fx-bg`, `fx-surface`, `fx-lift`): canvas, contained content and soft controls respectively.
 - **Secondary Hover** (`fx-secondary-hover`): paired hover fill for generic solid neutral secondary buttons only; their resting fill uses `fx-lift`.
 - **Ink / Muted Ink / Line** (`fx-ink`, `fx-muted`, `fx-line`): meaningful content, secondary metadata and restrained separators.
-- **Sidebar Ground / Active Navigation / Picker Ground**: related but distinct paired fills for navigation and the Pip picker panel.
+- **Sidebar Ground / Picker Ground** (`sidebar-ground`, `picker-ground`): paired fills for the wider navigation ground and the Pip picker panel.
+- **Active Member Navigation** (`navigation-active`): the same lifted neutral fill as `fx-lift`, with `fx-ink` labels/icons for current sidebar destinations and signed-in phone tabs. Each navigation component keeps its existing shape and typography.
 - **Dark Chrome** (`chrome-bg`, `chrome-surface`, `chrome-ink`, `chrome-muted`, `chrome-line`): fixed header/search and photo-lightbox colors, independent of the content palette.
 - **Corporate Footer Ground / Card / Lift / Line / Ink** (`color-bg-*`, `color-border-custom`, `color-text-*`): the existing fixed-dark marketing variant recorded by the footer component tokens. Inside `.flixie-web`, those local footer variables alias `fx-bg`, `fx-surface`, `fx-lift`, `fx-line`, `fx-ink` and `fx-muted`; hover/focus aliases use `fx-purple`. The connected footer therefore follows the app light/dark theme, as explicitly corrected by the user on 15 November 2026. The corporate palette is unchanged; this is no marketing-body palette extraction.
 
@@ -634,7 +641,9 @@ Watch-soon pairs full artwork with actual watchlist data and viewing/log actions
 
 ### Navigation
 
-The wider sidebar uses muted labels and a tinted-purple current destination. The user-selected signed-in phone topology is the five bottom tabs described in Layout, with the owner’s bordered avatar in the header. The member header retains the one-asset wordmark, compact expandable search and inbox bell. A skip-to-content link appears on keyboard focus; tab navigation focuses main content. The catalogue keeps its marketing header navigation and shares the approved footer with every website shell, using the same artwork through BrandLogo; no prototype presentation controls belong to product chrome. The original comparison remains historical; its compact menu and scrolling row were not selected.
+The wider sidebar uses muted labels; current sidebar destinations and signed-in phone tabs use the user-approved Solid neutral `fx-lift` fill and `fx-ink` labels/icons, matching the resting colours of shared secondary buttons. The 19 December 2026 colour refinement preserves existing geometry, typography, counts, `aria-current=page`, focus and routing; the public-header marker and profile outline retain their own purple roles. The user-selected signed-in phone topology is the five bottom tabs described in Layout, with the owner’s bordered avatar in the header. The member header retains the one-asset wordmark, compact expandable search and inbox bell. A skip-to-content link appears on keyboard focus; tab navigation focuses main content. The catalogue keeps its marketing header navigation and shares the approved footer with every website shell, using the same artwork through BrandLogo; no prototype presentation controls belong to product chrome. The original comparison remains historical; its compact menu and scrolling row were not selected.
+
+This selected-navigation update is extracted from `src/web/web.css`, the `.fx-current` companion rule in `src/web/production.css`, and `src/web/mobile-navigation.css`, following `.impeccable/navigation-highlight-brief.md`. This documentation pass reconciles source, tokens and specimens only; it adds no runtime verification or release claim.
 
 Public person, film and show pages and connected guest routes share the sticky top header. The user-selected 11 December mockup A supersedes the earlier Home-only desktop row: the existing wordmark leads Home, Films & TV, Flixie Picks, visible search, Sign in and Start my watchlist. Home and branding link to `/`; account links preserve the public continuation. The desktop search is a native GET form to `/app/search` with query name `q`, works before hydration and retains the existing SPA submit handler when supplied. Navigation uses (.875rem), weight (650), (1.4) leading and (44px) minimum targets. Muted labels become chrome ink on hover/current; the current section has a centered short marker with the frontmatter dimensions, placed (4px) above the link bottom, clear of its label. Home maps to `/`, Films & TV to `/films`, `/app/search` and movie/show/person details, and Flixie Picks to `/picks` and article routes. Auth pages retain the account action’s current-page state and do not falsely mark a browse section. Signed-in identity/profile presentation and each user’s avatar badges remain. The header stays at `top: 0`; public section anchors reserve (160px) clearance.
 
