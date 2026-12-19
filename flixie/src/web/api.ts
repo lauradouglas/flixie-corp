@@ -1,4 +1,5 @@
 import { catalogueSearchPage, type SearchScope } from './catalogueSearch';
+import {watchedLibrary} from './watchedLibrary';
 import { validPersonId } from './personDetails';
 import { connectionState, friendRequests, inboxPage, peopleSearch } from './social';
 import {discoveryFilms, discoveryCountry, validDiscoveryCountry} from './publicDiscovery';
@@ -521,6 +522,17 @@ export class FlixieApi {
     )
       .filter((v) => object(v).removed !== true && object(v).movie)
       .map(diaryEntry);
+  }
+  async watchedLibrary(uid: string, owner: string, signal?: AbortSignal) {
+    this.assertIdentity(uid);
+    const prefix = `/users/${encodeURIComponent(owner)}`;
+    const [movies, shows, watches] = await Promise.all([
+      this.request(`${prefix}/movies/watched`, {signal}),
+      this.request(`${prefix}/shows/watched`, {signal}),
+      this.request(`${prefix}/movie/watches`, {signal}),
+    ]);
+    this.assertIdentity(uid);
+    return watchedLibrary(movies, shows, watches, owner);
   }
   async continued(owner: string) {
     return list(

@@ -17,6 +17,7 @@ export type WebRoute =
         | "search";
       query?: string;
       advanced?: boolean;
+      view?: 'watched';
       planId?: string;
     }
   | { page: "title"; id: number; kind: MediaKind }
@@ -28,7 +29,7 @@ export function appRouteTitle(route: WebRoute): string | undefined {
   switch (route.page) {
     case 'home': return 'Home | Flixie';
     case 'explore': return 'Explore Films & TV | Flixie';
-    case 'watchlist': return 'Your Watchlist | Flixie';
+    case 'watchlist': return route.view === 'watched' ? 'Your Watched History | Flixie' : 'Your Watchlist | Flixie';
     case 'diary': return 'Your Film Diary | Flixie';
     case 'friends': return 'Your People | Flixie';
     case 'profile': return 'Your Profile | Flixie';
@@ -71,6 +72,7 @@ export function parseRoute(path: string, search = ""): WebRoute {
         page: part as (typeof known)[number],
         query: new URLSearchParams(search).get("q") ?? "",
         ...(part === 'search' && new URLSearchParams(search).get('advanced') === '1' ? { advanced: true } : {}),
+        ...(part === 'watchlist' && new URLSearchParams(search).get('view') === 'watched' ? { view: 'watched' as const } : {}),
         ...(part === "plans" && /^[A-Za-z0-9_-]{1,100}$/.test(new URLSearchParams(search).get("plan") ?? "") ? { planId: new URLSearchParams(search).get("plan")! } : {}),
       }
     : { page: "home" };

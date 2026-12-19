@@ -990,3 +990,17 @@ row, so they cannot stretch the name and action apart. Generic sheet headers
 share the sheet's responsive padding variable; negative margins now match the
 20px phone inset instead of retaining the 24px desktop inset. Desktop centring,
 phone presentation, full posters and avatar borders are preserved.
+
+
+## Compact Watched rows — 19 December 2026
+
+The private library uses an existing neutral segmented Watchlist / Watched
+switch without a visible duplicate page title. Compact watched rows keep 62px
+full 2:3 artwork, a 13px gap, wrapped item titles and dates, and inline personal
+scores/repeat counts. Use the shared body/control/metadata type roles and theme
+tokens. Unknown dates/scores stay explicit; shows describe addition to watched.
+Only repeat viewings get an inline history shortcut; each row retains its action
+menu. Desktop/tablet history and choice dialogs remain centred. Dividers appear
+only between entries. Own Profile gets one history link after identity/actions.
+The title beside a missing-poster slot supplies full visible copy; its fallback
+keeps an accessible poster-unavailable label and a contained icon.
