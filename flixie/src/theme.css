@@ -15,6 +15,7 @@
   --fx-bg: light-dark(#f3edfc, #151522);
   --fx-surface: light-dark(#fff, #1e1f30);
   --fx-lift: light-dark(#eee7f6, #292b3e);
+  --fx-secondary-hover: light-dark(#e2d9eb, #37394e);
   --fx-ink: light-dark(#261735, #f5f7fa);
   --fx-muted: light-dark(#62566f, #b7c2d0);
   --fx-line: light-dark(#dbd1e7, #3e4058);

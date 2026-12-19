@@ -5,6 +5,7 @@ colors:
   fx-bg: "light-dark(#f3edfc, #151522)"
   fx-surface: "light-dark(#fff, #1e1f30)"
   fx-lift: "light-dark(#eee7f6, #292b3e)"
+  fx-secondary-hover: "light-dark(#e2d9eb, #37394e)"
   fx-ink: "light-dark(#261735, #f5f7fa)"
   fx-muted: "light-dark(#62566f, #b7c2d0)"
   fx-line: "light-dark(#dbd1e7, #3e4058)"
@@ -89,6 +90,11 @@ typography:
     fontSize: "1rem"
     fontWeight: 700
     lineHeight: 1.375
+  secondary-action-label:
+    fontFamily: "FlixieManrope, Arial, sans-serif"
+    fontSize: ".875rem"
+    fontWeight: 600
+    lineHeight: 1.4
   title-action-label:
     fontFamily: "FlixieManrope, Arial, sans-serif"
     fontSize: "1rem"
@@ -208,17 +214,23 @@ components:
     rounded: "{rounded.container}"
     padding: "12px 24px"
   button-secondary:
-    backgroundColor: "transparent"
-    textColor: "{colors.fx-purple}"
-    typography: "{typography.action-label}"
-    rounded: "{rounded.field}"
-    padding: "12px 24px"
+    backgroundColor: "{colors.fx-lift}"
+    textColor: "{colors.fx-ink}"
+    typography: "{typography.secondary-action-label}"
+    rounded: "{rounded.notice}"
+    padding: "11px 16px"
+  button-secondary-hover:
+    backgroundColor: "{colors.fx-secondary-hover}"
+    textColor: "{colors.fx-ink}"
+    typography: "{typography.secondary-action-label}"
+    rounded: "{rounded.notice}"
+    padding: "11px 16px"
   button-soft:
     backgroundColor: "{colors.fx-lift}"
     textColor: "{colors.fx-purple}"
-    typography: "{typography.action-label}"
+    typography: "{typography.secondary-action-label}"
     rounded: "{rounded.container}"
-    padding: "12px 24px"
+    padding: "11px 16px"
   title-action-primary:
     backgroundColor: "{colors.fx-brand}"
     textColor: "#fff"
@@ -479,6 +491,7 @@ The eight mood-icon roles are intentional paired accents, confined to the first 
 ### Neutral
 
 - **Page Ground / Surface / Lifted Surface** (`fx-bg`, `fx-surface`, `fx-lift`): canvas, contained content and soft controls respectively.
+- **Secondary Hover** (`fx-secondary-hover`): paired hover fill for generic solid neutral secondary buttons only; their resting fill uses `fx-lift`.
 - **Ink / Muted Ink / Line** (`fx-ink`, `fx-muted`, `fx-line`): meaningful content, secondary metadata and restrained separators.
 - **Sidebar Ground / Active Navigation / Picker Ground**: related but distinct paired fills for navigation and the Pip picker panel.
 - **Dark Chrome** (`chrome-bg`, `chrome-surface`, `chrome-ink`, `chrome-muted`, `chrome-line`): fixed header/search and photo-lightbox colors, independent of the content palette.
@@ -513,7 +526,7 @@ At an unchanged 16px browser root, reading/page/section resolve to desktop (18/3
 
 Profile bios/reviews and person biographies use reading-body with a (65ch) maximum measure and (1.6) leading. Public title synopsis retains its inherited (64ch)/(1.75) treatment and public title reviews retain (62ch)/(1.75), both at the responsive body size. General body leading remains (1.5); local short explanatory copy may retain its existing (1.6–1.65) leading. Provider explanations and empty-state summaries use control-sized copy. Provider names, offer kinds and TMDB/JustWatch attribution use the meaningful label role, with name weight (750) and leading (1.4). Source-label no longer means an 11px exception. Community rating’s optional About this rating summary and explanation also use the existing meaningful label role; the summary has a (44px) minimum height and the explanation uses (1.6) leading with a (65ch) maximum measure.
 
-Standard buttons use action-label; film title actions use title-action-label, both at the control size. Dense contextual actions can use label sizing. Generic auth/sheet labels use label at weight (650), and their nested fields inherit it on wider layouts before the phone-container override raises fields to control size. Profile editor/search and filmography fields explicitly use control size on all devices. Phone search, auth/sheet and watch/review fields retain at least the (1rem) control size. Body/reading roles are not reduced to make a field fit.
+Primary buttons use action-label at the control size; generic secondary buttons and the shared soft variant use secondary-action-label at the label size, weight (600) and (1.4) leading. Film title actions retain title-action-label at the control size. Dense contextual actions keep their local label sizing. Generic auth/sheet labels use label at weight (650), and their nested fields inherit it on wider layouts before the phone-container override raises fields to control size. Profile editor/search and filmography fields explicitly use control size on all devices. Phone search, auth/sheet and watch/review fields retain at least the (1rem) control size. Body/reading roles are not reduced to make a field fit.
 
 Retain the incumbent component exceptions as rem roles: standalone watch-soon titles use watch-soon-title, reducing to watch-soon-title-compact through the (1060px) container query; the responsive Home saved-film preview uses the subheading role. Auth headings nested in a sheet use compact-auth-headline. Title friend-summary figures use (1.375rem), individual friend ratings (1.3125rem), and compact diary date numerals (1.5rem). These special display/numeric sizes do not redefine reading copy. The selected mobile tabs use the intentional mobile-tab-label role (.75rem, 12px at a 16px root); the inbox bell uses notification-count (.6875rem, 11px). The badge is compact numeric metadata, capped visually at 99+ with the complete unread count in the bell’s accessible name; its decorative count is aria-hidden. These local rem roles preserve enlargement and do not reduce reading copy. Wordmark dimensions remain the artwork exception described above; Navbar/Footer now reuse the same (96×32) artwork sizing.
 
@@ -581,7 +594,7 @@ The 11 December public header uses a (460px) maximum desktop search width that f
 
 Tonal surfaces and thin borders provide depth at rest. Content containers stay visually quiet; film artwork supplies the material. Overlay shadows are limited to responsive choice dialogs and centered Watch Plan, watch/review, favourite-ranking, favourite-search and Pick for us modals (`0 18px 55px #0005`), transient toast (`0 8px 30px #0003`) and compact mobile app prompt (`0 5px 25px #0004`). Responsive choice dialogs, Watch Plans, watch/review, favourite ranking, favourite search and Pick for us use the backdrop `#090914b8`; the shadow-free photo lightbox uses the denser `#090914f2` backdrop and fixed navy ground.
 
-Enabled non-primary buttons retain their existing brightness hover response. Primary buttons use the native brand shade on hover with `filter: none`, preserving white labels; enabled buttons move down (1px) while active. Disabled buttons use half opacity and a waiting cursor. Current connected CSS has no width animation; progress reflects the actual numeric episode state. Reduced-motion preference removes transitions and smooth scrolling inside the connected surface.
+Enabled generic secondary buttons use `fx-secondary-hover` with `filter: none`; soft, saved and bespoke semantic title actions retain their scoped hover styles. Primary buttons use the native brand shade on hover with `filter: none`, preserving white labels; enabled buttons move down (1px) while active. Disabled buttons use half opacity and a waiting cursor. Current connected CSS has no width animation; progress reflects the actual numeric episode state. Reduced-motion preference removes transitions and smooth scrolling inside the connected surface.
 
 **The Tonal Depth Rule.** Use the existing surface hierarchy and lines for content structure; reserve the recorded shadows for overlays and transient feedback.
 
@@ -599,7 +612,9 @@ The public-header active marker alone uses the fully rounded `public-header-mark
 
 ### Buttons
 
-Solid purple leads the action hierarchy. Standard buttons follow the native app theme: 16px, weight 700 labels, a 48px minimum height and 12px by 24px padding. Primary and soft actions use 12px corners; outlined secondary actions use 8px corners, the brand-purple border and readable-purple text on a transparent fill. Soft actions keep the lifted fill for secondary saved/selection states. Labels may wrap and controls grow; compact contextual actions retain their explicit local type sizes. Choice chips keep their 42px minimum; generic form inputs and phone navigation use 44px. Profile and filmography fields use 48px. Coarse pointers expand poster-save, text and icon controls to at least 44px.
+Solid purple leads the action hierarchy. Primary buttons retain the native brand-purple fill and white text, control-sized (16px at the default root), weight (700) labels with (1.375) leading, a (48px) minimum height, (12px 24px) padding and (12px) corners. The user-selected Solid neutral treatment applies to generic `.fx-button` secondary actions: lifted `fx-lift` fill, `fx-ink` text, a transparent (1px) border, (10px) corners, label-sized (14px at the default root), weight (600) labels with (1.4) leading, (11px 16px) padding and a (44px) minimum height. Enabled generic secondary hover uses `fx-secondary-hover` with `filter: none`; direct left/right arrow and chevron icons on non-primary buttons use readable purple. The shared soft variant inherits the secondary label, padding and minimum height while retaining its purple ink, lifted fill, (12px) corners and scoped state treatment. Saved and bespoke title/control roles retain their local overrides; text links, choice chips, provider branding and corporate CTAs remain separate roles. Labels may wrap and controls grow; compact contextual actions retain their explicit local type sizes. Choice chips keep their 42px minimum; generic form inputs and phone navigation use 44px. Profile and filmography fields use 48px. Coarse pointers expand poster-save, text and icon controls to at least 44px.
+
+The 19 December 2026 selection and source/evidence boundaries are recorded in `docs/solid-neutral-buttons.md` and `.impeccable/secondary-buttons-brief.md`. Parent-reported local verification covers six supplied captures, the actual dark hover/focus states, enlarged text and dialog Cancel; this documenter updates canonical guidance without rerunning runtime checks. The fresh finish reviewer scored the canonical persistence fix resolved, found no documentation regressions and returned **ship** for that scored fix; the prior scoped visual review remains unchanged.
 
 Action groups use a 12px gap. Guest continuation actions are explicitly grouped and stack at widths up to 680px, including the full-label download action. At narrow widths the secondary label wraps rather than shrinking or overflowing. These details implement the user's 14 November mobile-spacing, wordmark-alignment and app-button-theme corrections.
 
