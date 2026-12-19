@@ -16,6 +16,7 @@ export type WebRoute =
         | "join"
         | "search";
       query?: string;
+      advanced?: boolean;
       planId?: string;
     }
   | { page: "title"; id: number; kind: MediaKind }
@@ -69,6 +70,7 @@ export function parseRoute(path: string, search = ""): WebRoute {
     ? {
         page: part as (typeof known)[number],
         query: new URLSearchParams(search).get("q") ?? "",
+        ...(part === 'search' && new URLSearchParams(search).get('advanced') === '1' ? { advanced: true } : {}),
         ...(part === "plans" && /^[A-Za-z0-9_-]{1,100}$/.test(new URLSearchParams(search).get("plan") ?? "") ? { planId: new URLSearchParams(search).get("plan")! } : {}),
       }
     : { page: "home" };

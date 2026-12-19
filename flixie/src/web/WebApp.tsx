@@ -240,7 +240,7 @@ export function ConnectedApp() {
         />
       );
     if (route.page === "search")
-      return <SearchPage key={route.query} query={route.query ?? ""} actions={actions} />;
+      return <SearchPage key={`${route.query}:${route.advanced}`} query={route.query ?? ""} advanced={route.advanced} actions={actions} />;
     return <AccountGate key={route.page} authDialogOpen={action?.type === "login"}
       initialJoin={route.page === "join"}
       onComplete={() => navigate(route.page === "sign-in" || route.page === "join"

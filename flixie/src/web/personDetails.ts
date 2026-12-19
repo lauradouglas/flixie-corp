@@ -77,7 +77,7 @@ function credit(value: unknown, acting: boolean): TalentCredit | null {
   const poster = text(row.posterPath), job = text(row.job).trim();
   return { id, kind, title, posterPath: imageUrl(poster) ? poster : "", releaseDate: personDate(row.releaseDate),
     roles: Array.isArray(row.characters) ? [...new Set(row.characters.filter((v): v is string => typeof v === "string" && Boolean(v.trim())).map(v => v.trim()))] : [],
-    jobs: !acting && job ? [{ job, department: text(row.department) }] : [], acting,
+    jobs: !acting ? [{ job: job || 'Crew', department: text(row.department) }] : [], acting,
     popularity: number(row.popularity) ?? 0 };
 }
 const key = (item: TalentCredit) => `${item.kind}:${item.id}`;
@@ -92,6 +92,9 @@ export function talentCredits(value: unknown): TalentCredits {
       const existing = merged.get(key(item));
       if (!existing) { merged.set(key(item), item); continue; }
       existing.acting ||= item.acting;
+      existing.posterPath ||= item.posterPath;
+      existing.releaseDate ||= item.releaseDate;
+      existing.popularity = Math.max(existing.popularity, item.popularity);
       existing.roles = [...new Set([...existing.roles, ...item.roles])];
       for (const job of item.jobs) if (!existing.jobs.some(j => j.job === job.job && j.department === job.department)) existing.jobs.push(job);
     }
