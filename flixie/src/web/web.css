@@ -328,24 +328,36 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px solid var(--fx-brand);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--fx-purple);
-  padding: 12px 24px;
-  min-height: 48px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--fx-lift);
+  color: var(--fx-ink);
+  padding: 11px 16px;
+  min-height: 44px;
   max-width: 100%;
-  font-size: var(--fx-type-control, 1rem);
-  line-height: 1.375;
-  font-weight: 700;
+  font-size: var(--fx-type-label, .875rem);
+  line-height: 1.4;
+  font-weight: 600;
   text-align: center;
   text-decoration: none;
+}
+.flixie-web .fx-button:where(:not(.fx-primary, .fx-soft, .fx-saved, .fx-title-watchlist, .fx-title-share, .fx-title-favourite)):not(:disabled):hover {
+  background: var(--fx-secondary-hover);
+  filter: none;
+}
+.flixie-web .fx-button:where(:not(.fx-primary)) > :where(.lucide-arrow-right, .lucide-arrow-left, .lucide-chevron-right, .lucide-chevron-left) {
+  color: var(--fx-purple);
 }
 .flixie-web .fx-button.fx-primary {
   background: var(--fx-brand);
   border-color: transparent;
   color: #fff;
   border-radius: 12px;
+  padding: 12px 24px;
+  min-height: 48px;
+  font-size: var(--fx-type-control, 1rem);
+  line-height: 1.375;
+  font-weight: 700;
 }
 /* Native primary shade keeps the white label readable on hover. */
 .flixie-web .fx-button.fx-primary:hover {

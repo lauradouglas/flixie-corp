@@ -550,3 +550,15 @@ behavior. Backend production workflow 48799428766 is still running; website
 deployment is pending. This record does not claim the changes are released.
 Evidence: `navbar-a-implementation/` in the 11 December chat artifact directory.
 Existing official/film artwork is unchanged; no new shipping raster was created.
+
+## Advanced Search and Solid neutral release — 19 December 2026
+
+The user explicitly requests deployment of both completed website changes,
+superseding their earlier local-only status. Advanced Search compares two
+people's complete cast/crew credits across films and TV, with local media filters
+and role explanations. The chosen Solid neutral shared secondary style follows
+the approved system update in DESIGN.md; primary and semantic roles remain.
+The production release uses the existing checked PR/Azure workflow and exact
+release-marker verification, with deployment notifications disabled. This scope
+does not release native apps or backend changes. Preparation and evidence:
+`docs/website-release-2026-12-19.md` and the conversation's release receipt.
