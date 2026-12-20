@@ -3,6 +3,7 @@ import { preferredPersonPortrait } from "./personPortraits";
 
 export interface TalentPhoto { id: string; path: string }
 export interface Talent {
+  cataloguePreview?: true;
   id: number; name: string; biography: string; portrait: string; department: string;
   birthDate: string; deathDate: string; birthplace: string; imdbId: string;
   photos: TalentPhoto[];
@@ -57,6 +58,7 @@ export function talent(value: unknown, expectedId: number): Talent {
   const primary = text(row.profileImgUrl);
   const portrait = preferredPersonPortrait(id, imageUrl(primary) ? primary : text(fallback?.imageUrl));
   return { id, name, biography: text(row.biography).trim(), portrait: imageUrl(portrait) ? portrait : "",
+    ...(row.cataloguePreview === true ? { cataloguePreview: true } : {}),
     department: text(row.department), birthDate: personDate(row.dateOfBirth), deathDate: personDate(row.dateOfDeath),
     birthplace: text(row.placeOfBirth), imdbId: /^nm\d+$/.test(text(row.imdbId)) ? text(row.imdbId) : "",
     photos };

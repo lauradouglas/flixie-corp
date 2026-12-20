@@ -39,6 +39,7 @@ import {
   SectionHeading,
 } from "./components";
 import { useLoad, errorMessage } from "./hooks";
+import { useCatalogueVisit } from "./useCatalogueVisit";
 import {
   film,
   list,
@@ -541,6 +542,7 @@ export function TitlePage({
   const result = useLoad(`title:${kind}:${id}`, (signal) =>
     api.title(id, kind, signal),
   );
+  useCatalogueVisit(kind, id, result.data?.id === id && result.data.raw.cataloguePreview === true);
   const reviews = useLoad(
     `reviews:${identity?.uid ?? "guest"}:${kind}:${id}:${revision}`,
     (signal) => api.publicReviews(id, kind, signal),

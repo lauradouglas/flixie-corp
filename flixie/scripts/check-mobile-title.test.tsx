@@ -13,7 +13,7 @@ import type { Action } from '../src/web/actions';
 
 const output = resolve(`.impeccable/review/mobile-title-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review'), { recursive: true });
-const compiled = await build({ stdin: { contents: `export {TitlePage} from './src/web/pages';export {SessionContext} from './src/web/auth';export {default as ShowRating} from './src/web/ShowRating';`, resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, write: false, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' } });
+const compiled = await build({ stdin: { contents: `export {default as PersonPage} from './src/web/PersonPage';export {TitlePage} from './src/web/pages';export {SessionContext} from './src/web/auth';export {default as ShowRating} from './src/web/ShowRating';`, resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, write: false, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' } });
 await writeFile(output, compiled.outputFiles[0].contents);
 const runtime = await import(pathToFileURL(output).href);
 after(() => unlink(output));
@@ -43,6 +43,54 @@ async function setup(kind: 'movie' | 'show', guest = false, initialRating: numbe
   const render = async (id = 348, mediaKind = kind) => act(async () => root.render(createElement(runtime.SessionContext.Provider, { value: session }, createElement(runtime.TitlePage, { id, kind: mediaKind, revision: changes.length, actions: { open: (action: Action) => opens.push(action), saved: () => saved, save: async (_film: unknown, value: boolean) => { saved = value; changes.push('watchlist'); await render(); }, busyIds: new Set(), refresh: () => {}, toast: () => {} } }))));
   await render();
   return { dom, opens, changes, title, api, session, render, renderNode: async (content: React.ReactNode) => act(async () => root.render(createElement(runtime.SessionContext.Provider, {value:session},content))), click: async (selector: string) => act(async () => { (dom.window.document.querySelector(selector) as HTMLElement).click(); }), close: async () => { await act(async () => root.unmount()); dom.window.close(); } };
+}
+
+for (const kind of ['movie', 'show', 'person'] as const) {
+  test(`only a signed-in ${kind} page imports a live preview, including after session restoration`, async () => {
+    const t = await setup('movie', true);
+    try {
+      const identity = { uid: 'member', token: async () => 'fixture-token' };
+      const user = account({ id: 'fixture', externalId: identity.uid, username: 'Fixture' }, identity.uid);
+      const calls: { path: string; method?: string; auth: string | null }[] = [];
+      const client = new FlixieApi('https://example.invalid', () => identity, async (url, init) => {
+        const path = new URL(String(url)).pathname;
+        calls.push({ path, method: init?.method, auth: new Headers(init?.headers).get('authorization') });
+        if (init?.method === 'POST') return new Response(null, { status: path.endsWith('/905') ? 503 : 204 });
+        if (path.endsWith('/credits')) return Response.json({ allCredits: [], crewCredits: [], knownForCredits: [] });
+        const id = Number(path.split('/').at(-1));
+        return Response.json({ id, name: 'Preview fixture', cataloguePreview: id !== 904 });
+      });
+      // Keep unrelated page services isolated, but exercise the real detail and import requests.
+      const api = Object.assign(t.api, {
+        title: client.title.bind(client), person: client.person.bind(client),
+        personCredits: client.personCredits.bind(client), importViewedItem: client.importViewedItem.bind(client),
+      });
+      const actions = { saved: () => false, busyIds: new Set(), save: async () => {}, refresh() {}, open() {}, toast() {} };
+      const render = (id: number, member: boolean, uid?: string) => t.renderNode(
+        createElement(runtime.SessionContext.Provider, {
+          value: { ...t.session, api, user: member ? user : null, identity: uid ? { uid } : null },
+        }, kind === 'person' ? createElement(runtime.PersonPage, { id }) :
+          createElement(runtime.TitlePage, { id, kind, revision: 0, actions })),
+      );
+      const writes = () => calls.filter(call => call.method === 'POST');
+      await render(904, true, 'member'); // Already stored
+      await render(905, false); // A public page may load before Firebase restores the session
+      await render(905, false, 'member');
+      await render(905, true, 'different-user');
+      assert.deepEqual(writes(), []);
+      assert.ok(calls.some(call => call.path.endsWith('/905')));
+      assert.ok(calls.every(call => call.auth === null));
+      await render(905, true, 'member');
+      await render(905, true, 'member');
+      assert.deepEqual(writes(), [{ path: `/users/me/catalogue/${kind}/905`, method: 'POST', auth: 'Bearer fixture-token' }]);
+      assert.match(t.dom.window.document.querySelector('h1')!.textContent!, /Preview fixture/);
+      await render(906, true, 'member'); // Already signed in before visiting the next page
+      assert.deepEqual(writes().map(call => call.path), [
+        `/users/me/catalogue/${kind}/905`, `/users/me/catalogue/${kind}/906`,
+      ]);
+      assert.deepEqual(t.changes, []);
+    } finally { await t.close(); }
+  });
 }
 
 test('rated film and show actions display the owner’s score and retain their existing rating flow', async () => {
