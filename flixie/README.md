@@ -28,6 +28,15 @@ multiple stream/rental offers. API/account writes are disabled.
 
 ## Campaign analytics
 
+Complete registration totals are separate from optional analytics. The normal
+`FlixieApi.createProfile` request now forces `signupPlatform=web`, including
+mobile browsers and email/Google/Apple signup. The backend stores only a private
+platform category at account creation and reports aggregates in Admin; it is
+removed with the account. Analytics consent and non-replay behavior below remain
+unchanged. Requires the additive signup-source migration and backend rollout
+before this website release; existing accounts and older clients stay Unknown.
+No production rollout has been performed by this change.
+
 Instagram ads use `/download` with approved `utm_source`, `utm_medium`,
 `utm_campaign` and `utm_content` labels (see `src/campaign.ts`). Tagged and untagged mobile visits automatically open the appropriate store;
 desktop and unrecognised devices retain store choices.

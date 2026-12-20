@@ -108,7 +108,7 @@ async function fixture(options:{existing?:boolean;choice?:'accepted'|'declined';
     const response=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
     if(path==='/movies/id/348')return response(selected);
     if(path.includes('/users/external-id/')){if(member&&failProfile){failProfile=false;return response({error:'Fictional profile read failed'},503);}return response(member?profile:{},member?200:404);}
-    if(path==='/users/'&&init?.method==='POST'){profileWrites++;member=true;return response(profile);}
+    if(path==='/users/'&&init?.method==='POST'){assert.equal(JSON.parse(String(init.body)).signupPlatform,'web');profileWrites++;member=true;return response(profile);}
     if(path.endsWith('/watchlists'))return response({movieWatchlist:saved?[{movie:{id:348,title:'Alien'}}]:[]});
     if(path.endsWith('/movie/watchlist/348')&&init?.method==='POST'){saves++;if(options.holdSave)await new Promise<void>(resolve=>{releaseSave=resolve;});if(failSave)return response({error:'Fictional failure'},503);saved=true;return response({id:'fictional-save'});}
     throw Error(`Unexpected fixture request: ${path}`);
@@ -185,6 +185,27 @@ test('email sign-in completes the selected save when analytics is declined',asyn
     assert.deepEqual(f.runtime.analyticsControl.events,[]);
   } finally {await f.close();}
 });
+
+for (const method of ['email', 'google', 'apple'] as const) {
+  test(`${method} website signup includes web platform with optional analytics declined`, async () => {
+    const f = await fixture({choice:'declined'});
+    try {
+      await f.click('Save Alien to Watchlist');
+      if (method !== 'email') await f.click(`Sign in with ${method === 'apple' ? 'Apple' : 'Google'}`);
+      await f.type('fx-first-name','Casey'); await f.type('fx-username','casey_fixture');
+      if (method === 'email') {
+        await f.type('fx-email','casey@example.invalid'); await f.type('fx-password','FictionalOnly1!');
+      }
+      const terms = f.dom.window.document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1];
+      await act(async () => terms.click());
+      await f.submit();
+      assert.equal(f.profileWrites(),1);
+      assert.equal(f.saves(),1);
+      assert.deepEqual(f.runtime.analyticsControl.events,[]);
+      assert.equal(f.runtime.websiteAnalytics().choice,'declined');
+    } finally { await f.close(); }
+  });
+}
 
 
 test('confirmed account creation survives a failed profile read without creating another profile on retry',async()=>{

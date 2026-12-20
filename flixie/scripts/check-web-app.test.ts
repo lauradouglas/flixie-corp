@@ -19,6 +19,18 @@ const reply = (value: unknown, status = 200) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
+test('website registration overrides supplied platform and never depends on analytics', async () => {
+  let creates = 0;
+  const api = new FlixieApi(local, () => identity, async (url, init) => {
+    assert.equal(String(url), local + '/users/');
+    assert.equal(init?.method, 'POST');
+    assert.deepEqual(JSON.parse(String(init?.body)), {firstName:'Casey',signupPlatform:'web'});
+    creates++;
+    return reply({id:'fictional-casey'});
+  });
+  await api.createProfile({firstName:'Casey',signupPlatform:'ios'});
+  assert.equal(creates,1);
+});
 test("local frontend cannot connect to production services", () => {
   assert.equal(
     makeConfig({ DEV: true }, "127.0.0.1").firebase.projectId,
