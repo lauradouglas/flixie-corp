@@ -47,6 +47,7 @@ export default function PrivacyView() {
                   <li><strong>Account details:</strong> Your name, email address, username, selected country, account identifiers, and authentication status.</li>
                   <li><strong>Profile details:</strong> Your avatar, biography, profile badges, favourite movies, shows, people, genres, and watch providers.</li>
                   <li><strong>Authentication:</strong> Firebase Authentication manages your login credentials. Flixie does not receive or store your password in its application database.</li>
+                  <li><strong>Registration platform:</strong> When your account is created, we record whether you registered on the website, iOS or Android to count registrations by platform. This private account record is separate from optional usage analytics and is removed with your account. Older registrations may have an unknown platform.</li>
                 </ul>
               </div>
 

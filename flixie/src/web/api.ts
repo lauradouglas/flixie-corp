@@ -690,7 +690,7 @@ export class FlixieApi {
     return text(row.email);
   }
   async createProfile(data: JsonObject) {
-    return this.request("/users/", { method: "POST", body: data });
+    return this.request("/users/", { method: "POST", body: { ...data, signupPlatform: 'web' } });
   }
   async terms() {
     return object(await this.request("/users/me/terms"));
