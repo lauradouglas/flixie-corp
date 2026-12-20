@@ -8,6 +8,7 @@ import { useSession } from "./auth";
 import { Empty, ErrorState, Link, Loading, Poster, Sheet } from "./components";
 import PublicBrowseHeader from './PublicBrowseHeader';
 import { useLoad } from "./hooks";
+import { useCatalogueVisit } from "./useCatalogueVisit";
 import { imageUrl, type MediaKind } from "./models";
 import { titlePath } from "./routing";
 import { InitialPerson } from "./personContext";
@@ -134,6 +135,7 @@ export function PublicPersonShell({ snapshot }: { snapshot: PersonSnapshot }) {
 export default function PersonPage({ id, actions, revision = 0 }: { id: number; actions?: PageActions; revision?: number }) {
   const { api, user } = useSession();
   const detail = useLoad(`person:${id}`, signal => api.person(id, signal));
+  useCatalogueVisit("person", id, detail.data?.id === id && detail.data.cataloguePreview === true);
   const credits = useLoad(`person-credits:${id}`, signal => api.personCredits(id, signal));
   const supplied = useContext(InitialPerson);
   const initial = supplied?.person.id===id ? supplied : catalogPerson(id);

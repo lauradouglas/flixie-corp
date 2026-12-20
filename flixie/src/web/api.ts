@@ -309,6 +309,13 @@ export class FlixieApi {
     this.assertIdentity(ownerUid);
     return this.request(`/users/update/field/${encodeURIComponent(owner)}`,{method:'PUT',body:{[field]:value}});
   }
+  async importViewedItem(uid: string, kind: MediaKind | "person", id: number, signal: AbortSignal) {
+    this.assertIdentity(uid);
+    return this.request(`/users/me/catalogue/${kind}/${id}`, {
+      method: "POST",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    });
+  }
   async title(
     id: number,
     kind: MediaKind,
