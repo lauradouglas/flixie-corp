@@ -47,11 +47,33 @@ redirects and do not produce page events.
 
 Website analytics is separate from the app consent choice. The official
 PostHog browser SDK loads only after explicit acceptance, only on a production
-build at `https://www.flixie.co.uk`. Local previews are silent. Analytics choices
-at the footer allows withdrawal. Controlled campaign labels expire after 30 days;
+build at `https://www.flixie.co.uk`. Local previews are silent. A fixed banner
+offers both choices. Reopen it via Analytics in the member sidebar or Analytics
+choices in the footer on other layouts. Previous refusals persist. The expanded
+page-view fields require a fresh choice from visitors who previously accepted.
+Controlled campaign labels expire after 30 days. The event filter allows
 no URLs, click IDs, private text, automatic clicks, replay or person profiles.
 The app and website do not share analytics identity, and store clicks are not
 installs or signups. No deferred install attribution is implemented.
+
+### Website page views
+
+In PostHog filter `website_page_viewed` on `page`, then break down by the matching
+numeric ID or by `is_authenticated`. A page view means a route was opened. It
+does not establish a watch, a save, a successful API response or an import.
+
+| Page | Screen | Content type | Public ID |
+| --- | --- | --- | --- |
+| `movie_detail` | Movie Detail | movie | `movie_id` |
+| `show_detail` | Show Detail | show | `show_id` |
+| `person_detail` | Person Detail | person | `person_id` |
+
+The screen and content type use `$screen_name` and `content_type`. Connected
+pages wait for session restoration and send a boolean sign-in flag. Surfaces
+without session context omit it. App routes use categories such as `app_search`
+and `app_watchlist`, without search text, account IDs or plan IDs. Repeat renders
+are deduplicated. Returning to a title after opening another page counts again.
+These fields are restricted to page views and do not change registration totals.
 
 Sign-up events `website_signup_viewed`, `website_signup_started` and
 `website_signup_completed` carry the runtime-derived `signup_platform=web`.

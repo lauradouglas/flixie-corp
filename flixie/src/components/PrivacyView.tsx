@@ -24,7 +24,7 @@ export default function PrivacyView() {
               corresponding deployed features and set Last Updated to the publication
               date. Review Apple App Privacy answers separately in App Store Connect. */}
           <p className="text-text-muted text-xs font-mono">
-            Last Updated: November 15, 2026
+            Last Updated: December 21, 2026
           </p>
         </div>
 
@@ -87,8 +87,14 @@ export default function PrivacyView() {
             <p>
               Analytics is disabled unless you choose to allow it. You can change your choice at any time under Settings → Share usage analytics. Data already processed may remain in aggregated reports in accordance with the providers’ retention and deletion practices.
             </p>
+            <p id="website-analytics">
+              If you allow website analytics, PostHog records which pages you visit and, where available, whether you’re signed in. For film, TV show and person pages, we send the public catalogue ID. This identifies the film, show or person whose page you viewed. We do not send your Flixie account ID, search text, full URLs, referral codes or form entries.
+            </p>
             <p>
-              On this website, optional PostHog analytics measures page categories, campaign labels, clicks to the App Store or Google Play, and whether account creation, sign-in and saving succeed. Website analytics does not send full URLs, referral codes, film titles or contact-form text. You can change your website choice using Analytics choices at the bottom of any page. Website campaign labels may be stored locally for up to 30 days after you allow analytics. Your selected film and article choices are kept separately from analytics in this tab and expire after two hours, so they can be saved after signup or sign-in even when analytics is off. Expired article choices aren’t restored when next checked. Article selections include your Watchlist or watched choices and any optional ratings. Account-linked article selections are cleared on sign-out or an account change. In the app, article selections are kept on your device to carry Watchlist and watched choices through signup or sign-in. They expire after two hours, and expired selections are removed when next checked. They are bound to the account that returns; signing out or opening them under another account clears those account-linked choices. If analytics is allowed, a temporary account marker helps measure your first successful save within 24 hours without sending your account identifier to analytics. Website visits and later app installations are not linked into an identified account journey.
+              We also measure campaign labels, clicks to the App Store or Google Play, and whether account creation, sign-in and saving succeed. Website campaign labels may be stored locally for up to 30 days after you allow analytics. You can change your choice at any time using Analytics in the signed-in sidebar or Analytics choices at the bottom of the page on other layouts.
+            </p>
+            <p>
+              Your selected film and article choices are kept separately from analytics in this tab and expire after two hours, so they can be saved after signup or sign-in even when analytics is off. Expired article choices aren’t restored when next checked. Article selections include your Watchlist or watched choices and any optional ratings. Account-linked article selections are cleared on sign-out or an account change. In the app, article selections are kept on your device to carry Watchlist and watched choices through signup or sign-in. They expire after two hours, and expired selections are removed when next checked. They are bound to the account that returns; signing out or opening them under another account clears those account-linked choices. If analytics is allowed, a temporary account marker helps measure your first successful save within 24 hours without sending your account identifier to analytics. Website visits and later app installations are not linked into an identified account journey.
             </p>
             <p>
               PostHog receives limited event types and screen names after consent. Session replay is disabled, and Flixie does not send PostHog your account identifier or create an identified person profile. Internal aggregate reports and event-type notifications are delivered to our private Slack analytics channel. These reports and notifications do not include your account identifiers, movie or programme titles, reviews, messages, or search text.

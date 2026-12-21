@@ -85,6 +85,7 @@ export function ConnectedApp() {
     [toast, setToast] = useState(""),
     [query, setQuery] = useState(""),
     [busyIds, setBusyIds] = useState<Set<string>>(new Set());
+  const [analyticsSidebar, setAnalyticsSidebar] = useState<HTMLDivElement | null>(null);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [wideNotifications, setWideNotifications] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 641px)').matches);
   const [notificationOwner, setNotificationOwner] = useState<string | null>(null);
@@ -411,6 +412,7 @@ export function ConnectedApp() {
               <a href="/download">Get the app</a>
               <a href="/about">About Flixie</a>
             </div>
+            <div ref={setAnalyticsSidebar} className="fx-analytics-slot" />
           </aside>
         )}
         <div className="fx-page-column">
@@ -444,10 +446,12 @@ export function ConnectedApp() {
           {content()}
           {user && activePage === 'profile' && <div className="fx-mobile-account-tools"><button type="button" className="fx-button" onClick={() => void signOut()}><LogOut size={18} aria-hidden="true"/>Sign out</button></div>}
         </main>
-        {user && <><Footer year={new Date().getFullYear()} compact /><WebsiteAnalyticsChoice page={pageFromPath(window.location.pathname)} inline/></>}
+        {user && <Footer year={new Date().getFullYear()} compact />}
         </div>
       </div>
-      {!user && <><Footer year={new Date().getFullYear()} compact /><WebsiteAnalyticsChoice page={pageFromPath(window.location.pathname)} inline/></>}
+      {!user && <Footer year={new Date().getFullYear()} compact />}
+      <WebsiteAnalyticsChoice page={pageFromPath(window.location.pathname)} pathname={window.location.pathname} sidebar={analyticsSidebar}
+        authenticated={session.loading ? 'pending' : Boolean(user || identity)} />
       {notificationsOpen && <NotificationPanel key={user.id} revision={revision} onChanged={refreshNotifications} onClose={closeNotifications} onNavigate={() => setNotificationOwner(null)}/>}
       {action?.type === "terms" && user && (
         <TermsSheet

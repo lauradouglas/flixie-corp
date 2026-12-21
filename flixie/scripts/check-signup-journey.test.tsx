@@ -94,7 +94,7 @@ export const signOut=async()=>{auth.currentUser=null;control.listeners.forEach(f
 let sequence=0;
 async function fixture(options:{existing?:boolean;choice?:'accepted'|'declined';stored?:string;failSave?:boolean;failProfileOnce?:boolean;holdSave?:boolean;saveLink?:boolean}={}) {
   const dom=new JSDOM('<div id="root"></div>',{url:options.saveLink?'https://www.flixie.co.uk/app/join?save=movie:348&next=%2Fmovies%2F348':'https://www.flixie.co.uk/picks/films-that-hit-differently-the-second-time#pick-film-alien'});
-  dom.window.localStorage.setItem('flixie_website_analytics_v1',options.choice??'accepted');
+  dom.window.localStorage.setItem('flixie_website_analytics_v2',options.choice??'accepted');
   if(options.stored)dom.window.sessionStorage.setItem('flixie_signup_journey_v1',options.stored);
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,HTMLInputElement:dom.window.HTMLInputElement,Event:dom.window.Event,IS_REACT_ACT_ENVIRONMENT:true});
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
@@ -266,4 +266,43 @@ test('optional first-save measurement state is absent with consent off and clear
   assert(journey.getSnapshot().firstSave);
   allowed=false;journey.stopMeasuring();assert.equal(journey.getSnapshot().firstSave,null);
   assert.equal(new SignupJourney(data,()=>1000,()=>{},()=>false).getSnapshot().firstSave,null);
+});
+
+test('analytics banner saves either choice and can be reopened from the member sidebar or guest footer', async () => {
+  const {default: WebsiteAnalyticsChoice} = await import('../src/components/WebsiteAnalyticsChoice');
+  const dom = new JSDOM('<div id="sidebar"></div><div id="root"></div>', {url:'https://www.flixie.co.uk/shows/1399'});
+  const {document, localStorage} = dom.window;
+  Object.assign(globalThis, {window:dom.window, document, Element:dom.window.Element, IS_REACT_ACT_ENVIRONMENT:true});
+  const {createRoot} = await import('react-dom/client');
+  const root = createRoot(document.getElementById('root')!);
+  const panel = () => document.querySelector('.fx-analytics-panel');
+  const sidebar = document.getElementById('sidebar')!;
+  const click = async (selector:string) => act(async () => {
+    const button = document.querySelector<HTMLButtonElement>(selector);
+    assert.ok(button);
+    button.click();
+  });
+  try {
+    await act(async () => root.render(h(WebsiteAnalyticsChoice, {page:'mediaShare', sidebar, authenticated:true})));
+    assert.ok(panel());
+    assert.equal(localStorage.length, 0);
+    await click('.fx-analytics-actions button:last-child');
+    assert.equal(panel(), null);
+    assert.equal(localStorage.getItem('flixie_website_analytics_v2'), 'accepted');
+    assert.match(sidebar.textContent!, /AnalyticsOn/);
+    await click('#sidebar button');
+    assert.equal(document.activeElement, panel());
+    await click('.fx-analytics-actions button:first-child');
+    assert.equal(localStorage.getItem('flixie_website_analytics_v2'), 'declined');
+    assert.equal(document.activeElement, sidebar.querySelector('button'));
+    assert.match(sidebar.textContent!, /AnalyticsOff/);
+    await act(async () => root.render(h(WebsiteAnalyticsChoice, {page:'home', authenticated:false})));
+    assert.equal(sidebar.childElementCount, 0);
+    assert.equal(panel(), null);
+    await click('.fx-analytics-settings button');
+    assert.ok(panel());
+  } finally {
+    await act(async () => root.unmount());
+    dom.window.close();
+  }
 });

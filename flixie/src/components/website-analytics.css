@@ -1,0 +1,113 @@
+/* Keep the site usable while visitors decide. The signed-in sidebar and
+   bottom navigation stay outside the banner. */
+.fx-analytics-panel {
+  --gap: clamp(0.75rem, 2vw, 1.25rem);
+  --nav: var(--fx-bottom-nav-height, 0px);
+  position: fixed;
+  z-index: 42;
+  inset: auto max(var(--gap), env(safe-area-inset-right))
+    calc(var(--nav) + max(var(--gap), env(safe-area-inset-bottom)))
+    max(var(--gap), env(safe-area-inset-left));
+  margin-inline: auto;
+  max-width: 72rem;
+  max-height: min(65dvh, calc(90dvh - var(--nav) - 2 * var(--gap)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  padding: 1.25rem 1.75rem;
+  color: var(--fx-ink);
+  background: var(--fx-surface);
+  border: 1px solid var(--fx-line);
+  border-radius: 14px;
+  box-shadow: 0 8px 36px #09071d38;
+  font-family: FlixieManrope, sans-serif;
+  overflow-wrap: anywhere;
+}
+.fx-analytics-copy { flex: 1 1 28rem; min-width: 0; }
+.fx-analytics-panel h2 {
+  margin: 0 0 .25rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+.fx-analytics-panel p {
+  margin: 0;
+  max-width: 74ch;
+  color: var(--fx-muted);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+.fx-analytics-panel .fx-analytics-copy a,
+.fx-analytics-settings button {
+  color: var(--fx-purple);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.fx-analytics-actions { display: flex; flex-wrap: wrap; gap: .75rem; min-width: 0; }
+.fx-analytics-actions button {
+  flex: 1 1 auto;
+  max-width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--fx-purple);
+  border-radius: 12px;
+  padding: .7rem 1.1rem;
+  color: var(--fx-ink);
+  background: var(--fx-surface);
+  font-size: .9375rem;
+  font-weight: 750;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.fx-analytics-actions button:last-child { color: white; border-color: var(--fx-brand-shade); background: var(--fx-brand-shade); }
+.fx-analytics-actions button:first-child:hover { background: var(--fx-lift); }
+.fx-analytics-actions button:last-child:hover { background: var(--fx-brand); }
+.fx-analytics-settings {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem .75rem;
+  flex-wrap: wrap;
+  padding: 1rem;
+  color: var(--fx-muted);
+  font-size: .875rem;
+}
+.fx-analytics-settings button { min-height: 44px; border: 0; background: none; cursor: pointer; }
+.fx-analytics-slot { flex: none; border-top: 1px solid var(--fx-line); padding-top: .5rem; }
+.flixie-web .fx-analytics-sidebar {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  flex-wrap: wrap;
+  width: 100%;
+  min-height: 44px;
+  padding: .5rem;
+  border: 0;
+  border-radius: 8px;
+  color: var(--fx-ink);
+  background: none;
+  font-weight: 700;
+  font-size: .875rem;
+}
+.fx-analytics-sidebar svg { flex-shrink: 0; }
+.fx-analytics-sidebar span { margin-left: auto; color: var(--fx-purple); }
+.fx-analytics-sidebar:hover, .fx-analytics-sidebar[aria-expanded=true] { background: var(--fx-lift); }
+@media (min-width:681px) and (min-height:501px), (min-width:961px) {
+  .fx-analytics-settings[data-sidebar=true] { display: none; }
+  .fx-analytics-settings[data-sidebar=true] + .fx-analytics-panel {
+    left: calc(max((100vw - 1920px) / 2, 0px) + clamp(12rem,16vw,15rem) + var(--gap));
+  }
+}
+@media (max-width: 80rem) {
+  .fx-analytics-sidebar svg:last-child { display: none; }
+}
+@media (max-width: 58rem) {
+  .fx-analytics-panel { padding: 1rem; gap: .875rem; }
+  .fx-analytics-actions { flex: 1 1 auto; gap: .625rem; }
+  .fx-analytics-actions button { padding-inline: .75rem; }
+  .fx-analytics-panel h2 { font-size: 1.125rem; }
+}
+:is(.flixie-web, .corporate-site):has(.fx-analytics-panel) .fx-mobile-app-prompt { display: none; }
