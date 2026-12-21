@@ -6,7 +6,15 @@
   .flixie-web .fx-app-layout { grid-template-columns: clamp(12rem,16vw,15rem) minmax(0,1fr); min-height: calc(100dvh - var(--fx-header-height,84px)); }
   .flixie-web .fx-app-layout > .fx-sidebar { position: sticky; top: var(--fx-header-height,84px); height: calc(100dvh - var(--fx-header-height,84px)); align-self: start; min-height: 0; gap: 12px; }
   .flixie-web .fx-app-layout > .fx-page-column > .fx-main { padding: clamp(1rem,2vw,2.5rem); }
-  .flixie-web .fx-sidebar-menu { flex: 1 1 auto; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--fx-line) transparent; }
-  .flixie-web .fx-sidebar-note { flex: 0 0 auto; margin-top: auto; max-width: none; max-height: 50%; overflow-wrap: anywhere; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--fx-line) transparent; }
+  /* Both link groups can shrink and scroll. Keep Analytics in the remaining
+     fixed row even when the header wraps or the visitor enlarges text. */
+  .flixie-web .fx-sidebar-menu { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--fx-line) transparent; }
+  .flixie-web .fx-sidebar-note { flex: 0 1 auto; min-height: 0; margin-top: auto; max-width: none; max-height: 50%; overflow-wrap: anywhere; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--fx-line) transparent; }
   .flixie-web .fx-sidebar-note a { min-height: 44px; display: flex; align-items: center; margin-top: 0; }
+  @media (max-height: 760px) {
+    .flixie-web .fx-app-layout > .fx-sidebar { padding-block: 10px; gap: 8px; }
+    .flixie-web .fx-sidebar-menu { gap: 12px; }
+    .flixie-web .fx-sidebar-note { padding-top: 0; }
+    .flixie-web .fx-sidebar-note :is(img, p) { display: none; }
+  }
 }

@@ -158,6 +158,13 @@ test('member navigation keeps the sidebar and one complete footer available whil
  try{
   await t.render(createElement(runtime.SessionContext.Provider,{value:member},createElement(runtime.ConnectedApp)));
   const navigation=t.doc.querySelector('nav[aria-label="Main navigation"]')!,note=t.doc.querySelector('.fx-sidebar-note')!;
+  const analytics = t.doc.querySelector<HTMLButtonElement>('.fx-sidebar > .fx-analytics-slot > button');
+  assert.ok(analytics, 'Analytics stays outside both scrolling link groups');
+  assert.ok(t.doc.querySelector('.fx-page-column .fx-analytics-panel'));
+  await act(async () => t.doc.querySelector<HTMLButtonElement>('.fx-analytics-actions button')!.click());
+  assert.equal(t.doc.querySelector('.fx-analytics-panel'), null);
+  await act(async () => analytics.click());
+  assert.ok(t.doc.querySelector('.fx-page-column .fx-analytics-panel'));
   assert.equal(t.doc.querySelectorAll('footer').length,1);
   for(const path of ['/app/explore','/download','/about'])assert(note.querySelector(`a[href="${path}"]`));
   const log=[...t.doc.querySelectorAll('button')].find(button=>button.textContent?.trim()==='Log a watch')!;
@@ -166,6 +173,7 @@ test('member navigation keeps the sidebar and one complete footer available whil
   assert.match(t.doc.querySelector('main h1')?.textContent??'',/Search films, shows & people/);
   assert.equal(t.doc.querySelector('nav[aria-label="Main navigation"]'),navigation);
   assert.equal(t.doc.querySelector('.fx-sidebar-note'),note);
+  assert.equal(t.doc.querySelector('.fx-analytics-sidebar'), analytics);
   assert.equal(t.doc.querySelectorAll('footer').length,1);
   assert(t.doc.querySelector('footer a[href="/privacy"]'));
  }finally{await t.close();}

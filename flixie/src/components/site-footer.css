@@ -1,5 +1,7 @@
 .site-footer {
   width: 100%;
+  /* The signed-in sidebar takes part of the window, especially at large text sizes. */
+  container: site-footer / inline-size;
   background: var(--color-bg-darkest);
   color: var(--color-text-primary);
   border-top: 1px solid var(--color-border-custom);
@@ -179,7 +181,7 @@
 .site-footer .site-footer-credits a {
   font-size: inherit;
 }
-@media (max-width: 1100px) {
+@container site-footer (max-width: 1100px) {
   .site-footer .site-footer-main {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 30px 48px;
@@ -202,7 +204,7 @@
     gap: 12px;
   }
 }
-@media (max-width: 560px) {
+@container site-footer (max-width: 560px) {
   .site-footer .site-footer-inner {
     padding: 32px 20px 24px;
   }
@@ -231,7 +233,7 @@
     margin-top: 28px;
   }
 }
-@media (max-width: 360px) {
+@container site-footer (max-width: 360px) {
   .site-footer .site-footer-stores {
     grid-template-columns: 1fr;
   }

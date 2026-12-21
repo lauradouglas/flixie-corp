@@ -305,6 +305,14 @@ export function ConnectedApp() {
     }
   }
   const activePage = activeNavigation(route, user?.id ?? '');
+  // Keep the banner clearance inside the member column so scrolling to
+  // the bottom never pushes the sticky sidebar off the screen.
+  const footer = <>
+    <Footer year={new Date().getFullYear()} compact />
+    <WebsiteAnalyticsChoice page={pageFromPath(window.location.pathname)}
+      pathname={window.location.pathname} sidebar={analyticsSidebar}
+      authenticated={session.loading ? 'pending' : Boolean(user || identity)} />
+  </>;
   return (
     <>
       <a className="fx-skip" href="#web-main">
@@ -446,12 +454,10 @@ export function ConnectedApp() {
           {content()}
           {user && activePage === 'profile' && <div className="fx-mobile-account-tools"><button type="button" className="fx-button" onClick={() => void signOut()}><LogOut size={18} aria-hidden="true"/>Sign out</button></div>}
         </main>
-        {user && <Footer year={new Date().getFullYear()} compact />}
+        {user && footer}
         </div>
       </div>
-      {!user && <Footer year={new Date().getFullYear()} compact />}
-      <WebsiteAnalyticsChoice page={pageFromPath(window.location.pathname)} pathname={window.location.pathname} sidebar={analyticsSidebar}
-        authenticated={session.loading ? 'pending' : Boolean(user || identity)} />
+      {!user && footer}
       {notificationsOpen && <NotificationPanel key={user.id} revision={revision} onChanged={refreshNotifications} onClose={closeNotifications} onNavigate={() => setNotificationOwner(null)}/>}
       {action?.type === "terms" && user && (
         <TermsSheet
