@@ -40,6 +40,7 @@ import {
 } from "./components";
 import { useLoad, errorMessage } from "./hooks";
 import { useCatalogueVisit } from "./useCatalogueVisit";
+import { useCataloguePageView } from "./useCataloguePageView";
 import {
   film,
   list,
@@ -560,6 +561,10 @@ export function TitlePage({
   const initial = useContext(InitialTitle);
   const snapshot = initial?.id === id && initial.kind === kind ? initial : catalogTitles.find(title=>title.id===id&&title.kind===kind);
   const title = result.data ?? (snapshot ? film(snapshot, kind) : undefined);
+  // A missing API title renders as "Untitled". Keep the event ID-only in that case.
+  const publicTitle = title?.kind === kind && title.id === id
+    ? text(title.raw.title, text(title.raw.name)) : undefined;
+  useCataloguePageView(titlePath(id, kind), publicTitle, result.loading);
   const metadata = title ? titleMetadata(title) : undefined;
   usePublicPageMetadata(titlePath(id, kind), metadata?.title, metadata?.description);
   if (result.loading && !title) return <Loading layout="title" label={kind === "show" ? "Loading the show…" : "Loading the film…"} />;

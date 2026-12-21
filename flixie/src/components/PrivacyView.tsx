@@ -82,13 +82,16 @@ export default function PrivacyView() {
               If you choose to allow analytics, Flixie uses Google Analytics for Firebase and PostHog to understand how the app is used and improve its features and reliability. This may collect app interactions, session information, device and operating-system information, an app-instance identifier, and approximate location derived from a masked IP address. Installation identifiers let the analytics providers associate events from this app installation.
             </p>
             <p>
-              Flixie does not send analytics providers your name, email address, username, reviews, messages, watch history, or the titles of movies and television programmes you interact with. We use controlled campaign labels to understand which Flixie links lead to visits and signups. We do not use advertising pixels, track activity across other apps, or link analytics data to your Flixie account.
+              In app versions that ask about catalogue pages, allowing analytics shares the public ID and, when available, the title or name of the film, show or person you open with PostHog. This includes whether you’re on iOS or Android and, when known, whether you’re signed in. We keep those public IDs, titles and names out of Firebase Analytics. If you previously allowed analytics, we ask again before sharing these details.
+            </p>
+            <p>
+              The mobile apps do not send analytics providers your Flixie account ID, name, email address, username, reviews, messages or watch history. We use controlled campaign labels to understand which Flixie links lead to visits and signups. We do not use advertising pixels, track activity across other apps, or link analytics data to your Flixie account.
             </p>
             <p>
               Analytics is disabled unless you choose to allow it. You can change your choice at any time under Settings → Share usage analytics. Data already processed may remain in aggregated reports in accordance with the providers’ retention and deletion practices.
             </p>
             <p id="website-analytics">
-              If you allow website analytics, PostHog records which pages you visit and, where available, whether you’re signed in. For film, TV show and person pages, we send the public catalogue ID. This identifies the film, show or person whose page you viewed. We do not send your Flixie account ID, search text, full URLs, referral codes or form entries.
+              If you allow website analytics, PostHog records which pages you visit and, where available, whether you’re signed in. For film, TV show and person pages, we send the public catalogue ID and, when available, the title or the name of the cast or crew member you viewed. We do not send your name, Flixie account ID, search text, full URLs, referral codes or form entries.
             </p>
             <p>
               We also measure campaign labels, clicks to the App Store or Google Play, and whether account creation, sign-in and saving succeed. Website campaign labels may be stored locally for up to 30 days after you allow analytics. You can change your choice at any time using Analytics in the signed-in sidebar or Analytics choices at the bottom of the page on other layouts.
