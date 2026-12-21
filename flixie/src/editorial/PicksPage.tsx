@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { SessionContext } from '../web/auth';
 import { posterGrid } from './posterGrid';
 import { usePublishedPicks } from './publishedPicks';
 import { ArrowLeft, ArrowRight, ChevronDown, Star } from 'lucide-react';
@@ -338,6 +339,12 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
   );
 }
 
+function PicksAnalytics({ page }: { page: PageId }) {
+  const session = useContext(SessionContext);
+  return <WebsiteAnalyticsChoice page={page}
+    authenticated={!session || session.loading ? 'pending' : Boolean(session.user || session.identity)} />;
+}
+
 export default function PicksPage({
   pick: initial,
   reader = false,
@@ -434,9 +441,9 @@ export default function PicksPage({
           </>
         )}
       </main>
-      </PickActionsProvider>
       <Footer year={new Date().getFullYear()} compact />
-      <WebsiteAnalyticsChoice page={page} inline />
+      <PicksAnalytics page={page} />
+      </PickActionsProvider>
     </div>
   );
 }

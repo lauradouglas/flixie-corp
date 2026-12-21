@@ -1,56 +1,95 @@
-import { useEffect, useRef, useState } from 'react';
-import { websiteAnalytics, type AnalyticsChoice } from '../websiteAnalytics';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ChartNoAxesColumn, ChevronRight } from 'lucide-react';
+import { websiteAnalytics, type AnalyticsChoice, type PageAuth } from '../websiteAnalytics';
 import type { PageId } from '../site';
 import { signupJourney } from '../web/signupJourney';
-export default function WebsiteAnalyticsChoice({ page, inline = false }: { page: PageId; inline?:boolean }) {
+
+type Props = { page: PageId; sidebar?: HTMLElement | null; authenticated?: PageAuth; pathname?: string };
+
+export default function WebsiteAnalyticsChoice({ page, sidebar, authenticated, pathname }: Props) {
   const [choice, setChoice] = useState<AnalyticsChoice | null>(null);
   const [open, setOpen] = useState(false);
   const [height, setHeight] = useState(0);
   const panel = useRef<HTMLElement>(null);
-  const settings = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const id = useId();
+
   useEffect(() => {
     const analytics = websiteAnalytics();
     setChoice(analytics.choice);
     setOpen(analytics.choice === 'unknown');
-    void analytics.start(page);
     const click = (event: MouseEvent) => {
       const anchor = event.target instanceof Element ? event.target.closest('a') : null;
       if (anchor) analytics.storeClicked(anchor.href);
     };
     document.addEventListener('click', click);
     return () => document.removeEventListener('click', click);
-  }, [page]);
+  }, []);
+
   useEffect(() => {
-    if (inline || !open || !panel.current) { setHeight(0); return; }
-    const measure = () => setHeight(panel.current?.getBoundingClientRect().height ?? 0);
+    // Two different catalogue paths can share the same fallback PageId.
+    void websiteAnalytics().start(page, pathname, authenticated);
+  }, [page, pathname, authenticated]);
+
+  useEffect(() => {
+    const element = panel.current;
+    if (!open || !element) { setHeight(0); return; }
+    if (opener.current) element.focus({ preventScroll: true });
+    const measure = () => setHeight(Math.ceil(element.getBoundingClientRect().height));
     measure();
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
-    observer.observe(panel.current);
+    observer.observe(element);
     return () => observer.disconnect();
-  }, [open,inline]);
-  const choose = (next: 'accepted' | 'declined') => {
-    if(next==='declined')signupJourney().stopMeasuring();
+  }, [open]);
+
+  function review(button: HTMLButtonElement) {
+    opener.current = button;
+    setOpen(true);
+    panel.current?.focus({ preventScroll: true });
+  }
+
+  function choose(next: 'accepted' | 'declined') {
+    if (next === 'declined') signupJourney().stopMeasuring();
     void websiteAnalytics().choose(next);
-    setChoice(next); setOpen(false);
-    settings.current?.focus({ preventScroll: true });
-  };
+    setChoice(next);
+    setOpen(false);
+    opener.current?.focus({ preventScroll: true });
+    opener.current = null;
+  }
+
+  const status = choice === 'accepted' ? 'On' : choice === 'declined' ? 'Off' : 'Choose';
   return <>
-    <div className={inline?'fx-analytics-settings':"px-6 pb-8 text-center text-sm text-text-secondary"}>
-      <button ref={settings} type="button" onClick={() => setOpen(true)} className="min-h-11 underline underline-offset-4 hover:text-text-primary">Analytics choices</button>
-      {choice && choice !== 'unknown' && <span className="ml-3" role="status">Analytics {choice === 'accepted' ? 'allowed' : 'off'}</span>}
+    {sidebar && createPortal(
+      <button className="fx-analytics-sidebar" type="button" aria-expanded={open}
+        aria-controls={open ? id : undefined} onClick={event => review(event.currentTarget)}>
+        <ChartNoAxesColumn size={18} aria-hidden="true" />
+        Analytics
+        <span role="status">{status}</span>
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>, sidebar
+    )}
+    <div className="fx-analytics-settings" data-sidebar={Boolean(sidebar)}>
+      <button type="button" aria-expanded={open} aria-controls={open ? id : undefined}
+        onClick={event => review(event.currentTarget)}>Analytics choices</button>
+      {choice && choice !== 'unknown' && <span role="status">Analytics {choice === 'accepted' ? 'allowed' : 'off'}</span>}
     </div>
-    {open && <aside ref={panel} aria-label="Optional website analytics" className={inline?'fx-analytics-panel':"fixed inset-x-0 bottom-0 z-50 max-h-[70dvh] overflow-y-auto border-t border-border-custom bg-bg-darkest px-6 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"}>
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-4">
-        <div className="min-w-0 flex-1 basis-80">
-          <h2 className="font-display text-base font-bold text-text-primary">Help improve Flixie?</h2>
-          <p className="mt-2 max-w-prose text-sm leading-relaxed text-text-secondary">Allow optional analytics to measure page visits, campaign links, app-store clicks and whether signup and saving work. You can use Flixie either way. <a href="/privacy" className="text-flixie-light underline">Privacy policy</a></p>
+    {open && <>
+      <aside ref={panel} id={id} tabIndex={-1} aria-label="Optional website analytics" className="fx-analytics-panel">
+        <div className="fx-analytics-copy">
+          <h2>Help improve Flixie?</h2>
+          <p>Allow PostHog to measure visits, including which films, shows and people you view and whether you’re signed in.
+            We also measure campaign links, store clicks, signups and saves.{' '}
+            <a href="/privacy#website-analytics">Privacy policy</a>
+          </p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={() => choose('declined')} className="min-h-11 rounded-xl border border-border-custom px-5 py-3 text-sm font-bold text-text-primary hover:bg-bg-elevated">No thanks</button>
-          <button type="button" onClick={() => choose('accepted')} className="min-h-11 rounded-xl border border-flixie-purple px-5 py-3 text-sm font-bold text-text-primary hover:bg-bg-elevated">Allow analytics</button>
+        <div className="fx-analytics-actions">
+          <button type="button" onClick={() => choose('declined')}>No thanks</button>
+          <button type="button" onClick={() => choose('accepted')}>Allow analytics</button>
         </div>
-      </div>
-    </aside>}
-    {!inline&&<div aria-hidden="true" style={{ height }} />}
+      </aside>
+      <div aria-hidden="true" style={{ height: height + 32, flexShrink: 0 }} />
+    </>}
   </>;
 }

@@ -1,8 +1,10 @@
 import type { PostHog, PostHogConfig } from 'posthog-js';
 import { campaignFromSearch, type Campaign } from './campaign';
 import { pageFromPath, site, type PageId } from './site';
+import { parseRoute } from './web/routing';
 export type AnalyticsChoice = 'accepted' | 'declined' | 'unknown';
-const choiceKey = 'flixie_website_analytics_v1';
+const choiceKey = 'flixie_website_analytics_v2';
+const previousChoiceKey = 'flixie_website_analytics_v1';
 const campaignKey = 'flixie_website_campaign_v1';
 export type SignupEvent = 'website_join_cta_clicked' | 'website_signup_viewed' | 'website_signup_started' | 'website_signup_completed' | 'website_signin_completed' | 'website_intent_completed' | 'website_intent_failed' | 'website_first_action_completed';
 export interface SignupProperties {
@@ -22,8 +24,36 @@ const controlled: Record<string, readonly string[]> = {
   intent:['save','browse'], auth_method:['email','google','apple'], action:['join','watchlist_add'], reason:['save_failed'], outcome:['saved','already_saved'], store:['ios','android'],
 };
 const safeProperties = new Set(['token', 'distinct_id', '$device_id', '$session_id', '$window_id', '$lib', '$lib_version', '$insert_id', '$process_person_profile', 'page', 'store', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', ...Object.keys(controlled)]);
-function sanitized(properties: Record<string, unknown>) {
-  return Object.fromEntries(Object.entries(properties).filter(([key,value]) => safeProperties.has(key) && (!controlled[key] || controlled[key].includes(String(value)))));
+const details = new Map([
+  ['movie_detail', { kind: 'movie', key: 'movie_id', screen: 'Movie Detail' }],
+  ['show_detail', { kind: 'show', key: 'show_id', screen: 'Show Detail' }],
+  ['person_detail', { kind: 'person', key: 'person_id', screen: 'Person Detail' }],
+]);
+export type PageAuth = boolean | 'pending';
+type PageView = { page: string; id?: number; authenticated?: PageAuth };
+
+// Reuse the router's bounded public IDs. Never pass through a path, search,
+// member identifier or watch plan, even if it looks like a catalogue ID.
+function pageView(page: PageId, pathname: string): PageView {
+  const route = parseRoute(pathname);
+  if (route.page === 'title') return { page: route.kind + '_detail', id: route.id };
+  if (route.page === 'person') return { page: 'person_detail', id: route.id };
+  if (page === 'webApp') return { page: 'app_' + route.page.replace('-', '_') };
+  return { page };
+}
+function sanitized(event: string, properties: Record<string, unknown>) {
+  const clean = Object.fromEntries(Object.entries(properties).filter(([key,value]) => safeProperties.has(key) && (!controlled[key] || controlled[key].includes(String(value)))));
+  if (event === 'website_page_viewed' && typeof clean.page === 'string') {
+    if (typeof properties.is_authenticated === 'boolean') clean.is_authenticated = properties.is_authenticated;
+    const detail = details.get(clean.page);
+    if (detail) {
+      clean.$screen_name = detail.screen;
+      clean.content_type = detail.kind;
+      const id = properties[detail.key];
+      if (typeof id === 'number' && Number.isInteger(id) && id > 0 && id <= 2147483647) clean[detail.key] = id;
+    }
+  }
+  return clean;
 }
 export const websiteAnalyticsConfig: Partial<PostHogConfig> = {
   api_host: 'https://eu.i.posthog.com', autocapture: false, capture_pageview: false,
@@ -35,7 +65,7 @@ export const websiteAnalyticsConfig: Partial<PostHogConfig> = {
   opt_out_capturing_by_default: true,
   before_send: event => {
     if (!events.has(event.event)) return null;
-    event.properties = sanitized(event.properties ?? {});
+    event.properties = sanitized(event.event, event.properties ?? {});
     return event;
   },
 };
@@ -44,18 +74,20 @@ export class WebsiteAnalytics {
   choice: AnalyticsChoice = 'unknown';
   private campaign: Campaign | null;
   private arrival: Campaign | null;
-  private page: PageId;
+  private view: PageView;
   private sdk: Sdk | null = null;
   private loading: Promise<void> | null = null;
-  private viewed = new Set<PageId>();
+  private lastView: PageView | null = null;
   private consentVersion = 0;
   constructor(private storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
-    location: { search: string; pathname: string },
+    private location: { search: string; pathname: string },
     private loadSdk: () => Promise<Sdk>, private production: boolean) {
-    this.page = pageFromPath(location.pathname);
+    this.view = pageView(pageFromPath(location.pathname), location.pathname);
     this.campaign = this.arrival = campaignFromSearch(location.search);
     try {
-      const choice = storage.getItem(choiceKey);
+      // Keep previous refusals. An earlier opt-in didn't describe the new IDs.
+      const choice = storage.getItem(choiceKey) ??
+        (storage.getItem(previousChoiceKey) === 'declined' ? 'declined' : null);
       this.choice = choice === 'accepted' || choice === 'declined' ? choice : 'unknown';
       if (this.choice === 'declined') this.campaign = this.arrival = null;
       if (this.choice === 'accepted' && !this.campaign) {
@@ -73,9 +105,14 @@ export class WebsiteAnalytics {
     if (this.choice !== 'accepted' || !this.campaign) return;
     try { this.storage.setItem(campaignKey, JSON.stringify({ ...this.campaign, captured_at: new Date().toISOString() })); } catch { /* Memory-only attribution remains usable. */ }
   }
-  async start(page: PageId) {
-    this.page = page;
+  async start(page: PageId, pathname = this.location.pathname, authenticated?: PageAuth) {
+    this.view = { ...pageView(page, pathname), authenticated };
+    await this.trackView();
+  }
+  private async trackView() {
     if (this.choice !== 'accepted' || !this.production) return;
+    const view = this.view;
+    const version = this.consentVersion;
     if (this.arrival) this.persistCampaign();
     if (!this.sdk) {
       this.loading ??= this.loadSdk().then(sdk => {
@@ -86,41 +123,57 @@ export class WebsiteAnalytics {
       }).catch(() => {}).finally(() => { this.loading = null; });
       await this.loading;
     }
-    if (this.choice !== 'accepted' || !this.sdk) return;
-    if (!this.viewed.has(this.page)) {
-      this.viewed.add(this.page);
-      this.capture('website_page_viewed');
+    if (this.choice !== 'accepted' || !this.sdk || this.consentVersion !== version || view.authenticated === 'pending') return;
+    // Deduplicate remounts, but count A → B → A as three visits.
+    if (view.page !== this.lastView?.page || view.id !== this.lastView?.id) {
+      this.lastView = view;
+      const detail = details.get(view.page);
+      this.send('website_page_viewed', {
+        ...this.campaign,
+        page: view.page,
+        is_authenticated: view.authenticated,
+        ...(detail && { [detail.key]: view.id }),
+      });
     }
     if (this.arrival) { this.capture('website_campaign_landed'); this.arrival = null; }
   }
   async choose(choice: Exclude<AnalyticsChoice, 'unknown'>) {
     this.consentVersion++;
     this.choice = choice;
-    try { this.storage.setItem(choiceKey, choice); } catch { /* Choice still applies this visit. */ }
+    try {
+      this.storage.setItem(choiceKey, choice);
+      this.storage.removeItem(previousChoiceKey);
+    } catch { /* Choice still applies this visit. */ }
     if (choice === 'declined') {
       this.campaign = this.arrival = null;
+      this.lastView = null;
       try { this.storage.removeItem(campaignKey); } catch { /* No tracking continues. */ }
       try { this.sdk?.opt_out_capturing(); } catch { /* Our consent guard still blocks all events. */ }
     } else {
       try { this.sdk?.opt_in_capturing({ captureEventName: false }); } catch { /* Website actions stay available. */ }
-      await this.start(this.page);
+      await this.trackView();
     }
   }
   capture(event: string, properties: SignupProperties & { store?: 'ios' | 'android' } = {}) {
-    if (!events.has(event) || this.choice !== 'accepted' || !this.production) return;
+    if (!events.has(event) || event === 'website_page_viewed' || this.choice !== 'accepted' || !this.production) return;
     const version = this.consentVersion;
     // Conversion events contain categories only, never title/profile IDs or form values.
-    const page = signupEvents.has(event as SignupEvent) ? properties.entry_point ?? 'unknown' : this.page;
-    const payload = sanitized({
-      page, ...this.campaign, ...properties,
+    const page = signupEvents.has(event as SignupEvent) ? properties.entry_point ?? 'unknown' : this.view.page;
+    const payload = {
+      ...this.campaign, ...properties, page,
       ...(registrationEvents.has(event) ? { signup_platform: 'web' } : {}),
-    });
+    };
     const send = () => {
       if (this.choice !== 'accepted' || version !== this.consentVersion || !this.sdk) return;
-      try { this.sdk.capture(event, payload, { transport:'sendBeacon', send_instantly:true }); } catch { /* Analytics never interrupts navigation. */ }
+      this.send(event, payload);
     };
     if (this.sdk) send();
-    else void this.start(this.page).then(send);
+    else void this.trackView().then(send);
+  }
+  private send(event: string, payload: Record<string, unknown>) {
+    try {
+      this.sdk?.capture(event, sanitized(event, payload), { transport:'sendBeacon', send_instantly:true });
+    } catch { /* Analytics never interrupts navigation. */ }
   }
   storeClicked(href: string) {
     const store = storeFromLink(href);

@@ -66,7 +66,7 @@ export function PublicHomeContent({movies=discoverySnapshot.movies,shows=discove
   </>;
 }
 export function PublicHomeShell() {
-  return <><PublicBrowseHeader returnTo="/"/><div className="fx-guest-layout"><main id="web-main" className="fx-main fx-discovery-main"><PublicHomeContent/></main></div><Footer year={new Date().getFullYear()} compact/><WebsiteAnalyticsChoice page="home" inline/></>;
+  return <><PublicBrowseHeader returnTo="/"/><div className="fx-guest-layout"><main id="web-main" className="fx-main fx-discovery-main"><PublicHomeContent/></main></div><Footer year={new Date().getFullYear()} compact/><WebsiteAnalyticsChoice page="home" authenticated="pending" /></>;
 }
 export default function PublicHomePage({actions}:{actions:PageActions}) {
   const {api,user}=useSession();
