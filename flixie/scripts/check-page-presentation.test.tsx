@@ -11,7 +11,20 @@ import {talent} from '../src/web/personDetails';
 import {renderHead} from '../src/seo';
 const output=resolve(`.impeccable/review/page-presentation-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review'),{recursive:true});
-const compiled=await build({stdin:{contents:`export {ConnectedApp} from './src/web/WebApp';export {PersonContent} from './src/web/PersonPage';export {SessionContext} from './src/web/auth';export {InitialTitle} from './src/web/PublicTitleShell';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
+const compiled=await build({stdin:{contents:`export {ConnectedApp} from './src/web/WebApp';export {PersonContent} from './src/web/PersonPage';export {SessionContext} from './src/web/auth';export {InitialTitle} from './src/web/PublicTitleShell';export {views} from 'posthog-js';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{"PROD":true}'},
+ plugins:[{name:'local-analytics',setup(plugin) {
+  plugin.onResolve({filter:/^posthog-js$/},()=>({path:'posthog-js',namespace:'fixture'}));
+  plugin.onLoad({filter:/.*/,namespace:'fixture'},()=>({loader:'js',contents:`
+   export const views = [];
+   let beforeSend;
+   export default {
+    init(_, config) { beforeSend = config.before_send; },
+    opt_in_capturing() {}, opt_out_capturing() {},
+    capture(event, properties) {
+     if (event === 'website_page_viewed') views.push(beforeSend({event,properties}).properties);
+    }
+   };`}));
+ }}]});
 await writeFile(output,compiled.outputFiles[0].contents);const runtime=await import(pathToFileURL(output).href);after(()=>unlink(output));
 async function setup(path='/movies/348'){
  const dom=new JSDOM('<!doctype html><head></head><body><div id="root"></div></body>',{url:'https://www.flixie.co.uk'+path});
@@ -22,6 +35,76 @@ async function setup(path='/movies/348'){
 }
 function session(api:Record<string,unknown>){return {user:null,identity:null,loading:false,error:'',local:false,api,signIn:async()=>{},join:async()=>{},provider:async()=>{},signOut:async()=>{},reset:async()=>{},reloadProfile:async()=>{}};}
 const apiDefaults={terms:async()=>({accepted:true}),credits:async()=>({cast:[],directors:[]}),publicReviews:async()=>[],options:async()=>({stream:[],rent:[],buy:[]}),detectedCountry:async()=>'GB',cinemaStatus:async()=>({}),seasons:async()=>[],images:async()=>[]};
+
+test('one consented view uses the matching public name, even with late navigation and session restoration', async () => {
+ const t = await setup('/movies/340666?secret=PRIVATE');
+ runtime.views.length = 0;
+ const pending = new Map<number, (item: unknown) => void>();
+ const api = {
+  ...apiDefaults,
+  title: (id:number) => new Promise(resolve => pending.set(id,resolve)),
+  person: async (id:number) => talent({id,name:'Amy Adams',biography:'PRIVATE',images:[]},id),
+  personCredits: async () => ({knownFor:[],all:[]}),
+ };
+ const render = (loading:boolean, signedIn:boolean) => t.render(createElement(runtime.SessionContext.Provider,
+  {value:{...session(api),loading,identity:signedIn ? {uid:'PRIVATE'} : null}}, createElement(runtime.ConnectedApp)));
+ const go = (path:string) => act(async () => {
+  t.dom.window.history.pushState(null,'',path);
+  t.dom.window.dispatchEvent(new t.dom.window.PopStateEvent('popstate'));
+ });
+ try {
+  await render(false,false);
+  await act(async () => t.doc.querySelector<HTMLButtonElement>('.fx-analytics-actions button:last-child')!.click());
+  assert.deepEqual(runtime.views, [], 'wait for public data when consent arrives first');
+  await act(async () => pending.get(340666)!(film({id:340666,title:'Nocturnal Animals'})));
+  await go('/shows/215528');
+  await render(true,false);
+  await act(async () => pending.get(215528)!(film({id:215528,name:'Neuromancer'},'show')));
+  assert.equal(runtime.views.length, 1, 'do not infer guest status during restoration');
+  await render(false,true);
+  await go('/people/9273');
+  await go('/movies/990011');
+  await go('/movies/348');
+  await act(async () => pending.get(990011)!(film({id:990011,title:'PRIVATE'})));
+  await act(async () => pending.get(348)!(film({id:348,title:'Alien'})));
+  assert.deepEqual(runtime.views, [
+   {page:'movie_detail',content_type:'movie',$screen_name:'Movie Detail',is_authenticated:false,movie_id:340666,movie_title:'Nocturnal Animals'},
+   {page:'show_detail',content_type:'show',$screen_name:'Show Detail',is_authenticated:true,show_id:215528,show_title:'Neuromancer'},
+   {page:'person_detail',content_type:'person',$screen_name:'Person Detail',is_authenticated:true,person_id:9273,person_name:'Amy Adams'},
+   {page:'movie_detail',content_type:'movie',$screen_name:'Movie Detail',is_authenticated:true,movie_id:990011},
+   {page:'movie_detail',content_type:'movie',$screen_name:'Movie Detail',is_authenticated:true,movie_id:348,movie_title:'Alien'},
+  ]);
+ } finally { await t.close(); }
+});
+
+test('missing or mismatched catalogue data keeps the ID only and withdrawal cancels pending views', async () => {
+ const t = await setup('/movies/990012');
+ runtime.views.length = 0;
+ t.dom.window.localStorage.setItem('flixie_website_analytics_v3','accepted');
+ let finish!: (value:unknown) => void;
+ const api = {...apiDefaults, title: async (id:number) => {
+  if (id === 990012) throw new Error('PRIVATE');
+  if (id === 990013) return film({id:990014,title:'Wrong film'});
+  if (id === 990014) return film({id});
+  return new Promise(resolve => {finish = resolve;});
+ }};
+ const go = (path:string) => act(async () => {
+  t.dom.window.history.pushState(null,'',path);
+  t.dom.window.dispatchEvent(new t.dom.window.PopStateEvent('popstate'));
+ });
+ try {
+  await t.render(createElement(runtime.SessionContext.Provider,{value:session(api)},createElement(runtime.ConnectedApp)));
+  await go('/movies/990013');
+  await go('/movies/990014');
+  await go('/movies/990015');
+  await act(async () => t.doc.querySelector<HTMLButtonElement>('.fx-analytics-settings button')!.click());
+  await act(async () => t.doc.querySelector<HTMLButtonElement>('.fx-analytics-actions button:first-child')!.click());
+  await act(async () => finish(film({id:990015,title:'After withdrawal'})));
+  assert.deepEqual(runtime.views, [990012,990013,990014].map(movie_id => ({
+   page:'movie_detail', content_type:'movie', $screen_name:'Movie Detail', is_authenticated:false, movie_id,
+  })));
+ } finally { await t.close(); }
+});
 
 test('cinema-only movies keep their listing in All options and follow the selected country', async () => {
  const t = await setup();

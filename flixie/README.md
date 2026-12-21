@@ -62,11 +62,17 @@ In PostHog filter `website_page_viewed` on `page`, then break down by the matchi
 numeric ID or by `is_authenticated`. A page view means a route was opened. It
 does not establish a watch, a save, a successful API response or an import.
 
-| Page | Screen | Content type | Public ID |
-| --- | --- | --- | --- |
-| `movie_detail` | Movie Detail | movie | `movie_id` |
-| `show_detail` | Show Detail | show | `show_id` |
-| `person_detail` | Person Detail | person | `person_id` |
+| Page | Screen | Content type | Public ID | Public name |
+| --- | --- | --- | --- | --- |
+| `movie_detail` | Movie Detail | movie | `movie_id` | `movie_title` |
+| `show_detail` | Show Detail | show | `show_id` | `show_title` |
+| `person_detail` | Person Detail | person | `person_id` | `person_name` |
+
+The same page view includes a title or name from the matching public detail
+response or catalogue snapshot. If the request fails or the visitor leaves
+before it finishes, the view can still carry the ID alone. Group by ID so a
+renamed title keeps its history. Consent v3 asks previous opt-ins again and
+keeps earlier refusals.
 
 The screen and content type use `$screen_name` and `content_type`. Connected
 pages wait for session restoration and send a boolean sign-in flag. Surfaces

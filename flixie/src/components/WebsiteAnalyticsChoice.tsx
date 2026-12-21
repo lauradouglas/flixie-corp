@@ -5,7 +5,7 @@ import { websiteAnalytics, type AnalyticsChoice, type PageAuth } from '../websit
 import type { PageId } from '../site';
 import { signupJourney } from '../web/signupJourney';
 
-type Props = { page: PageId; sidebar?: HTMLElement | null; authenticated?: PageAuth; pathname?: string };
+type Props = { page?: PageId; sidebar?: HTMLElement | null; authenticated?: PageAuth; pathname?: string };
 
 export default function WebsiteAnalyticsChoice({ page, sidebar, authenticated, pathname }: Props) {
   const [choice, setChoice] = useState<AnalyticsChoice | null>(null);
@@ -28,8 +28,8 @@ export default function WebsiteAnalyticsChoice({ page, sidebar, authenticated, p
   }, []);
 
   useEffect(() => {
-    // Two different catalogue paths can share the same fallback PageId.
-    void websiteAnalytics().start(page, pathname, authenticated);
+    // Catalogue pages report their own view when their public data arrives.
+    if (page) void websiteAnalytics().start(page, pathname, authenticated);
   }, [page, pathname, authenticated]);
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export default function WebsiteAnalyticsChoice({ page, sidebar, authenticated, p
       <aside ref={panel} id={id} tabIndex={-1} aria-label="Optional website analytics" className="fx-analytics-panel">
         <div className="fx-analytics-copy">
           <h2>Help improve Flixie?</h2>
-          <p>Allow PostHog to measure visits, including which films, shows and people you view and whether you’re signed in.
+          <p>Allow PostHog to record page visits, including the titles, names and IDs of films, shows and people you view, and whether you’re signed in.
             We also measure campaign links, store clicks, signups and saves.{' '}
             <a href="/privacy#website-analytics">Privacy policy</a>
           </p>

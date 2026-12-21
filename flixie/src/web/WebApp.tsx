@@ -309,7 +309,7 @@ export function ConnectedApp() {
   // the bottom never pushes the sticky sidebar off the screen.
   const footer = <>
     <Footer year={new Date().getFullYear()} compact />
-    <WebsiteAnalyticsChoice page={pageFromPath(window.location.pathname)}
+    <WebsiteAnalyticsChoice page={route.page === 'title' || route.page === 'person' ? undefined : pageFromPath(window.location.pathname)}
       pathname={window.location.pathname} sidebar={analyticsSidebar}
       authenticated={session.loading ? 'pending' : Boolean(user || identity)} />
   </>;

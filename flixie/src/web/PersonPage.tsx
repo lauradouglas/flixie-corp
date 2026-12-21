@@ -9,8 +9,9 @@ import { Empty, ErrorState, Link, Loading, Poster, Sheet } from "./components";
 import PublicBrowseHeader from './PublicBrowseHeader';
 import { useLoad } from "./hooks";
 import { useCatalogueVisit } from "./useCatalogueVisit";
+import { useCataloguePageView } from "./useCataloguePageView";
 import { imageUrl, type MediaKind } from "./models";
-import { titlePath } from "./routing";
+import { personPath, titlePath } from "./routing";
 import { InitialPerson } from "./personContext";
 import {catalogPerson} from '../peopleCatalog';
 import { creditHasRole, displayPersonDate, personBiographyPreview, selectTalentCredits, type CreditRole, type CreditSort, type Talent, type TalentCredit, type TalentCredits } from "./personDetails";
@@ -140,6 +141,7 @@ export default function PersonPage({ id, actions, revision = 0 }: { id: number; 
   const supplied = useContext(InitialPerson);
   const initial = supplied?.person.id===id ? supplied : catalogPerson(id);
   const person = detail.data ?? initial?.person;
+  useCataloguePageView(personPath(id), person?.id === id ? person.name : undefined, detail.loading);
   usePublicPageMetadata(`/people/${id}`, person ? `${person.name} | Flixie` : undefined,
     person ? `Explore ${person.name}'s biography, photos and film and TV credits on Flixie. ${person.biography}`.slice(0,157).trim() : undefined);
   if (!person) return detail.error ? <ErrorState message={detail.error} retry={detail.retry} /> : <Loading layout="person" label="Loading person…" />;

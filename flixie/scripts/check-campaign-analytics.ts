@@ -49,7 +49,7 @@ const pending = delayed.start('download');
 await delayed.choose('declined');
 resolveLoad(sdk as never); await pending;
 assert.equal(emitted.length, count + 2); // Reaccept above added a Home view and one store click.
-values.set('flixie_website_analytics_v2', 'accepted');
+values.set('flixie_website_analytics_v3', 'accepted');
 values.set('flixie_website_campaign_v1', JSON.stringify({ utm_source: 'instagram', captured_at: '2000-01-01' }));
 const expired = new WebsiteAnalytics(storage, { search: '', pathname: '/download' }, load, true);
 await expired.start('download');
@@ -106,9 +106,9 @@ assert.deepEqual(beforeSend({ event: 'website_signup_completed', properties: { s
 console.log('App/web sign-up dimension, auth methods, consent withdrawal and privacy checks passed.');
 
 // Existing refusals are honoured. Expanded catalogue tracking needs a fresh opt-in.
-for (const previous of ['accepted', 'declined']) {
+for (const version of [1, 2]) for (const previous of ['accepted', 'declined']) {
   const legacy = new WebsiteAnalytics({
-    ...storage, getItem: key => key === 'flixie_website_analytics_v1' ? previous : null,
+    ...storage, getItem: key => key === 'flixie_website_analytics_v' + version ? previous : null,
   }, { search: '', pathname: '/shows/348' }, load, true);
   const before = loaded;
   await legacy.start('mediaShare');
@@ -126,18 +126,18 @@ await pages.start('mediaShare', '/movies/348', false);
 await pages.start('mediaShare', '/shows/1399', 'pending');
 await pages.choose('accepted');
 assert.equal(visits.length, 0, 'No replay or guest view while session is restoring');
-await pages.start('mediaShare', '/shows/1399', true);
+await pages.start('mediaShare', '/shows/1399', true, 'Game of Thrones');
 await pages.start('mediaShare', '/shows/1399/', true);
 await pages.start('mediaShare', '/shows/1400', true);
 await pages.start('mediaShare', '/shows/1399', true);
-await pages.start('title-movie-348', '/movies/348', false);
-await pages.start('personShare', '/people/525', false);
+await pages.start('title-movie-348', '/movies/348', false, 'Alien');
+await pages.start('personShare', '/people/525', false, 'Christopher Nolan');
 assert.deepEqual(visits.map(row => row.properties), [
-  {page:'show_detail', content_type:'show', $screen_name:'Show Detail', show_id:1399, is_authenticated:true},
+  {page:'show_detail', content_type:'show', $screen_name:'Show Detail', show_id:1399, show_title:'Game of Thrones', is_authenticated:true},
   {page:'show_detail', content_type:'show', $screen_name:'Show Detail', show_id:1400, is_authenticated:true},
   {page:'show_detail', content_type:'show', $screen_name:'Show Detail', show_id:1399, is_authenticated:true},
-  {page:'movie_detail', content_type:'movie', $screen_name:'Movie Detail', movie_id:348, is_authenticated:false},
-  {page:'person_detail', content_type:'person', $screen_name:'Person Detail', person_id:525, is_authenticated:false},
+  {page:'movie_detail', content_type:'movie', $screen_name:'Movie Detail', movie_id:348, movie_title:'Alien', is_authenticated:false},
+  {page:'person_detail', content_type:'person', $screen_name:'Person Detail', person_id:525, person_name:'Christopher Nolan', is_authenticated:false},
 ]);
 assert.ok(visits.every(row => row.name === 'website_page_viewed'));
 pages.capture('website_signup_completed', {entry_point:'movie_detail'});
@@ -155,9 +155,15 @@ for (const path of ['/movies/0','/people/-1','/shows/2147483648','/shows/22/SECR
   assert.deepEqual(visits.at(-1)?.properties, {page:'notFound', is_authenticated:false});
 }
 const injected = {page:'show_detail', show_id:1399, movie_id:7, person_id:9, user_id:10,
+  movie_title:'SECRET', person_name:'SECRET', show_title:' Game   of Thrones ',
   $screen_name:'SECRET', is_authenticated:true, $current_url:'SECRET', title:'SECRET', q:'SECRET'};
 assert.deepEqual(beforeSend({event:'website_page_viewed', properties:injected})?.properties,
-  {page:'show_detail', content_type:'show', $screen_name:'Show Detail', show_id:1399, is_authenticated:true});
+  {page:'show_detail', content_type:'show', $screen_name:'Show Detail', show_id:1399, show_title:'Game of Thrones', is_authenticated:true});
+for (const show_title of [null, 5, {}, '', '  ', 'https://example.com/private', 'secret@example.org', 'x'.repeat(301)]) {
+  assert.equal('show_title' in beforeSend({event:'website_page_viewed', properties:{...injected, show_title}})!.properties, false);
+}
+assert.deepEqual(beforeSend({event:'website_page_viewed',properties:{...injected,page:'app_user_profile'}})?.properties,
+  {page:'app_user_profile',is_authenticated:true});
 for (const event of ['website_signup_completed', 'website_store_clicked', 'website_campaign_landed']) {
   assert.deepEqual(beforeSend({event, properties:injected})?.properties, {page:'show_detail'});
 }

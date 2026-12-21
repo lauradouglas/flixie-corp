@@ -94,7 +94,7 @@ export const signOut=async()=>{auth.currentUser=null;control.listeners.forEach(f
 let sequence=0;
 async function fixture(options:{existing?:boolean;choice?:'accepted'|'declined';stored?:string;failSave?:boolean;failProfileOnce?:boolean;holdSave?:boolean;saveLink?:boolean}={}) {
   const dom=new JSDOM('<div id="root"></div>',{url:options.saveLink?'https://www.flixie.co.uk/app/join?save=movie:348&next=%2Fmovies%2F348':'https://www.flixie.co.uk/picks/films-that-hit-differently-the-second-time#pick-film-alien'});
-  dom.window.localStorage.setItem('flixie_website_analytics_v2',options.choice??'accepted');
+  dom.window.localStorage.setItem('flixie_website_analytics_v3',options.choice??'accepted');
   if(options.stored)dom.window.sessionStorage.setItem('flixie_signup_journey_v1',options.stored);
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,HTMLInputElement:dom.window.HTMLInputElement,Event:dom.window.Event,IS_REACT_ACT_ENVIRONMENT:true});
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
@@ -288,12 +288,12 @@ test('analytics banner saves either choice and can be reopened from the member s
     assert.equal(localStorage.length, 0);
     await click('.fx-analytics-actions button:last-child');
     assert.equal(panel(), null);
-    assert.equal(localStorage.getItem('flixie_website_analytics_v2'), 'accepted');
+    assert.equal(localStorage.getItem('flixie_website_analytics_v3'), 'accepted');
     assert.match(sidebar.textContent!, /AnalyticsOn/);
     await click('#sidebar button');
     assert.equal(document.activeElement, panel());
     await click('.fx-analytics-actions button:first-child');
-    assert.equal(localStorage.getItem('flixie_website_analytics_v2'), 'declined');
+    assert.equal(localStorage.getItem('flixie_website_analytics_v3'), 'declined');
     assert.equal(document.activeElement, sidebar.querySelector('button'));
     assert.match(sidebar.textContent!, /AnalyticsOff/);
     await act(async () => root.render(h(WebsiteAnalyticsChoice, {page:'home', authenticated:false})));

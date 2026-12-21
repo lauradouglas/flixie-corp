@@ -3,8 +3,8 @@ import { campaignFromSearch, type Campaign } from './campaign';
 import { pageFromPath, site, type PageId } from './site';
 import { parseRoute } from './web/routing';
 export type AnalyticsChoice = 'accepted' | 'declined' | 'unknown';
-const choiceKey = 'flixie_website_analytics_v2';
-const previousChoiceKey = 'flixie_website_analytics_v1';
+const choiceKey = 'flixie_website_analytics_v3';
+const previousChoiceKeys = ['flixie_website_analytics_v2', 'flixie_website_analytics_v1'];
 const campaignKey = 'flixie_website_campaign_v1';
 export type SignupEvent = 'website_join_cta_clicked' | 'website_signup_viewed' | 'website_signup_started' | 'website_signup_completed' | 'website_signin_completed' | 'website_intent_completed' | 'website_intent_failed' | 'website_first_action_completed';
 export interface SignupProperties {
@@ -25,12 +25,19 @@ const controlled: Record<string, readonly string[]> = {
 };
 const safeProperties = new Set(['token', 'distinct_id', '$device_id', '$session_id', '$window_id', '$lib', '$lib_version', '$insert_id', '$process_person_profile', 'page', 'store', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', ...Object.keys(controlled)]);
 const details = new Map([
-  ['movie_detail', { kind: 'movie', key: 'movie_id', screen: 'Movie Detail' }],
-  ['show_detail', { kind: 'show', key: 'show_id', screen: 'Show Detail' }],
-  ['person_detail', { kind: 'person', key: 'person_id', screen: 'Person Detail' }],
+  ['movie_detail', { kind: 'movie', key: 'movie_id', label: 'movie_title', screen: 'Movie Detail' }],
+  ['show_detail', { kind: 'show', key: 'show_id', label: 'show_title', screen: 'Show Detail' }],
+  ['person_detail', { kind: 'person', key: 'person_id', label: 'person_name', screen: 'Person Detail' }],
 ]);
 export type PageAuth = boolean | 'pending';
-type PageView = { page: string; id?: number; authenticated?: PageAuth };
+type PageView = { page: string; id?: number; authenticated?: PageAuth; publicName?: string };
+
+function catalogueName(value: unknown) {
+  if (typeof value !== 'string') return;
+  const name = value.trim().replace(/\s+/g, ' ');
+  if (!name || name.length > 300 || /[\x00-\x1f\x7f]|https?:\/\/|www\.|\S+@\S+\.\S+/i.test(name)) return;
+  return name;
+}
 
 // Reuse the router's bounded public IDs. Never pass through a path, search,
 // member identifier or watch plan, even if it looks like a catalogue ID.
@@ -50,7 +57,11 @@ function sanitized(event: string, properties: Record<string, unknown>) {
       clean.$screen_name = detail.screen;
       clean.content_type = detail.kind;
       const id = properties[detail.key];
-      if (typeof id === 'number' && Number.isInteger(id) && id > 0 && id <= 2147483647) clean[detail.key] = id;
+      if (typeof id === 'number' && Number.isInteger(id) && id > 0 && id <= 2147483647) {
+        clean[detail.key] = id;
+        const name = catalogueName(properties[detail.label]);
+        if (name) clean[detail.label] = name;
+      }
     }
   }
   return clean;
@@ -85,9 +96,9 @@ export class WebsiteAnalytics {
     this.view = pageView(pageFromPath(location.pathname), location.pathname);
     this.campaign = this.arrival = campaignFromSearch(location.search);
     try {
-      // Keep previous refusals. An earlier opt-in didn't describe the new IDs.
+      // Earlier choices didn't explicitly cover sending titles and names.
       const choice = storage.getItem(choiceKey) ??
-        (storage.getItem(previousChoiceKey) === 'declined' ? 'declined' : null);
+        (previousChoiceKeys.some(key => storage.getItem(key) === 'declined') ? 'declined' : null);
       this.choice = choice === 'accepted' || choice === 'declined' ? choice : 'unknown';
       if (this.choice === 'declined') this.campaign = this.arrival = null;
       if (this.choice === 'accepted' && !this.campaign) {
@@ -105,8 +116,8 @@ export class WebsiteAnalytics {
     if (this.choice !== 'accepted' || !this.campaign) return;
     try { this.storage.setItem(campaignKey, JSON.stringify({ ...this.campaign, captured_at: new Date().toISOString() })); } catch { /* Memory-only attribution remains usable. */ }
   }
-  async start(page: PageId, pathname = this.location.pathname, authenticated?: PageAuth) {
-    this.view = { ...pageView(page, pathname), authenticated };
+  async start(page: PageId, pathname = this.location.pathname, authenticated?: PageAuth, publicName?: string) {
+    this.view = { ...pageView(page, pathname), authenticated, publicName };
     await this.trackView();
   }
   private async trackView() {
@@ -132,7 +143,7 @@ export class WebsiteAnalytics {
         ...this.campaign,
         page: view.page,
         is_authenticated: view.authenticated,
-        ...(detail && { [detail.key]: view.id }),
+        ...(detail && { [detail.key]: view.id, [detail.label]: view.publicName }),
       });
     }
     if (this.arrival) { this.capture('website_campaign_landed'); this.arrival = null; }
@@ -142,7 +153,7 @@ export class WebsiteAnalytics {
     this.choice = choice;
     try {
       this.storage.setItem(choiceKey, choice);
-      this.storage.removeItem(previousChoiceKey);
+      for (const key of previousChoiceKeys) this.storage.removeItem(key);
     } catch { /* Choice still applies this visit. */ }
     if (choice === 'declined') {
       this.campaign = this.arrival = null;
