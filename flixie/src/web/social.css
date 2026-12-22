@@ -19,7 +19,7 @@
 .flixie-web .fx-social-confirm .fx-social-actions { margin-top: 24px; justify-content: flex-end; }
 .flixie-web .fx-inbox-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .flixie-web .fx-notification-bell { position: relative; min-width: 44px; min-height: 44px; }
-.flixie-web .fx-notification-bell > span { position: absolute; top: -2px; right: -2px; min-width: 18px; border-radius: 10px; padding: 1px 4px; background: var(--fx-brand); color: white; font-size: .6875rem; line-height: 1.5; font-weight: 800; text-align: center; }
+.flixie-web .fx-notification-bell > span { position: absolute; top: -2px; right: -2px; min-width: 18px; border-radius: 10px; padding: 1px 4px; background: var(--fx-notification-badge); color: var(--fx-on-notification-badge); font-size: .6875rem; line-height: 1.5; font-weight: 800; text-align: center; }
 .flixie-web .fx-notification-bell[aria-current=page] { outline: 2px solid var(--fx-purple); outline-offset: 2px; }
 .flixie-web .fx-inbox-list { max-width: 900px; }
 .flixie-web .fx-inbox-list > li { display: flex; align-items: start; gap: 16px; padding: 22px 16px; }
