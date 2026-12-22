@@ -17,6 +17,7 @@ import ShowSeasons from './ShowEpisodesSection';
 import { useContext, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
+  Bookmark,
   BookmarkCheck,
   BookmarkPlus,
   CalendarDays,
@@ -229,7 +230,8 @@ export function HomePage({
   // Owner-scoped keys still discard responses from a previous account.
   const key = `${user.id}:${revision}`;
   const soon = useLoad(`home-soon:${key}`, () => api.watchSoon());
-  const details = useLoad(`home-details:${key}`, signal => api.watchlistDetails(user.externalId, user.id, signal));
+  const details = useLoad(`home-details:${key}`, signal =>
+    api.watchlistDetails(user.externalId, user.id, AbortSignal.any([signal, AbortSignal.timeout(15000)])));
   const diary = useLoad(`home-diary:${key}`, () => api.diary(user.id, true));
   const shows = useLoad(`home-shows:${key}`, () => api.continued(user.id));
   const friends = useLoad(`home-friends:${key}`, () => api.friends(user.id));
@@ -237,7 +239,10 @@ export function HomePage({
   const savedTitles = mergeWatchlistDetails(library.data ?? [], details.data ?? []);
   const savedPreview = homeSavedFilms(soon.data, savedTitles),
     selected = savedPreview[0]?.film;
-  const shown = homeWatchlistPreview(soon.data, savedTitles);
+  // A partial list has the wrong order. Inserting releases at the front of
+  // an existing scroller also makes browsers anchor it to the wrong film.
+  const ordering = library.loading || (savedTitles.length > 0 && (soon.loading || details.loading));
+  const shown = ordering ? [] : homeWatchlistPreview(soon.data, savedTitles);
   const savedShelf = useRef<HTMLDivElement>(null);
   const [shelfEdge, setShelfEdge] = useState({ start: true, end: true });
   const previewKey = shown.map(({film}) => `${film.kind}:${film.id}`).join(',');
@@ -276,12 +281,10 @@ export function HomePage({
       </div>
       <div className="fx-home-columns">
         <div className="fx-primary-column">
-          {(soon.loading || library.loading) && !selected ? (
-            <Loading layout="saved" label="Loading your saved films…" />
-          ) : selected ? (
+          {selected || soon.loading || library.loading ? (
             <section>
               <SectionHeading to="/app/watchlist" label="Your watchlist">Saved for another night</SectionHeading>
-              <div className="fx-saved-preview">
+              {!selected ? <Loading layout="saved" label="Loading your saved films…" /> : <div className="fx-saved-preview">
                 {savedPreview.map(({film: savedFilm, watchSoon}) => <article className="fx-soon" key={savedFilm.id}>
                   <Link className="fx-poster-button" to={titlePath(savedFilm.id)}><Poster film={savedFilm} /></Link>
                   <div className="fx-soon-copy">
@@ -294,7 +297,7 @@ export function HomePage({
                     </div>
                   </div>
                 </article>)}
-              </div>
+              </div>}
             </section>
           ) : library.error ? (
             <ErrorState message={library.error} retry={library.retry} />
@@ -303,19 +306,19 @@ export function HomePage({
               Search for a film above and add it to your watchlist.
             </Empty>
           )}
-          {shown.length > 0 && (
+          {(ordering || shown.length > 0) && (
             <section>
               <SectionHeading to="/app/watchlist">
                 Waiting in your watchlist
               </SectionHeading>
               <div className="fx-home-watchlist-tools">
                 <p className="fx-home-watchlist-order">Watch soon first, then upcoming release dates.</p>
-                {!(shelfEdge.start && shelfEdge.end) && <div className="fx-home-watchlist-controls" role="group" aria-label="Browse saved titles">
+                {!ordering && !(shelfEdge.start && shelfEdge.end) && <div className="fx-home-watchlist-controls" role="group" aria-label="Browse saved titles">
                   <button className="fx-icon-button" aria-label="Previous saved titles" disabled={shelfEdge.start} onClick={()=>scrollSaved(-1)}><ChevronLeft size={20}/></button>
                   <button className="fx-icon-button" aria-label="Next saved titles" disabled={shelfEdge.end} onClick={()=>scrollSaved(1)}><ChevronRight size={20}/></button>
                 </div>}
               </div>
-              <div className="fx-home-watchlist-preview">
+              {ordering ? <Loading layout="watchlistShelf" label="Loading your watchlist…" count={savedTitles.length || undefined}/> : <div className="fx-home-watchlist-preview">
                 <div className="fx-film-shelf" ref={savedShelf} onScroll={measureShelf} tabIndex={0} role="group" aria-label="Your saved films and TV">
                   {shown.map(({film, watchSoon, upcomingDate}) => <div key={`${film.kind}:${film.id}`}>
                     <FilmCard film={film} saved={actions.saved(film)} onSave={actions.save} busy={actions.busyIds.has(`${film.kind}:${film.id}`)}/>
@@ -323,7 +326,7 @@ export function HomePage({
                     {upcomingDate && <p className="fx-home-watchlist-label"><CalendarDays size={14} aria-hidden="true"/><span>Release <time dateTime={upcomingDate}>{new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(`${upcomingDate}T00:00:00Z`))}</time></span></p>}
                   </div>)}
                 </div>
-              </div>
+              </div>}
               {details.error && <p className="fx-home-watchlist-note" role="alert">Release dates could not be loaded. Your saved titles are still shown. <button className="fx-text-button" onClick={details.retry}>Try release dates again</button></p>}
               {soon.error && <p className="fx-home-watchlist-note" role="alert">Watch soon picks could not be loaded. <button className="fx-text-button" onClick={soon.retry}>Try Watch soon again</button></p>}
             </section>
@@ -535,11 +538,13 @@ function ReviewCard({ review }: { review: PublicReview }) {
 export function TitlePage({
   id,
   kind,
+  watchlist,
   actions,
   revision,
 }: {
   id: number;
   kind: "movie" | "show";
+  watchlist?: Pick<Resource<Film[]>, 'loading' | 'error' | 'retry'>;
   actions: PageActions;
   revision: number;
 }) {
@@ -599,6 +604,9 @@ export function TitlePage({
     if (navigator.share) void navigator.share({title:f.title,url}).catch(()=>{});
     else void navigator.clipboard.writeText(url).then(()=>actions.toast('Link copied')).catch(()=>actions.toast('Use the page address to share this film.'));
   }
+  const checking = watchlist?.loading;
+  const retryWatchlist = watchlist?.error ? watchlist.retry : undefined;
+  const inWatchlist = checking || retryWatchlist ? undefined : actions.saved(f);
   const titleActions = (!user ? <GuestTitleActions film={f} onLogin={()=>actions.open({type:'login'})} onSave={()=>void actions.save(f,true)} onShare={shareTitle}/> : <div className={`fx-detail-actions ${kind === "movie" ? "fx-has-review" : ""}`}>
                 <button
                   className="fx-button fx-primary fx-title-primary fx-title-rate"
@@ -611,15 +619,16 @@ export function TitlePage({
                 </button>
               <div className="fx-title-secondary-actions">
               <button
-                aria-pressed={actions.saved(f)}
-                aria-label={actions.saved(f) ? `Remove ${f.title} from watchlist` : `Save ${f.title} to watchlist`}
-                className={`fx-button fx-title-watchlist ${user || actions.saved(f) ? "fx-title-secondary" : "fx-primary fx-title-primary"}`}
-                disabled={actions.busyIds.has(`${f.kind}:${f.id}`)}
-                onClick={() => void actions.save(f, !actions.saved(f))}
+                aria-pressed={inWatchlist}
+                aria-busy={checking}
+                aria-label={checking ? 'Checking watchlist' : retryWatchlist ? 'Retry loading watchlist' : inWatchlist ? `Remove ${f.title} from watchlist` : `Save ${f.title} to watchlist`}
+                className="fx-button fx-title-watchlist fx-title-secondary"
+                disabled={checking || actions.busyIds.has(`${f.kind}:${f.id}`)}
+                onClick={retryWatchlist ?? (() => void actions.save(f, !inWatchlist))}
               >
-                {actions.saved(f) ? <BookmarkCheck size={18} aria-hidden="true" /> : <BookmarkPlus size={18} aria-hidden="true" />}
-                <span className="fx-title-desktop-label">{actions.saved(f) ? "In watchlist" : "Save to watchlist"}</span>
-                <span className="fx-title-mobile-label">Watchlist</span>
+                {inWatchlist === undefined ? <Bookmark size={18} aria-hidden="true"/> : inWatchlist ? <BookmarkCheck size={18} aria-hidden="true" /> : <BookmarkPlus size={18} aria-hidden="true" />}
+                <span className="fx-title-desktop-label">{checking ? 'Watchlist' : retryWatchlist ? 'Retry watchlist' : inWatchlist ? "In watchlist" : "Save to watchlist"}</span>
+                <span className="fx-title-mobile-label">{retryWatchlist ? 'Retry' : 'Watchlist'}</span>
               </button>
               <TitleFavourite key={`${user?.externalId ?? 'guest'}:${kind}:${id}`} film={f} actions={actions} revision={revision} />
               <button

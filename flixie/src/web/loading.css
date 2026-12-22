@@ -46,6 +46,10 @@
 .flixie-web .fx-skeleton-form .fx-skeleton-control { width: 100%; }
 .flixie-web .fx-startup { display: grid; justify-items: center; align-content: center; gap: 20px; min-height: 60svh; padding: 32px 20px; }
 .flixie-web .fx-startup > img { object-fit: contain; }
+.flixie-web[data-opening] .fx-startup { min-height: 100svh; }
+@media (scripting: none) {
+  .flixie-web[data-opening] .fx-startup { display: none; }
+}
 .flixie-web .fx-startup .fx-loading { width: auto; }
 .flixie-web img[data-loading=true] { color: transparent; }
 @keyframes fx-loading-reveal { from { opacity: 0; } to { opacity: 1; } }

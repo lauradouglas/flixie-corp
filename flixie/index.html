@@ -13,7 +13,31 @@
       html,body{margin:0;min-height:100%;color-scheme:light dark;background:light-dark(#f3edfc,#10111b)}
       #flixie-boot{color-scheme:light dark;min-height:100svh;margin:0;display:grid;place-content:center;justify-items:center;gap:20px;padding:24px;background:light-dark(#f3edfc,#10111b);color:light-dark(#261735,#F5F7FA);font:500 14px/1.5 system-ui,sans-serif;text-align:center;box-sizing:border-box}
       #root:not(:empty)+#flixie-boot{display:none}#flixie-boot img{object-fit:contain}#flixie-boot p{margin:0}#flixie-boot a{color:light-dark(#6633CC,#B9A0FF);text-underline-offset:4px}#flixie-boot .boot-dot{display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:#7C4DFF;animation:flixie-boot-pulse 1.8s ease-in-out infinite}@keyframes flixie-boot-pulse{50%{opacity:.4}}@media(prefers-reduced-motion:reduce){#flixie-boot .boot-dot{animation:none}}
+      /* Public HTML is available without JS. On refresh keep one neutral
+         opening screen until the initial session has actually settled. */
+      html[data-resuming] #root:has(> [data-opening]){display:none}
+      html[data-resuming] #root:has(> [data-opening])+#flixie-boot{display:grid}
     </style>
+    <script>
+      // The entry module itself can fail before main.tsx gets a chance to recover.
+      document.addEventListener('error', function (event) {
+        if (!(event.target instanceof HTMLScriptElement) || event.target.type !== 'module') return;
+        delete document.documentElement.dataset.resuming;
+        const status = document.querySelector('[data-opening] .fx-startup [role="status"]');
+        if (status) {
+          const retry = document.createElement('a');
+          retry.href = location.href;
+          retry.textContent = 'Flixie could not open. Try again';
+          status.replaceChildren(retry);
+        }
+      }, true);
+      try {
+        if (performance.getEntriesByType('navigation')[0]?.type === 'reload' ||
+            localStorage.getItem('flixie-returning') === '1') {
+          document.documentElement.dataset.resuming = '';
+        }
+      } catch { /* Public pages still work if storage is unavailable. */ }
+    </script>
     <!--page-head-->
   </head>
   <body>

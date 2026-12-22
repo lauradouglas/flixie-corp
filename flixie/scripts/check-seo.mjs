@@ -36,6 +36,13 @@ for (const [key, page] of Object.entries(pages)) {
     }
   } else assert.equal(embedded, null, key + ': unexpected detail snapshot');
   if (['home','webApp','mediaShare','personShare'].includes(key) || key.startsWith('title-') || key.startsWith('person-')) {
+    assert.match(html, /class="flixie-web" data-opening=""/, `${key}: the first frame must respect session restoration`);
+    if (['webApp','mediaShare','personShare'].includes(key)) {
+      assert.match(html, /class="fx-startup"/);
+      assert.doesNotMatch(html, /fx-public-top|fx-guest-sign-in|fx-guest-join|<footer/, `${key}: no temporary guest layout`);
+    } else {
+      assert.match(html, /fx-public-top/, `${key}: preserve public navigation without JavaScript`);
+    }
     const links = html.match(/<link\b[^>]*rel="stylesheet"[^>]*>/g) || [];
     const cssPaths = links.map(link => /href="([^"]+)"/.exec(link)?.[1]).filter(path => path?.startsWith('/assets/'));
     const css = (await Promise.all(cssPaths.map(path => readFile(`dist${path}`, 'utf8')))).join('\n');

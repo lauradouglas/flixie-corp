@@ -99,13 +99,19 @@ function firebase(config: WebConfig): Auth | null {
     });
   return auth;
 }
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children, fallback }: { children: ReactNode; fallback?: ReactNode }) {
   const config = useMemo(webConfig, []),
     auth = useMemo(() => firebase(config), [config]);
   const [identity, setIdentity] = useState<User | null>(null),
     [user, setUser] = useState<Account | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
+  // Only the initial restoration may replace the page. Later sign-ins and
+  // token changes must leave forms, pending saves and open dialogs mounted.
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    if (!loading) setStarted(true);
+  }, [loading]);
   const current = useRef<Identity | null>(null),
     generation = useRef(0),
     lastUid = useRef<string | null>(null);
@@ -164,6 +170,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void setPersistence(auth, browserLocalPersistence).catch(() => {});
     const stop = onIdTokenChanged(auth, (active) => {
       if (!mounted) return;
+      // Visual hint for the next document only. Never persist account data or
+      // use this value for authentication, requests or permissions.
+      try {
+        if (active) window.localStorage.setItem('flixie-returning', '1');
+        else window.localStorage.removeItem('flixie-returning');
+      } catch { /* Storage may be disabled. */ }
       const ticket = ++generation.current;
       const changed = lastUid.current !== active?.uid;
       if (lastUid.current !== (active?.uid ?? null)) api.clearPublicReads();
@@ -290,6 +302,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await sendPasswordResetEmail(requireAuth(), email.trim());
     },
   };
+  if (fallback && !started && loading) return fallback;
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 export function useSession() {

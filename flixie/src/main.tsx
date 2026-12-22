@@ -20,7 +20,8 @@ Promise.all([loadView(page), typographyQa]).then(([View]) => {
   else createRoot(root).render(app);
 }).catch(() => {
   // Preserve prerendered public content when a view chunk cannot be downloaded.
-  const boot = document.getElementById('flixie-boot');
+  delete document.documentElement.dataset.resuming;
+  const boot = document.querySelector('[data-opening] .fx-startup') ?? document.getElementById('flixie-boot');
   if (!boot) return;
   const status = boot.querySelector('[role="status"]');
   if (status) status.textContent = 'Flixie could not open. Check your connection and try again.';
