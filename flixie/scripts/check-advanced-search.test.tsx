@@ -141,8 +141,12 @@ test('Back restoration retains people, selected media filter and shared-title re
   const ui = await setup(); try {
     await ui.render(); await ui.click(ui.button('Try this pair')); await ui.click(ui.button('Shows'));
     const snapshot = history.state; assert.equal(snapshot.fxAdvancedSearch.filter, 'show');
-    await ui.render(false); history.pushState(null, '', '/shows/11'); history.back();
-    await new Promise(resolve => setTimeout(resolve, 20)); await ui.render();
+    await ui.render(false); history.pushState(null, '', '/shows/11');
+    const restored = new Promise<void>(resolve =>
+      ui.dom.window.addEventListener('popstate', () => resolve(), {once:true}));
+    history.back();
+    await restored;
+    await ui.render();
     assert(ui.text().includes('Robert Pattinson')); assert(ui.text().includes('Christopher Nolan'));
     assert.equal(document.querySelectorAll('.fx-shared-list > li').length, 1);
     assert.equal(ui.button('Shows').getAttribute('aria-pressed'), 'true');

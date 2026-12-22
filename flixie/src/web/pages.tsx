@@ -12,6 +12,7 @@ import TitleFavourite from './TitleFavourite';
 import CommunityRating from './CommunityRating';
 import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './TitlePresentation';
 import './community-rating.css';
+import { DeferredTitleSection } from './DeferredTitleSection';
 import ShowSeasons from './ShowEpisodesSection';
 import { useContext, useEffect, useRef, useState } from "react";
 import {
@@ -57,7 +58,10 @@ import {
 } from "./models";
 import { personPath, profilePath, titlePath } from "./routing";
 import FriendManager from './FriendManager';
-import { catalogTitles, catalogPath } from "../catalog";
+import { catalogTitle, catalogPath } from "../catalog";
+import { initial as initialSnapshot } from '../catalogData';
+import { useCatalogSnapshot } from './useCatalogSnapshot';
+import type { CatalogCard } from '../catalogCards';
 import DownloadPrompt from "./DownloadPrompt";
 import type { Action } from "./actions";
 import { PlanCard } from "./WatchPlans";
@@ -539,17 +543,21 @@ export function TitlePage({
   actions: PageActions;
   revision: number;
 }) {
-  const { api, user, identity } = useSession();
-  const result = useLoad(`title:${kind}:${id}`, (signal) =>
-    api.title(id, kind, signal),
-  );
+  const { api, user, identity, loading: restoring } = useSession();
+  const viewer = kind === 'show' && user && identity?.uid === user.externalId
+    ? {uid:user.externalId, id:user.id} : null;
+  // Wait on a cold visit. If auth starts refreshing after a guest read has
+  // begun, keep that public response until we have a verified viewer.
+  const [guestIndexId, setGuestIndexId] = useState<number>();
+  const waiting = kind === 'show' && restoring && !viewer && guestIndexId !== id;
+  const result = useLoad(`title:${kind}:${id}:${waiting ? 'pending' : viewer?.uid ?? 'guest'}:${viewer?.id ?? ''}`, signal => {
+    if (waiting) return Promise.resolve(undefined);
+    setGuestIndexId(kind === 'show' && !viewer ? id : undefined);
+    return api.title(id, kind, signal, viewer);
+  });
   useCatalogueVisit(kind, id, result.data?.id === id && result.data.raw.cataloguePreview === true);
-  const reviews = useLoad(
-    `reviews:${identity?.uid ?? "guest"}:${kind}:${id}:${revision}`,
-    (signal) => api.publicReviews(id, kind, signal),
-  );
-  const credits = useLoad(`credits:${kind}:${id}`, (signal) =>
-    api.credits(id, kind, signal),
+  const credits = useLoad(`credits:${kind}:${id}`, signal =>
+    api.credits(id, kind, signal, true),
   );
   const personalRating = useLoad(
     `personal-rating:${user?.externalId ?? 'guest'}:${user?.id ?? ''}:${kind}:${id}:${revision}`,
@@ -559,15 +567,23 @@ export function TitlePage({
   );
   const appLink = sharedMediaOpenLink(titlePath(id,kind), sharedMediaStore(navigator.userAgent,navigator.platform,navigator.maxTouchPoints));
   const initial = useContext(InitialTitle);
-  const snapshot = initial?.id === id && initial.kind === kind ? initial : catalogTitles.find(title=>title.id===id&&title.kind===kind);
+  const path = titlePath(id, kind);
+  const saved = useCatalogSnapshot(path, !result.data);
+  const snapshot = initial?.id === id && initial.kind === kind ? initial : saved?.title ?? catalogTitle(path);
+  const [cards, setCards] = useState<CatalogCard[]>();
+  useEffect(() => {
+    let active = true;
+    void import('../catalogCards').then(({cards}) => { if (active) setCards(cards); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const title = result.data ?? (snapshot ? film(snapshot, kind) : undefined);
   // A missing API title renders as "Untitled". Keep the event ID-only in that case.
   const publicTitle = title?.kind === kind && title.id === id
     ? text(title.raw.title, text(title.raw.name)) : undefined;
-  useCataloguePageView(titlePath(id, kind), publicTitle, result.loading);
+  useCataloguePageView(titlePath(id, kind), publicTitle, waiting || result.loading);
   const metadata = title ? titleMetadata(title) : undefined;
   usePublicPageMetadata(titlePath(id, kind), metadata?.title, metadata?.description);
-  if (result.loading && !title) return <Loading layout="title" label={kind === "show" ? "Loading the show…" : "Loading the film…"} />;
+  if ((waiting || result.loading) && !title) return <Loading layout="title" label={kind === "show" ? "Loading the show…" : "Loading the film…"} />;
   if (!title)
     return (
       <ErrorState
@@ -675,34 +691,29 @@ export function TitlePage({
       <div className="fx-cinematic-content">
       <div className="fx-cinematic-watch">{viewingOptions}</div>
       <div className="fx-cinematic-main">
-      {kind === 'show' && <ShowSeasons key={`${user?.externalId ?? 'guest'}:${id}`} id={id} previewCount={2} revision={revision} onChange={actions.refresh} onSignIn={() => actions.open({type:'login'})} />}
+      {kind === 'show' && (waiting || result.loading
+        ? <section id="title-episodes"><Loading layout="episodes" label="Loading seasons and episodes…"/></section>
+        : <ShowSeasons id={id} initialIndex={result.data?.raw} previewCount={2} revision={revision}
+            onChange={actions.refresh} onSignIn={() => actions.open({type:'login'})} />)}
       {kind === "movie" && titleFriends}
       <CastSection
         key={`cast:${kind}:${id}`}
         members={credits.data?.cast ?? []}
+        total={credits.data?.castCount}
+        showId={kind === 'show' ? id : undefined}
         loading={credits.loading}
         error={credits.error}
         retry={credits.retry}
       />
-      <PhotosSection key={`photos:${kind}:${id}`} film={f} />
+      <DeferredTitleSection key={`photos:${kind}:${id}`} id="title-photos">
+        <PhotosSection film={f} />
+      </DeferredTitleSection>
       </div>
       <div className="fx-detail-bottom fx-cinematic-community">
         {kind === "show" && titleFriends}
-        <section id="title-reviews" className="fx-title-reviews">
-          <h2>Around Flixie</h2>
-          {reviews.loading ? (
-            <Loading layout="activity" label="Loading public reviews…"/>
-          ) : reviews.error ? (
-            <ErrorState message={reviews.error} retry={reviews.retry} />
-          ) : reviews.data?.length ? (
-            reviews.data.map((r) => <ReviewCard key={r.id} review={r} />)
-          ) : (
-            <>
-              <p className="fx-muted fx-rail-copy">No public reviews yet.</p>
-              {kind === "movie" && <button type="button" className="fx-text-button fx-write-review" onClick={() => actions.open(user ? {type:"log",film:f} : {type:"login"})}>Write a review<ArrowRight size={16} aria-hidden="true"/></button>}
-            </>
-          )}
-        </section>
+        <DeferredTitleSection key={`reviews:${kind}:${id}`} id="title-reviews">
+          <TitleReviews film={f} actions={actions} revision={revision}/>
+        </DeferredTitleSection>
         {!user && (
           <aside className="fx-guest-friends">
             <img src="/web/pip-hoodie.png" alt="Pip" />
@@ -737,7 +748,7 @@ export function TitlePage({
           </a>
         </div>
         <div className="fx-film-shelf">
-          {relatedTitles(f, catalogTitles)
+          {(cards ? relatedTitles(f, cards) : saved?.related ?? (snapshot && snapshot === initial ? initialSnapshot.related : undefined) ?? [])
             .map((title) => (
               <a key={catalogPath(title)} href={catalogPath(title)}>
                 <Poster film={title} />
@@ -747,5 +758,29 @@ export function TitlePage({
         </div>
       </section>
     </>
+  );
+}
+
+function TitleReviews({film: f, actions, revision}: {film: Film; actions: PageActions; revision: number}) {
+  const {api, identity, user} = useSession();
+  const {kind, id} = f;
+  const reviews = useLoad(`reviews:${identity?.uid ?? 'guest'}:${kind}:${id}:${revision}`,
+    signal => api.publicReviews(id, kind, signal));
+  return (
+    <section id="title-reviews" className="fx-title-reviews">
+      <h2>Around Flixie</h2>
+      {reviews.loading ? (
+        <Loading layout="activity" label="Loading public reviews…"/>
+      ) : reviews.error ? (
+        <ErrorState message={reviews.error} retry={reviews.retry} />
+      ) : reviews.data?.length ? (
+        reviews.data.map((r) => <ReviewCard key={r.id} review={r} />)
+      ) : (
+        <>
+          <p className="fx-muted fx-rail-copy">No public reviews yet.</p>
+          {kind === "movie" && <button type="button" className="fx-text-button fx-write-review" onClick={() => actions.open(user ? {type:"log",film:f} : {type:"login"})}>Write a review<ArrowRight size={16} aria-hidden="true"/></button>}
+        </>
+      )}
+    </section>
   );
 }

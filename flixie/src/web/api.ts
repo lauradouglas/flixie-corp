@@ -1,3 +1,4 @@
+import { freshness, PublicReads, reusableCataloguePath } from './publicReads';
 import { catalogueSearchPage, type SearchScope } from './catalogueSearch';
 import {watchedLibrary} from './watchedLibrary';
 import { validPersonId } from './personDetails';
@@ -8,7 +9,7 @@ import { savedProviders } from "./watchProviders";
 import { directorPeople, talent, talentCredits } from "./personDetails";
 import { userProfile, profilePosts, profileFriends } from './userProfiles';
 import { rankedFavourites, sameFavouriteMembership, type RankedFavourite } from './favouriteRanking';
-import { showSeasons } from './showSeasons';
+import { showSeasons, type ShowSeason } from './showSeasons';
 import { planReceiptMatches, type PlanCreateInput } from './watchPlanCreation';
 import { pickGroups, pickRequest, pickResults, type PickPreferences } from './pickForUs';
 import {
@@ -80,7 +81,17 @@ export interface MovieReviewInput {
   containsSpoilers: boolean;
 }
 export interface ShowRatingValue { rating: number | null; recommendation: 'recommend' | 'neutral' | 'avoid' }
+interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  public?: boolean;
+  signal?: AbortSignal;
+  timeout?: number;
+}
 export class FlixieApi {
+  private readonly publicReads = new PublicReads();
+  clearPublicReads() { this.publicReads.clear(); }
+
   constructor(
     readonly baseUrl: string,
     private identity: () => Identity | null,
@@ -91,7 +102,7 @@ export class FlixieApi {
   }
   async discovery(kind:MediaKind,signal?:AbortSignal,region='GB') {
     if(!validDiscoveryCountry(region))throw new Error('Choose a supported country.');
-    return discoveryFilms(await this.request(kind==='movie'?`/movies/popular?region=${encodeURIComponent(discoveryCountry(region))}`:'/shows/trending',{public:true,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):undefined}),kind);
+    return discoveryFilms(await this.request(kind==='movie'?`/movies/popular?region=${encodeURIComponent(discoveryCountry(region))}`:'/trending/show/week',{public:true,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):undefined}),kind);
   }
   async detectedCountry(signal?:AbortSignal):Promise<string|null> {
     const raw=object(await this.request('/guest/country',{public:true,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(4000)]):AbortSignal.timeout(4000)}));
@@ -103,16 +114,18 @@ export class FlixieApi {
   }
   async request(
     path: string,
-    options: {
-      method?: string;
-      body?: unknown;
-      public?: boolean;
-      signal?: AbortSignal;
-      timeout?: number;
-    } = {},
+    options: RequestOptions = {},
   ): Promise<unknown> {
     if (!path.startsWith("/") || path.startsWith("//"))
       throw new Error("Invalid API path");
+    if (options.public && (options.method ?? "GET") === "GET" && options.body === undefined && reusableCataloguePath(path)) {
+      return this.publicReads.read(path, options.signal, (signal, ttl) =>
+        this.sendRequest(path, { ...options, signal }, ttl));
+    }
+    return this.sendRequest(path, options);
+  }
+
+  private async sendRequest(path: string, options: RequestOptions, ttl?: (ms: number) => void): Promise<unknown> {
     const session = options.public ? null : this.identity(),
       method = options.method ?? "GET";
     if (!options.public && !session)
@@ -129,7 +142,7 @@ export class FlixieApi {
         method,
         headers,
         credentials: "omit",
-        cache: "no-store",
+        cache: ttl ? "default" : "no-store",
         body:
           options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: options.signal ?? AbortSignal.timeout(options.timeout ?? 15000),
@@ -178,6 +191,9 @@ export class FlixieApi {
         code,
       );
     }
+    if (session && this.identity()?.uid !== session.uid) throw new SessionChanged();
+    if (ttl && data != null && !object(data).cataloguePreview && !object(data).episodeMetadataUnavailable && !object(data).userState)
+      ttl(freshness(response.headers));
     return data;
   }
   async profile(uid: string): Promise<Account | null> {
@@ -311,16 +327,21 @@ export class FlixieApi {
   }
   async importViewedItem(uid: string, kind: MediaKind | "person", id: number, signal: AbortSignal) {
     this.assertIdentity(uid);
-    return this.request(`/users/me/catalogue/${kind}/${id}`, {
+    const result = await this.request(`/users/me/catalogue/${kind}/${id}`, {
       method: "POST",
       signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     });
+    this.clearPublicReads();
+    return result;
   }
   async title(
     id: number,
     kind: MediaKind,
     signal?: AbortSignal,
+    indexFor?: { uid: string; id: string } | null,
   ): Promise<Film> {
+    if (kind === 'show' && indexFor !== undefined)
+      return film(await this.showIndex(id, indexFor, signal), kind);
     return film(
       await this.request(
         kind === "movie"
@@ -331,15 +352,11 @@ export class FlixieApi {
       kind,
     );
   }
-  async credits(id: number, kind: MediaKind, signal?: AbortSignal) {
-    const raw = await this.request(
-      `/${kind === "movie" ? "movies" : "shows"}/${id}/credits`,
-      { public: true, signal },
-    );
-    return {
-      cast: castMembers(raw),
-      directors: directorPeople(raw),
-    };
+  async credits(id: number, kind: MediaKind, signal?: AbortSignal, preview = false) {
+    const path = `/${kind === "movie" ? "movies" : "shows"}/${id}/credits`;
+    const raw = await this.request(path + (preview && kind === 'show' ? '?preview=true' : ''), { public: true, signal });
+    const cast = castMembers(raw);
+    return { cast, directors: directorPeople(raw), castCount: number(object(raw).castCount) ?? cast.length };
   }
   async pickReaderDetails(uid: string, slug: string, signal?: AbortSignal): Promise<PickReaderDetails> {
     this.assertIdentity(uid);
@@ -660,9 +677,25 @@ export class FlixieApi {
       ),
     );
   }
-  async seasons(id:number,owner?:{uid:string;id:string},signal?:AbortSignal){
-    if(owner)this.assertIdentity(owner.uid);
-    return showSeasons(await this.request(`/shows/id/${id}?${owner?`userId=${encodeURIComponent(owner.id)}&`:''}includeFriendSummary=false&includeTrailers=false`,{public:!owner,signal}),id);
+  private showIndex(id: number, owner?: {uid: string; id: string} | null, signal?: AbortSignal) {
+    if (owner) this.assertIdentity(owner.uid);
+    const viewer = owner ? '&userId=' + encodeURIComponent(owner.id) : '';
+    return this.request(`/shows/id/${id}?seasonIndex=true&includeFriendSummary=false&includeTrailers=false${viewer}`,
+      {public: !owner, signal});
+  }
+  async seasons(id: number, owner?: {uid: string; id: string}, signal?: AbortSignal, index?: JsonObject) {
+    if (owner) this.assertIdentity(owner.uid);
+    return showSeasons(index ?? await this.showIndex(id, owner, signal), id);
+  }
+  async seasonEpisodes(id: number, season: ShowSeason, signal?: AbortSignal) {
+    const raw = object(await this.request(`/shows/${id}/seasons/${season.number}`, {public:true, signal}));
+    if (raw.showId !== id || raw.id !== season.id || raw.seasonNumber !== season.number ||
+        !Array.isArray(raw.episodes) || raw.episodes.length !== season.episodeCount) {
+      this.clearPublicReads();
+      throw new ApiError('Season details changed. Please reload the seasons.');
+    }
+    // Only episode metadata is public. Progress comes from the active viewer's index.
+    return showSeasons({id, seasons: [raw]}, id)[0].episodes;
   }
   async setEpisodeProgress(uid:string,owner:string,showId:number,episodeId:number,watched:boolean){
     this.assertIdentity(uid);

@@ -14,7 +14,12 @@ const escapeHtml = (value: string) =>
       ]!,
   );
 export function renderHead(page: PageId) {
-  const metadata = pages[page];
+  // In-app navigation can reach an indexed page whose snapshot belongs to
+  // another document. Keep its canonical URL while live metadata resolves.
+  const [, kind, id] = page.split('-');
+  const metadata = pages[page] ?? (page.startsWith('person-')
+    ? {...pages.personShare, path: '/people/' + kind}
+    : {...pages.mediaShare, path: (kind === 'movie' ? '/movies/' : '/shows/') + id});
   const title = catalogTitle(page);
   const person = catalogPerson(page)?.person;
   const pick = pickForPath(metadata.path);

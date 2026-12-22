@@ -84,7 +84,7 @@ test("person reads use existing PUBLIC endpoints, no bearer credentials, and hon
   assert.equal((await api.person(525, controller.signal)).id, 525);
   assert.equal((await api.personCredits(525, controller.signal)).all.length, 2);
   assert.deepEqual(calls.map(c => c.url), ["http://127.0.0.1:3000/people/525", "http://127.0.0.1:3000/people/525/credits"]);
-  for (const call of calls) { assert.equal((call.init?.headers as Record<string,string>).Authorization, undefined); assert.equal(call.init?.signal, controller.signal); }
+  for (const call of calls) { assert.equal((call.init?.headers as Record<string,string>).Authorization, undefined); assert.equal(call.init?.signal?.aborted, false); assert.equal(call.init?.cache, 'default'); }
   const failed = new FlixieApi("http://127.0.0.1:3000", () => null, async () => response({}, 503));
   await assert.rejects(failed.personCredits(525), ApiError);
 });
@@ -101,4 +101,23 @@ test("reviewed public person snapshots produce individual canonical metadata and
   }
   assert.equal(pageFromPath("/people/999999"), "personShare");
   assert.match(renderHead("personShare"), /content="noindex"/);
+});
+
+test('closing one person view leaves another subscriber live, closing both cancels the shared request', async () => {
+  const requests: AbortSignal[] = [];
+  const api = new FlixieApi('https://example.invalid', () => null, async (_, options) => {
+    const signal = options!.signal!;
+    requests.push(signal);
+    return new Promise<Response>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+  });
+  const first = new AbortController(), second = new AbortController();
+  const a = api.person(525, first.signal);
+  const b = api.person(525, second.signal);
+  assert.equal(requests.length, 1);
+  first.abort();
+  await assert.rejects(a, {name:'AbortError'});
+  assert.equal(requests[0].aborted, false);
+  second.abort();
+  await assert.rejects(b, {name:'AbortError'});
+  assert.equal(requests[0].aborted, true);
 });

@@ -74,3 +74,53 @@ test("a service response from the previous account is discarded after an account
   });
   await assert.rejects(api.savedProviders("alex"), SessionChanged);
 });
+
+test('opening All options shares the overview requests, then refreshes after expiry or country change', async t => {
+  t.mock.timers.enable({apis:['Date'], now:1000});
+  const paths: string[] = [];
+  const client = new FlixieApi('https://example.invalid', () => identity, async (url, options) => {
+    paths.push(String(url));
+    assert.equal(options?.cache, 'default');
+    assert.equal(options?.credentials, 'omit');
+    assert.equal(new Headers(options?.headers).get('Authorization'), null);
+    return Response.json(groups, {headers:{'Cache-Control':'public, max-age=10'}});
+  });
+  const alien = film({id:348, title:'Alien'});
+  const open = (country: string) => Promise.all([client.options(alien, country), client.cinemaStatus(348, country)]);
+  await Promise.all([open('GB'), open('GB')]);
+  await open('GB');
+  assert.equal(paths.length, 2);
+  await open('IE');
+  assert.equal(paths.length, 4);
+  await open('GB');
+  assert.equal(paths.length, 4);
+  t.mock.timers.tick(10001);
+  await open('GB');
+  assert.equal(paths.length, 6);
+  client.clearPublicReads();
+  await open('GB');
+  assert.equal(paths.length, 8);
+});
+
+test('failed reads, server no-store, previews, writes and personal data never become reusable results', async () => {
+  let calls = 0;
+  let viewer = identity;
+  const client = new FlixieApi('https://example.invalid', () => viewer, async (url, options) => {
+    calls++;
+    if (String(url).includes('/users/')) {
+      assert.equal(options?.cache, 'no-store');
+      return Response.json({owner:viewer.uid});
+    }
+    if (calls === 1) return new Response('{}', {status:503});
+    if (calls === 2) return Response.json({id:348, cataloguePreview:true});
+    return Response.json({id:348}, {headers:{'Cache-Control':'no-store'}});
+  });
+  await assert.rejects(client.title(348,'movie'));
+  for (let i=0;i<3;i++) await client.title(348,'movie');
+  assert.equal(calls, 4);
+  assert.deepEqual(await client.request('/users/me/terms'), {owner:identity.uid});
+  viewer = {...identity, uid:'other-viewer'};
+  assert.deepEqual(await client.request('/users/me/terms'), {owner:'other-viewer'});
+  await Promise.all([client.request('/users/me/test',{method:'POST'}),client.request('/users/me/test',{method:'POST'})]);
+  assert.equal(calls,8);
+});

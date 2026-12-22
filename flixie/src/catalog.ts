@@ -1,4 +1,4 @@
-import snapshot from "./catalog/titles.json";
+import { titleData as snapshot } from "./catalogData";
 import { titleMetadata } from "./titleMetadata";
 import type { MediaKind } from "./web/models";
 export interface CatalogTitle {
@@ -14,7 +14,7 @@ export interface CatalogTitle {
 }
 export const catalogTitles = snapshot.titles as CatalogTitle[];
 export const catalogDate = snapshot.updatedAt;
-export const catalogPath = (title: CatalogTitle) =>
+export const catalogPath = (title: Pick<CatalogTitle, "kind" | "id">) =>
   `/${title.kind === "movie" ? "movies" : "shows"}/${title.id}`;
 export const catalogKey = (title: CatalogTitle) =>
   `title-${title.kind}-${title.id}`;

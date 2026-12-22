@@ -79,7 +79,11 @@ for (const kind of ['movie', 'show', 'person'] as const) {
       await render(905, true, 'different-user');
       assert.deepEqual(writes(), []);
       assert.ok(calls.some(call => call.path.endsWith('/905')));
-      assert.ok(calls.every(call => call.auth === null));
+      // The verified viewer's season index also carries their progress.
+      // An unresolved or mismatched identity must always get a public read.
+      assert.ok(calls.every(call => call.auth === (kind === 'show' && call.path === '/shows/id/904'
+        ? 'Bearer fixture-token' : null)));
+      assert.ok(calls.filter(call => call.path.endsWith('/905')).every(call => call.auth === null));
       await render(905, true, 'member');
       await render(905, true, 'member');
       assert.deepEqual(writes(), [{ path: `/users/me/catalogue/${kind}/905`, method: 'POST', auth: 'Bearer fixture-token' }]);
@@ -347,4 +351,91 @@ test('movie rating transport reads only the captured owner and title and rejects
   uid = 'different-account';
   await assert.rejects(() => api.movieRating('fixture-uid', 'fixture-owner', 348));
   assert.equal(requests.length, count);
+});
+
+test('a show shares its title and season index, loads only the selected episodes and expands cast on demand', async () => {
+  const t = await setup('show', true);
+  try {
+    const paths: string[] = [];
+    const active = {uid:'fictional-uid', token:async () => 'fixture-token'};
+    const client = new FlixieApi('https://example.invalid', () => active, async (url, init) => {
+      const {pathname, searchParams} = new URL(String(url));
+      paths.push(pathname);
+      if (pathname === '/shows/id/1416') {
+        assert.equal(searchParams.get('seasonIndex'),'true');
+        assert.equal(searchParams.get('userId'),'fixture');
+        assert.equal(init?.cache,'no-store');
+        assert.equal(new Headers(init?.headers).get('Authorization'),'Bearer fixture-token');
+        return Response.json({id:1416,title:'Grey’s Anatomy',seasons:[1,2].map(n=>({
+          id:100+n,showId:1416,seasonNumber:n,episodeCount:2,episodesPending:true,
+          progress:n===1?[{episodeId:11,episodeNumber:1,watched:true}]:[],
+        }))});
+      }
+      assert.equal(new Headers(init?.headers).get('Authorization'), null);
+      if (pathname.endsWith('/credits')) {
+        const preview = searchParams.get('preview') === 'true';
+        return Response.json({castCount:31,cast:Array.from({length:preview?10:31},(_,i)=>({id:i+1,name:'Performer '+i}))});
+      }
+      const n = Number(pathname.split('/').at(-1));
+      return Response.json({id:100+n,showId:1416,seasonNumber:n,episodes:[1,2].map(i=>({
+        id:10*n+i,showId:1416,seasonNumber:n,episodeNumber:i,airDate:'2020-04-02',name:'Episode '+i,
+      }))});
+    });
+    Object.assign(t.api, {title:client.title.bind(client),seasons:client.seasons.bind(client),
+      seasonEpisodes:client.seasonEpisodes.bind(client),credits:client.credits.bind(client)});
+    Object.assign(t.session,{identity:{uid:active.uid},user:account({id:'fixture',externalId:active.uid},active.uid)});
+    await t.render(1416,'show');
+    const doc=t.dom.window.document;
+    assert.equal(doc.querySelector('#title-episodes li button')?.getAttribute('aria-pressed'),'true');
+    assert.equal(doc.querySelectorAll('#title-cast a').length,10);
+    assert.match(doc.querySelector('#title-cast')!.textContent!,/31 cast members/);
+    assert.equal(paths.filter(path=>path.startsWith('/shows/id/')).length,1);
+    assert.deepEqual(paths.filter(path=>path.includes('/seasons/')), ['/shows/1416/seasons/1']);
+    const select=doc.querySelector<HTMLSelectElement>('#title-episodes select')!;
+    await act(async()=>{select.value='2';select.dispatchEvent(new t.dom.window.Event('change',{bubbles:true}));});
+    assert.equal(doc.querySelector('#title-episodes li button')?.getAttribute('aria-pressed'),'false');
+    assert.deepEqual(paths.filter(path=>path.includes('/seasons/')), ['/shows/1416/seasons/1','/shows/1416/seasons/2']);
+    assert.equal(paths.filter(path=>path.startsWith('/shows/id/')).length,1);
+    assert.equal(paths.filter(path=>path.endsWith('/credits')).length,1);
+    await t.click('#title-cast button');
+    assert.equal(doc.querySelectorAll('#title-cast a').length,30);
+    assert.equal(paths.filter(path=>path.endsWith('/credits')).length,2);
+  } finally { await t.close(); }
+});
+
+test('show photos wait for scrolling and a reviews jump reveals only its target', async () => {
+  const t = await setup('show', true);
+  const observer = Object.getOwnPropertyDescriptor(globalThis, 'IntersectionObserver');
+  const visible = new Map<string, () => void>();
+  const reads: string[] = [];
+  const { window } = t.dom;
+  try {
+    class Observer {
+      constructor(private notify: (entries: {isIntersecting: boolean}[]) => void) {}
+      observe(node: Element) { visible.set(node.id, () => this.notify([{isIntersecting:true}])); }
+      disconnect() {}
+    }
+    Object.assign(globalThis, {IntersectionObserver: Observer});
+    window.HTMLElement.prototype.scrollIntoView = () => {};
+    Object.assign(t.api, {
+      images: async () => { reads.push('photos'); return []; },
+      publicReviews: async () => { reads.push('reviews'); return []; },
+    });
+    await t.render(349);
+    assert.ok(window.document.querySelector('.fx-provider-overview[aria-busy=false]'));
+    assert.ok(window.document.querySelector('.fx-episode-list li'));
+    assert.deepEqual(reads, []);
+    await act(async () => {
+      window.history.replaceState(null, '', '#title-reviews');
+      window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    });
+    assert.deepEqual(reads, ['reviews']);
+    assert.match(window.document.querySelector('#title-reviews')!.textContent!, /No public reviews yet/);
+    await act(async () => visible.get('title-photos')!());
+    assert.deepEqual(reads, ['reviews', 'photos']);
+  } finally {
+    if (observer) Object.defineProperty(globalThis, 'IntersectionObserver', observer);
+    else Reflect.deleteProperty(globalThis, 'IntersectionObserver');
+    await t.close();
+  }
 });

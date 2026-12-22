@@ -21,6 +21,20 @@ for (const [key, page] of Object.entries(pages)) {
   const file = key === 'home' ? 'index.html' : page.path.slice(1) + (key.startsWith('pick-') ? '/index.html' : '.html');
   const html = await readFile(`dist/${file}`, 'utf8');
   documents.set(page.path, html);
+  const embedded = html.match(/<script type="application\/json" id="flixie-snapshot">(.*?)<\/script>/s);
+  if (key.startsWith('person-') || key.startsWith('title-')) {
+    assert.ok(embedded, key + ': missing initial detail');
+    const snapshot = JSON.parse(embedded[1]);
+    assert.deepEqual(snapshot, JSON.parse(await readFile('dist/snapshots/' + key + '.json','utf8')));
+    if (key.startsWith('person-')) {
+      assert.deepEqual(Object.keys(snapshot), ['person']);
+      assert.equal('person-' + snapshot.person.person.id, key);
+    } else {
+      assert.deepEqual(Object.keys(snapshot), ['title','related']);
+      assert.equal('title-' + snapshot.title.kind + '-' + snapshot.title.id, key);
+      assert.ok(snapshot.related.length <= 4);
+    }
+  } else assert.equal(embedded, null, key + ': unexpected detail snapshot');
   if (['home','webApp','mediaShare','personShare'].includes(key) || key.startsWith('title-') || key.startsWith('person-')) {
     const links = html.match(/<link\b[^>]*rel="stylesheet"[^>]*>/g) || [];
     const cssPaths = links.map(link => /href="([^"]+)"/.exec(link)?.[1]).filter(path => path?.startsWith('/assets/'));

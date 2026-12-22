@@ -166,6 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mounted) return;
       const ticket = ++generation.current;
       const changed = lastUid.current !== active?.uid;
+      if (lastUid.current !== (active?.uid ?? null)) api.clearPublicReads();
       lastUid.current = active?.uid ?? null;
       if (changed) signupJourney().identityChanged(active?.uid ?? null);
       clearArticleSelectionsForIdentity(active?.uid ?? null);

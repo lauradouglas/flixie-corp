@@ -1,3 +1,4 @@
+import { initial } from '../catalogData';
 import { createContext } from "react";
 import { relatedTitles } from '../relatedTitles';
 import { ChevronLeft } from 'lucide-react';
@@ -47,7 +48,7 @@ export function PublicTitleShell({ title }: { title: CatalogTitle }) {
         <section className="fx-related">
           <h2>Keep exploring</h2>
           <div className="fx-film-shelf">
-            {relatedTitles(title, catalogTitles)
+            {(initial.related ?? relatedTitles(title, catalogTitles))
               .map((t) => (
                 <a key={catalogPath(t)} href={catalogPath(t)}>
                   <Poster film={t} />

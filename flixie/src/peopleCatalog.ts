@@ -1,4 +1,4 @@
-import snapshot from "./catalog/people.json";
+import { personData as snapshot } from "./catalogData";
 import type { Talent, TalentCredits } from "./web/personDetails";
 export interface PersonSnapshot { person: Talent; credits: TalentCredits }
 export const catalogPeople = snapshot.people as PersonSnapshot[];
