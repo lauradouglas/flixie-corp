@@ -40,17 +40,27 @@ function Portrait({ member }: { member: CastMember }) {
   );
 }
 export function CastSection({
-  members,
+  members: preview,
+  total,
+  showId,
   loading,
   error,
   retry,
 }: {
   members: CastMember[];
+  total?: number;
+  showId?: number;
   loading: boolean;
   error: string;
   retry: () => void;
 }) {
+  const { api } = useSession();
   const [limit, setLimit] = useState(10);
+  const needsFull = Boolean(showId && limit > preview.length && total && total > preview.length);
+  const full = useLoad(`full-cast:${showId}:${needsFull}`, signal =>
+    needsFull && showId ? api.credits(showId, 'show', signal) : Promise.resolve(null));
+  const members = full.data?.cast ?? preview;
+  const count = full.data?.cast.length ?? total ?? preview.length;
   return (
     <section
       className="fx-title-section"
@@ -61,7 +71,7 @@ export function CastSection({
         <h2 id="title-cast-heading">Cast</h2>
         {members.length > 0 && (
           <span className="fx-small fx-muted">
-            {members.length} cast members
+            {count} cast members
           </span>
         )}
       </div>
@@ -89,7 +99,9 @@ export function CastSection({
               </Link>
             ))}
           </div>
-          {members.length > limit && (
+          {needsFull && full.loading ? <Loading layout="cast" label="Loading more cast…"/>
+            : needsFull && full.error ? <ErrorState message={full.error} retry={full.retry}/>
+            : count > limit && (
             <button
               className="fx-text-button"
               onClick={() => setLimit((value) => value + 20)}

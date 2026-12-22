@@ -94,6 +94,35 @@ test('Home reveals independent sections, retries only a failed feed, and discard
   }finally{await t.close();}
 });
 
+test('Home reserves the watchlist on refresh and reveals posters once in watch-soon and release order', async () => {
+  const t = await setup();
+  const user = account({id:'home',externalId:'fixture',username:'alex'}, 'fixture');
+  const saved = [film({id:348,title:'Alien'}), film({id:2,title:'Upcoming'}), film({id:3,title:'Watch first'})];
+  let finishDates!: (items:typeof saved) => void, finishSoon!: (items:typeof saved) => void;
+  const api = {
+    watchlistDetails: () => new Promise(resolve => { finishDates = resolve; }),
+    watchSoon: () => new Promise(resolve => { finishSoon = resolve; }),
+    diary: async()=>[], continued: async()=>[], friends: async()=>[], plans: async()=>[],
+  };
+  const render = (loading:boolean) => t.render(createElement(runtime.SessionContext.Provider,{value:{api,user}},
+    createElement(runtime.HomePage,{user,library:{loading,data:loading ? undefined : saved,error:'',retry(){}},actions,revision:0})));
+  const shelf = () => t.doc.querySelector('.fx-home-watchlist-preview');
+  try {
+    await render(true);
+    assert(shelf()?.querySelector('.fx-skeleton-poster'));
+    assert(!shelf()?.querySelector('a,button'));
+    assert(t.doc.querySelector('.fx-home-evening'));
+    await render(false);
+    assert(t.doc.querySelector('.fx-soon a[href="/movies/348"]'), 'other sections remain usable');
+    assert(!shelf()?.querySelector('.fx-film-title'));
+    await act(async () => finishDates([film({id:2,title:'Upcoming',releaseDate:'2099-01-01'})]));
+    assert(!shelf()?.querySelector('.fx-film-title'), 'late Watch soon must not reshuffle visible posters');
+    await act(async () => finishSoon([saved[2]]));
+    assert.deepEqual([...shelf()!.querySelectorAll('.fx-film-title')].map(el=>el.textContent), ['Watch first','Upcoming','Alien']);
+    assert.equal(t.doc.querySelector('.fx-loading-watchlistShelf'), null);
+  } finally { await t.close(); }
+});
+
 test('loading layouts announce one status, hide decorative shapes and never offer pretend controls',()=>{
   const layouts:LoadingLayout[]=['collection','discovery','shows','cinema','saved','rows','posterRows','episodes','activity','diary','plans','title','person','profile','cast','photos','providers','avatars','form','status'];
   for(const layout of layouts){const {document}=new JSDOM(renderToStaticMarkup(<Loading layout={layout} label="Loading a section…"/>)).window;
@@ -180,6 +209,30 @@ test('cold startup is available before JavaScript, preserves prerender insertion
   assert(html.includes('prefers-reduced-motion:reduce'));assert(main.includes("retry.textContent = 'Try again'"));
 });
 
+
+test('the opening screen protects reloads and returning members while first visits keep the public snapshot', async () => {
+  const template = await readFile(resolve('index.html'), 'utf8');
+  function opening(type:string, returning:boolean, blocked=false) {
+    const dom = new JSDOM(template, {
+      url:'https://www.flixie.co.uk/movies/348', runScripts:'dangerously',
+      beforeParse(win) {
+        Object.defineProperty(win.performance,'getEntriesByType',{value:()=>[{type}]});
+        if (blocked) Object.defineProperty(win,'localStorage',{get(){throw Error('Blocked');}});
+        else if (returning) win.localStorage.setItem('flixie-returning','1');
+      },
+    });
+    const resuming = dom.window.document.documentElement.hasAttribute('data-resuming');
+    const entry = dom.window.document.querySelector('script[type=module]')!;
+    entry.dispatchEvent(new dom.window.Event('error'));
+    assert(!dom.window.document.documentElement.hasAttribute('data-resuming'), 'entry failure reveals public HTML');
+    dom.window.close();
+    return resuming;
+  }
+  assert.equal(opening('navigate',false), false);
+  assert.equal(opening('navigate',true), true);
+  assert.equal(opening('navigate',false,true), false);
+  assert.equal(opening('reload',false,true), true);
+});
 
 test('first-paint typography has one shared Manrope face with no late replacement',async()=>{
   async function styles(dir:string):Promise<string[]>{

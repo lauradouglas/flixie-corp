@@ -1,5 +1,5 @@
 
-export type LoadingLayout = 'collection' | 'discovery' | 'shows' | 'cinema' | 'saved' | 'rows' | 'posterRows' | 'episodes' | 'activity' | 'diary' | 'plans' | 'title' | 'person' | 'profile' | 'cast' | 'photos' | 'providers' | 'avatars' | 'form' | 'status';
+export type LoadingLayout = 'collection' | 'discovery' | 'shows' | 'cinema' | 'saved' | 'watchlistShelf' | 'rows' | 'posterRows' | 'episodes' | 'activity' | 'diary' | 'plans' | 'title' | 'person' | 'profile' | 'cast' | 'photos' | 'providers' | 'avatars' | 'form' | 'status';
 
 function Block({ shape = 'line' }: { shape?: string }) {
   return <span className={`fx-skeleton fx-skeleton-${shape}`} />;
@@ -21,6 +21,8 @@ export function Loading({ label = 'Loading your films…', layout = 'collection'
     content = <div className={grid}><Cards count={total}/></div>;
   } else if (layout === 'cinema') {
     content = <div className="fx-discovery-cinema-list">{Array.from({length:total}, (_,i) => <div className="fx-skeleton-cinema-card" key={i}><Block shape="poster"/><Copy/></div>)}</div>;
+  } else if (layout === 'watchlistShelf') {
+    content = <div className="fx-home-watchlist-preview"><div className="fx-film-shelf"><Cards count={Math.min(count ?? 8, 8)}/></div></div>;
   } else if (layout === 'saved' || layout === 'plans') {
     content = <div className={layout === 'saved' ? 'fx-saved-preview' : 'fx-skeleton-plans'}>{Array.from({length:layout === 'saved' ? 3 : total}, (_,i) => <div className={layout === 'saved' ? 'fx-soon' : 'fx-plan-card'} key={i}><Block shape="poster"/><div className="fx-skeleton-copy"><Copy/><Block shape="control"/></div></div>)}</div>;
   } else if (layout === 'title' || layout === 'person') {

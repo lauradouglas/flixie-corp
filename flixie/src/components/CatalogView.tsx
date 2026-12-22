@@ -1,4 +1,5 @@
-import { catalogTitles, catalogPath } from "../catalog";
+import { catalogPath } from "../catalog";
+import { cards as catalogTitles } from "../catalogCards";
 import { Poster } from "../web/components";
 import DownloadPrompt from "../web/DownloadPrompt";
 import "../web/web.css";

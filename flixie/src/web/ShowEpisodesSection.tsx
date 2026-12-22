@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { useSession } from './auth';
 import { Empty, ErrorState, Loading } from './components';
-import { errorMessage } from './hooks';
-import { imageUrl, viewDate } from './models';
+import { errorMessage, useLoad } from './hooks';
+import { imageUrl, viewDate, type JsonObject } from './models';
 import { episodeReleased, showEpisodeSpoilers, type EpisodeSpoilerChoice, type ShowEpisode, type ShowSeason } from './showSeasons';
 import './show-seasons.css';
 
@@ -13,6 +13,7 @@ interface Props {
   onChange: () => void;
   onSignIn: () => void;
   previewCount?: number;
+  initialIndex?: JsonObject;
 }
 
 export default function ShowSeasons(props: Props) {
@@ -21,8 +22,9 @@ export default function ShowSeasons(props: Props) {
   return <SeasonEpisodes key={`${user?.externalId ?? 'guest'}:${user?.id ?? ''}:${props.id}`} {...props}/>;
 }
 
-function SeasonEpisodes({ id, revision, onChange, onSignIn, previewCount }: Props) {
+function SeasonEpisodes({ id, revision, onChange, onSignIn, previewCount, initialIndex }: Props) {
   const { api, user } = useSession();
+  const initialRevision = useRef(revision);
   const [seasons, setSeasons] = useState<ShowSeason[]>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -53,7 +55,8 @@ function SeasonEpisodes({ id, revision, onChange, onSignIn, previewCount }: Prop
     setLoading(true);
     setLoadError('');
     // Progress refreshes retain the existing rows, selection, focus and artwork.
-    void api.seasons(id, user ? { uid: user.externalId, id: user.id } : undefined, controller.signal)
+    const index = revision === initialRevision.current && attempt === 0 ? initialIndex : undefined;
+    void api.seasons(id, user ? { uid: user.externalId, id: user.id } : undefined, controller.signal, index)
       .then(data => {
         if (active) { setSeasons(data); setLoading(false); }
       })
@@ -61,7 +64,7 @@ function SeasonEpisodes({ id, revision, onChange, onSignIn, previewCount }: Prop
         if (active) { setLoadError(errorMessage(reason)); setLoading(false); }
       });
     return cancel;
-  }, [api, id, user?.externalId, user?.id, revision, attempt]);
+  }, [api, id, user?.externalId, user?.id, revision, attempt, initialIndex]);
 
   async function toggle(episode: ShowEpisode) {
     if (!user) { onSignIn(); return; }
@@ -80,6 +83,9 @@ function SeasonEpisodes({ id, revision, onChange, onSignIn, previewCount }: Prop
       setLoadError('');
       setSeasons(previous => previous?.map(season => ({
         ...season,
+        watchedIds: season.watchedIds && season.number === episode.season
+          ? [...season.watchedIds.filter(id => id !== episode.id), ...(watched ? [episode.id] : [])]
+          : season.watchedIds,
         episodes: season.episodes.map(item => item.id === episode.id ? { ...item, watched } : item),
       })));
       setStatus(`Episode ${episode.number} marked ${watched ? 'watched' : 'unwatched'}.`);
@@ -98,8 +104,14 @@ function SeasonEpisodes({ id, revision, onChange, onSignIn, previewCount }: Prop
 
   const season = seasons?.find(s => s.number === selected)
     ?? seasons?.find(s => s.number > 0) ?? seasons?.[0];
-  const canExpand = Boolean(previewCount && season && season.episodes.length > previewCount);
-  const episodes = season?.episodes ?? [];
+  const indexed = season?.episodeCount !== undefined;
+  const detail = useLoad(`season:${id}:${season?.id}:${season?.number}:${season?.episodeCount}:${attempt}`,
+    signal => indexed && season.episodeCount ? api.seasonEpisodes(id, season, signal) : Promise.resolve([]));
+  const watched = new Set(season?.watchedIds);
+  const episodes = indexed
+    ? (detail.data ?? []).map(e => ({...e, watched: watched.has(e.id)}))
+    : season?.episodes ?? [];
+  const canExpand = Boolean(previewCount && episodes.length > previewCount);
   const visibleEpisodes = !canExpand || expanded ? episodes : episodes.slice(0, previewCount);
   return <section id="title-episodes" className="fx-show-seasons">
     <h2>Seasons &amp; episodes</h2>
@@ -111,7 +123,7 @@ function SeasonEpisodes({ id, revision, onChange, onSignIn, previewCount }: Prop
           <div className="fx-season-controls">
             <label>Season<select value={season.number} onChange={event => { setSelected(Number(event.target.value)); setExpanded(false); setError(''); setStatus(''); }}>
               {seasons?.map(item => <option key={item.id} value={item.number}>
-                {item.number === 0 ? 'Specials' : `Season ${item.number}`} · {item.episodes.length} episodes
+                {item.number === 0 ? 'Specials' : `Season ${item.number}`} · {item.episodeCount ?? item.episodes.length} episodes
               </option>)}
             </select></label>
             <label className="fx-check"><input type="checkbox" checked={reveal}
@@ -120,11 +132,13 @@ function SeasonEpisodes({ id, revision, onChange, onSignIn, previewCount }: Prop
             </label>
           </div>
           <p className="fx-small fx-muted">{user
-            ? `${season.episodes.filter(episode => episode.watched).length} of ${season.episodes.length} watched`
+            ? `${season.watchedIds?.length ?? episodes.filter(episode => episode.watched).length} of ${season.episodeCount ?? episodes.length} watched`
             : 'Sign in to track what you’ve watched.'}</p>
           {error && <p role="alert" className="fx-form-error">{error}</p>}
           <p className="fx-sr-only" role="status">{status}</p>
-          {!season.episodes.length ? <p>No episodes are listed for this season yet.</p>
+          {indexed && detail.loading ? <Loading layout="episodes" label="Loading episodes…"/>
+            : indexed && detail.error ? <ErrorState message={detail.error} retry={retry}/>
+            : !episodes.length ? <p>No episodes are listed for this season yet.</p>
             : <ol className="fx-episode-list" id={`title-episode-list-${id}`}>{visibleEpisodes.map(episode => {
               const visible = reveal || episode.watched;
               const released = episodeReleased(episode);

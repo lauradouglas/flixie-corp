@@ -1,6 +1,8 @@
 import { list, number, object, text } from './models';
 export interface ShowEpisode { id: number; season: number; number: number; name: string; overview: string; still: string; date: string; runtime: number | null; watched: boolean }
-export interface ShowSeason { id: number; number: number; name: string; episodes: ShowEpisode[] }
+export interface ShowSeason { id: number; number: number; name: string; episodes: ShowEpisode[];
+  episodeCount?: number; watchedIds?: number[];
+}
 export interface EpisodeSpoilerChoice { viewer: string | null; show: boolean }
 /** Episode details start visible; an explicit hide choice stays with its viewer. */
 export function showEpisodeSpoilers(viewer: string | null, choice?: EpisodeSpoilerChoice): boolean {
@@ -8,13 +10,27 @@ export function showEpisodeSpoilers(viewer: string | null, choice?: EpisodeSpoil
 }
 export function showSeasons(value: unknown, showId: number): ShowSeason[] {
   const raw = object(value);
-  if (raw.id !== showId || !Array.isArray(raw.seasons)) throw new Error('Episode details could not be loaded. Please try again.');
+  if (raw.id !== showId || raw.episodeMetadataUnavailable || !Array.isArray(raw.seasons)) throw new Error('Episode details could not be loaded. Please try again.');
   const seen = new Set<number>(), episodes = new Set<number>();
   return raw.seasons.map(value => {
     const s = object(value), id = number(s.id), n = number(s.seasonNumber);
-    if (!id || id<1 || !Number.isSafeInteger(id) || n === null || !Number.isSafeInteger(n) || n < 0 || seen.has(n) || !Array.isArray(s.episodes)) throw new Error('Season details could not be loaded. Please try again.');
+    if (!id || id<1 || !Number.isSafeInteger(id) || n === null || !Number.isSafeInteger(n) || n < 0 || seen.has(n) || (s.showId !== undefined && s.showId !== showId)) throw new Error('Season details could not be loaded. Please try again.');
     seen.add(n);
-    return { id, number:n, name:text(s.name, n === 0 ? 'Specials' : `Season ${n}`), episodes:list(s.episodes).map(value => {
+    const name = text(s.name, n === 0 ? 'Specials' : `Season ${n}`);
+    if (s.episodesPending === true) {
+      const count = number(s.episodeCount);
+      if (n < 1 || count == null || !Number.isSafeInteger(count) || count < 0 ||
+          (s.progress !== undefined && !Array.isArray(s.progress))) throw new Error('Season details could not be loaded.');
+      const watchedIds = list(s.progress).map(row => {
+        const {episodeId, watched} = object(row);
+        if (typeof episodeId !== 'number' || !Number.isSafeInteger(episodeId) || episodeId < 1 || watched !== true)
+          throw new Error('Episode progress could not be loaded.');
+        return episodeId;
+      });
+      return {id, number:n, name, episodeCount:count, watchedIds, episodes:[]};
+    }
+    if (!Array.isArray(s.episodes)) throw new Error('Season details could not be loaded. Please try again.');
+    return { id, number:n, name, episodes:list(s.episodes).map(value => {
       const e=object(value), eid=number(e.id), en=number(e.episodeNumber);
       if (!eid || eid<1 || !Number.isSafeInteger(eid) || en === null || !Number.isSafeInteger(en) || en < 1 || episodes.has(eid) || (e.showId !== undefined && e.showId !== showId) || (e.seasonNumber !== undefined && e.seasonNumber !== n)) throw new Error('Episode details could not be loaded. Please try again.');
       episodes.add(eid);

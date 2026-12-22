@@ -14,3 +14,11 @@ const measured={routingBytes,storageBytes:storageBytes+1024,files:files+1};
 assertHostingBudget(measured);
 await writeFile('.ssr/hosting-budget.json',JSON.stringify({measured,budget:freeTierBudget},null,2)+'\n');
 console.log(`Azure Free budget passed: ${routingBytes} routing bytes; ${files} files; ${(storageBytes/1e6).toFixed(2)} MB deployed (release marker reserved separately).`);
+
+// Catch accidentally moving the static catalogue back into the initial JS.
+const home = await readFile('dist/index.html', 'utf8');
+const entry = home.match(/<script[^>]+src="(\/assets\/index-[^"]+\.js)"/)?.[1];
+if (!entry) throw Error('Missing browser entry script.');
+const entryBytes = (await stat('dist' + entry)).size;
+if (entryBytes > 625000) throw Error('Browser entry exceeds 625 kB: ' + entryBytes);
+console.log('Browser entry: ' + entryBytes + ' bytes.');

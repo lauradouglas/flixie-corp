@@ -15,7 +15,7 @@ test('public catalog reads published API pages without credentials and reads new
   const transport: typeof fetch = async (input, init) => {
     calls.push(String(input));
     assert.equal(init?.credentials, 'omit');
-    assert.equal(init?.cache, 'no-store');
+    assert.equal(init?.cache, 'default');
     assert.equal(init?.headers, undefined);
     return new Response(
       JSON.stringify(

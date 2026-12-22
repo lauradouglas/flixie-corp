@@ -1,3 +1,4 @@
+import { ids } from './catalogData';
 import { catalogPages } from "./catalog";
 import { personPages } from "./peopleCatalog";
 import { featureContent } from "./featureContent";
@@ -186,17 +187,17 @@ const basePages = {
 export const pages = { ...basePages, ...catalogPages, ...personPages, ...pickPages } as typeof basePages &
   typeof catalogPages & typeof personPages & typeof pickPages;
 export type PageId = keyof typeof pages;
-export const isIndexable = (page: PageId) => !("noindex" in pages[page]);
+const catalogueRoutes = new Map<string, PageId>();
+for (const id of ids.movie) catalogueRoutes.set(`/movies/${id}`, `title-movie-${id}`);
+for (const id of ids.show) catalogueRoutes.set(`/shows/${id}`, `title-show-${id}`);
+for (const id of ids.person) catalogueRoutes.set(`/people/${id}`, `person-${id}`);
+export const isIndexable = (page: PageId) => !(pages[page] && "noindex" in pages[page]);
 export function pageFromPath(pathname: string): PageId {
   const normalized =
     pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
   if (normalized === "/app" || normalized.startsWith("/app/")) return "webApp";
-  const known = (
-    Object.keys(catalogPages) as (keyof typeof catalogPages)[]
-  ).find((key) => catalogPages[key].path === normalized);
+  const known = catalogueRoutes.get(normalized);
   if (known) return known;
-  const person = (Object.keys(personPages) as (keyof typeof personPages)[]).find(key => personPages[key].path === normalized);
-  if (person) return person;
   if (/^\/people\/[1-9][0-9]*$/.test(normalized)) return "personShare";
   if (/^\/(movies|shows)\/[1-9][0-9]*$/.test(normalized)) return "mediaShare";
   const knownPage=(Object.keys(pages) as PageId[]).find(key=>pages[key].path===normalized);

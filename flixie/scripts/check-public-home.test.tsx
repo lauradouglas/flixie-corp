@@ -20,7 +20,7 @@ test('fresh weekly TV replaces the saved first row in source order and Explore T
   let finish!:(response:Response)=>void;
   const fresh=Array.from({length:6},(_,index)=>row(90001+index,`Current series ${index+1}`));
   await countryPage(async url=>{
-    if(url.endsWith('/shows/trending'))return new Promise(resolve=>{finish=resolve;});
+    if(url.endsWith('/trending/show/week'))return new Promise(resolve=>{finish=resolve;});
     return url.endsWith('/guest/country')?countryResponse('GB'):countryTitles(url);
   },async({dom,render})=>{
     await render({});
@@ -40,7 +40,7 @@ test('fresh weekly TV replaces the saved first row in source order and Explore T
 test('weekly TV has a dated saved fallback on failure, retries, and accepts an authoritative empty chart',async()=>{
   let attempt=0;
   await countryPage(async url=>{
-    if(url.endsWith('/shows/trending'))return ++attempt===1?new Response('{}',{status:503}):Response.json([]);
+    if(url.endsWith('/trending/show/week'))return ++attempt===1?new Response('{}',{status:503}):Response.json([]);
     return url.endsWith('/guest/country')?countryResponse('GB'):countryTitles(url);
   },async({dom,render})=>{
     await render({});
@@ -59,8 +59,9 @@ test('signed-out Home shows the latest five published posts with article links a
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
   const originalFetch=globalThis.fetch;
   const posts=Array.from({length:6},(_,index)=>({...flixiePicks[0],slug:`fictional-published-pick-${index}`,title:`Published film guide ${index}`}));
-  let available=posts;
+  let available=posts, requests=0;
   globalThis.fetch=async(input,init)=>{
+    requests++;
     assert.equal(new URL(String(input)).pathname,'/picks');
     assert.equal(init?.credentials,'omit');
     assert.equal(new Headers(init?.headers).has('Authorization'),false);
@@ -69,9 +70,13 @@ test('signed-out Home shows the latest five published posts with article links a
   const {createRoot}=await import('react-dom/client');
   const root=createRoot(dom.window.document.getElementById('picks-home-test')!);
   try{
+    await act(async()=>root.render(<PublicHomeShell/>));
+    assert.equal(requests,0,'The transient shell uses the prerendered list only');
+    assert.equal(dom.window.document.querySelectorAll('.fx-pick-card').length, Math.min(5,flixiePicks.length));
     for(const count of [6,5,2,1,0]){
       available=posts.slice(0,count);
       await act(async()=>root.render(<PublicHomeContent key={count}/>));
+      if(count===6) assert.equal(requests,1,'The interactive home owns a single refresh');
       const section=dom.window.document.querySelector('.fx-picks-home');
       const cards=[...dom.window.document.querySelectorAll('.fx-picks-home .fx-pick-card')];
       assert.equal(cards.length,Math.min(count,5));
@@ -113,7 +118,7 @@ test('public film, TV and selected-country cinema feeds never read identity, sen
   const calls:{url:string;init?:RequestInit}[]=[];
   const api=new FlixieApi('https://example.invalid',()=>{throw Error('Identity must not be accessed');},async(url,init)=>{calls.push({url:String(url),init});return new Response(JSON.stringify([row(1)]),{status:200});});
   await api.discovery('movie');await api.discovery('show');await api.cinemaDiscovery('IE');
-  assert.deepEqual(calls.map(c=>new URL(c.url).pathname+new URL(c.url).search),['/movies/popular?region=GB','/shows/trending','/movies/now_playing?region=IE']);
+  assert.deepEqual(calls.map(c=>new URL(c.url).pathname+new URL(c.url).search),['/movies/popular?region=GB','/trending/show/week','/movies/now_playing?region=IE']);
   for(const c of calls){assert.equal(c.init?.credentials,'omit');assert.equal((c.init?.headers as Record<string,string>).Authorization,undefined);}
   await assert.rejects(api.cinemaDiscovery('XX'));assert.equal(calls.length,3);
 });

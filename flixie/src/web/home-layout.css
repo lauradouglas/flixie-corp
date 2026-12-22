@@ -6,6 +6,20 @@
 .flixie-web .fx-primary-column {
   container: home-primary / inline-size;
 }
+.flixie-web .fx-home-watchlist-tools { min-height: 40px; }
+.flixie-web .fx-home-watchlist-tools:has(+ .fx-loading-watchlistShelf)::after {
+  content: "";
+  flex: 0 0 88px; /* Leave the same width as the previous and next buttons. */
+}
+.flixie-web .fx-loading-watchlistShelf .fx-film-shelf { overflow: hidden; }
+.flixie-web .fx-loading-watchlistShelf .fx-skeleton-card { padding-bottom: 2.5rem; }
+.flixie-web :is(.fx-loading-saved, .fx-loading-watchlistShelf) .fx-loading-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .flixie-web .fx-saved-preview {
   display: grid;
   gap: 16px;
@@ -105,6 +119,8 @@
   );
 }
 @container home-primary (min-width:650px) {
+  .flixie-web .fx-loading-saved .fx-skeleton-short { display: none; }
+  .flixie-web .fx-loading-watchlistShelf .fx-skeleton-card { padding-bottom: 1.25rem; }
   .flixie-web .fx-saved-preview {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -113,10 +129,15 @@
   }
   .flixie-web .fx-saved-preview .fx-soon {
     grid-template-columns: 70px minmax(0, 1fr);
+    min-height: 8.875rem;
     padding: 16px;
     gap: 14px;
     align-items: start;
   }
+}
+@container home-primary (max-width: 25rem) {
+  /* The two card actions wrap onto separate lines on narrow phones. */
+  .flixie-web .fx-saved-preview .fx-soon { min-height: 12.25rem; }
 }
 @container home-primary (min-width:760px) {
   .flixie-web .fx-home-evening {

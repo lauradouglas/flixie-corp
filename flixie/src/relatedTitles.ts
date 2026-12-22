@@ -1,4 +1,4 @@
-import type { CatalogTitle } from './catalog';
+import type { CatalogCard } from './catalogCards';
 
 // Editorial connections supplement genre overlap; only published pages qualify.
 const groups = [
@@ -6,7 +6,7 @@ const groups = [
   [157336, 62, 686, 286217, 49047, 17431, 1272, 419704, 329865],
   [157336, 27205, 577922, 1124, 77, 374720, 320, 11660, 872585, 155, 49026, 272],
 ];
-export function relatedTitles(source: Pick<CatalogTitle, 'id' | 'kind' | 'genres'>, catalog: CatalogTitle[]) {
+export function relatedTitles<T extends CatalogCard>(source: Pick<CatalogCard, 'id' | 'kind' | 'genres'>, catalog: T[]) {
   const connections = source.kind === 'movie'
     ? [...new Set(groups.filter(group => group.includes(source.id)).flat())] : [];
   return catalog.filter(title => title.id !== source.id || title.kind !== source.kind)

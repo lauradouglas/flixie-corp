@@ -47,6 +47,7 @@ import PersonPage, { PublicPersonShell } from "./PersonPage";
 import UserProfilePage from './UserProfilePage';
 import { InitialPerson } from "./personContext";
 import MobileAppPrompt from "./MobileAppPrompt";
+import DownloadPrompt from "./DownloadPrompt";
 import { renderHead } from "../seo";
 import { pageFromPath } from "../site";
 import NotificationsPage, { NotificationBell, NotificationPanel } from './Notifications';
@@ -60,21 +61,21 @@ export default function WebApp({publicHome=false}:{publicHome?:boolean}) {
   const initialPerson = useContext(InitialPerson);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  return (
-    <div className="flixie-web">
-      {mounted ? (
-        <AuthProvider>
-          <ConnectedApp />
-        </AuthProvider>
-      ) : publicHome ? <PublicHomeShell/> : initialPerson ? (
-        <PublicPersonShell snapshot={initialPerson} />
-      ) : initialTitle ? (
-        <PublicTitleShell title={initialTitle} />
-      ) : (
-        <><PublicBrowseHeader/><main id="web-main"><StartupLoading/></main><Footer year={new Date().getFullYear()} compact /></>
-      )}
-    </div>
-  );
+  // Keep the server's public snapshot for first-time visitors. Routes without
+  // a snapshot have no reason to offer guest navigation before auth resolves.
+  const snapshot = publicHome ? <PublicHomeShell/> : initialPerson ?
+    <PublicPersonShell snapshot={initialPerson}/> : initialTitle ?
+    <PublicTitleShell title={initialTitle}/> : null;
+  const opening = <div className="flixie-web" data-opening="">
+    {snapshot ?? <main id="web-main">
+      <StartupLoading/>
+      <noscript><DownloadPrompt/></noscript>
+    </main>}
+  </div>;
+  if (!mounted) return opening;
+  return <AuthProvider fallback={opening}>
+    <div className="flixie-web"><ConnectedApp/></div>
+  </AuthProvider>;
 }
 export function ConnectedApp() {
   const session = useSession(),
@@ -250,9 +251,7 @@ export function ConnectedApp() {
   function content() {
     if(['join','sign-in'].includes(route.page)&&!saveLink.ready)
       return saveLink.error ? <ErrorState message={saveLink.error} retry={saveLink.retry}/> : <StartupLoading/>;
-    // /app must not flash the public guest Home while a saved sign-in is
-    // being restored. Keep the same neutral startup state until we know.
-    if(route.page==='home'&&window.location.pathname!=='/'&&session.loading&&!user)return <StartupLoading/>;
+    if(route.page==='home'&&session.loading&&!user)return <StartupLoading/>;
     if(route.page==='explore'&&(!identity||user)||route.page==='home'&&!user&&!identity)return <PublicHomePage actions={actions}/>;
     if (route.page === "person") return <PersonPage key={route.id} id={route.id} actions={actions} revision={revision} />;
     if (route.page === "title")
@@ -260,6 +259,7 @@ export function ConnectedApp() {
         <TitlePage
           id={route.id}
           kind={route.kind}
+          watchlist={library}
           actions={actions}
           revision={revision}
         />

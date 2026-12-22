@@ -19,7 +19,7 @@ export async function loadPublishedPicks({
     base ?? makeConfig(import.meta.env ?? {}, window.location.hostname).apiUrl;
   const response = await transport(
     api + (slug ? `/picks/${encodeURIComponent(slug)}` : `/picks?page=${page}`),
-    { signal, credentials: 'omit', cache: 'no-store' }
+    { signal, credentials: 'omit', cache: 'default' }
   );
   if (response.status === 404 && slug)
     return { items: [] as FlixiePick[], hasMore: false };

@@ -172,6 +172,35 @@ test('restoring a saved sign-in never flashes guest Home before the member Home'
  }finally{await t.close();}
 });
 
+test('a refreshed film stays neutral until watchlist membership is known and retries a failed read without saving', async () => {
+  const t = await setup('/movies/348');
+  const movie = film({id:348,title:'Alien',posterPath:'',overview:'Public synopsis.'});
+  let resolve!: (items:unknown[])=>void, reject!: (error:Error)=>void, writes=0;
+  const api = {
+    ...apiDefaults, title:async()=>movie, movieRating:async()=>null, savedProviders:async()=>[],
+    watchlist:()=>new Promise((ok,fail)=>{resolve=ok;reject=fail;}),
+    save:async()=>{writes++;}, favouriteRanking:async()=>[], titleFriends:async()=>null,
+    inbox:async()=>({items:[],unreadCount:0,nextCursor:null}),
+  };
+  const member = {...session(api), identity:{uid:'fixture'}, user:{id:'alex',externalId:'fixture',username:'alex',country:'GB',avatar:{},profileBadges:[],completedSetup:true}};
+  const button = () => t.doc.querySelector<HTMLButtonElement>('.fx-title-watchlist')!;
+  try {
+    await t.render(createElement(runtime.SessionContext.Provider,{value:member},createElement(runtime.ConnectedApp)));
+    assert(button().disabled);
+    assert.equal(button().getAttribute('aria-pressed'), null);
+    assert.equal(button().getAttribute('aria-busy'), 'true');
+    assert(!button().textContent?.includes('Save to watchlist'));
+    await act(async()=>reject(Error('Unavailable')));
+    assert.match(button().getAttribute('aria-label')!, /Retry/);
+    await act(async()=>button().click());
+    assert(button().disabled);
+    await act(async()=>resolve([movie]));
+    assert.equal(button().getAttribute('aria-pressed'), 'true');
+    assert.equal(button().getAttribute('aria-label'), 'Remove Alien from watchlist');
+    assert.equal(writes,0);
+  } finally { await t.close(); }
+});
+
 test('the actual route shell retains a resolved film title and replaces it with a show title on navigation',async()=>{
  const t=await setup();let finish!:(value:unknown)=>void;
  const movie=film({id:348,title:'Alien',posterPath:'',overview:'A public synopsis.'},'movie');

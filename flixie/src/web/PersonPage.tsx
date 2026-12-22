@@ -13,6 +13,7 @@ import { useCataloguePageView } from "./useCataloguePageView";
 import { imageUrl, type MediaKind } from "./models";
 import { personPath, titlePath } from "./routing";
 import { InitialPerson } from "./personContext";
+import { useCatalogSnapshot } from './useCatalogSnapshot';
 import {catalogPerson} from '../peopleCatalog';
 import { creditHasRole, displayPersonDate, personBiographyPreview, selectTalentCredits, type CreditRole, type CreditSort, type Talent, type TalentCredit, type TalentCredits } from "./personDetails";
 import type { PersonSnapshot } from "../peopleCatalog";
@@ -139,7 +140,8 @@ export default function PersonPage({ id, actions, revision = 0 }: { id: number; 
   useCatalogueVisit("person", id, detail.data?.id === id && detail.data.cataloguePreview === true);
   const credits = useLoad(`person-credits:${id}`, signal => api.personCredits(id, signal));
   const supplied = useContext(InitialPerson);
-  const initial = supplied?.person.id===id ? supplied : catalogPerson(id);
+  const saved = useCatalogSnapshot(personPath(id), !detail.data || !credits.data);
+  const initial = supplied?.person.id===id ? supplied : saved?.person ?? catalogPerson(id);
   const person = detail.data ?? initial?.person;
   useCataloguePageView(personPath(id), person?.id === id ? person.name : undefined, detail.loading);
   usePublicPageMetadata(`/people/${id}`, person ? `${person.name} | Flixie` : undefined,

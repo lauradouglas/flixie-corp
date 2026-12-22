@@ -10,13 +10,12 @@ import {discoveryCountries,discoveryCountry,discoverySnapshot,discoveryYear,stab
 import PublicBrowseHeader from './PublicBrowseHeader';
 import type {Film} from './models';
 import type {PageActions} from './pages';
-import {PicksHomeSection} from '../editorial/PicksPage';
+import {PicksHomeCarousel, PicksHomeSection} from '../editorial/PicksPage';
 import {titlePath} from './routing';
 import {signupJourney,saveSignupHref} from './signupJourney';
-import {catalogTitles} from '../catalog';
+import {examples as exampleWatchlist} from '../catalogData';
 
 type Feed={data?:Film[];loading:boolean;error:string;retry:()=>void};
-const exampleWatchlist=catalogTitles.filter(film=>film.title==='The Odyssey'||film.title==='Arrival').slice(0,2);
 const pickHref=(mood='tonight',member=false)=>member?'/app?pick='+mood:'/app/sign-in?next='+encodeURIComponent('/app?pick='+mood);
 const snapshotDate=(value:string)=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z'));
 const browseSnapshotDate=snapshotDate(discoverySnapshot.updatedAt),showsSnapshotDate=snapshotDate(discoverySnapshot.showsUpdatedAt);
@@ -33,8 +32,8 @@ function DiscoveryCard({film,onSave}:{film:Film;onSave?:(film:Film)=>void}) {
 function RefreshNote({feed,label,showSaved=true,savedDate=browseSnapshotDate}:{feed?:Feed;label:string;showSaved?:boolean;savedDate?:string}) {
   return feed?.error?<div className="fx-discovery-refresh" role="status"><span>{label} could not be {showSaved?`refreshed. Showing saved selections from ${savedDate}.`:"loaded."}</span><button type="button" className="fx-text-button" onClick={feed.retry}>Try again</button></div>:null;
 }
-export function PublicHomeContent({movies=discoverySnapshot.movies,shows=discoverySnapshot.shows,movieFeed,showFeed,cinema,region='GB',countryHint='',member=false,onRegion,onSave}: {
-  movies?:Film[];shows?:Film[];movieFeed?:Feed;showFeed?:Feed;cinema?:Feed;region?:string;countryHint?:string;member?:boolean;onRegion?:(region:string)=>void;onSave?:(film:Film)=>void;
+export function PublicHomeContent({snapshotOnly=false,movies=discoverySnapshot.movies,shows=discoverySnapshot.shows,movieFeed,showFeed,cinema,region='GB',countryHint='',member=false,onRegion,onSave}: {
+  snapshotOnly?:boolean;movies?:Film[];shows?:Film[];movieFeed?:Feed;showFeed?:Feed;cinema?:Feed;region?:string;countryHint?:string;member?:boolean;onRegion?:(region:string)=>void;onSave?:(film:Film)=>void;
 }) {
   const [expanded,setExpanded]=useState(false),[allFilms,setAllFilms]=useState(false),[allShows,setAllShows]=useState(false);
   useEffect(()=>setExpanded(false),[region]);
@@ -50,7 +49,7 @@ export function PublicHomeContent({movies=discoverySnapshot.movies,shows=discove
       <p className="fx-discovery-note fx-discovery-region">Popular films for {countryName}</p><RefreshNote feed={movieFeed} label={`Popular films for ${countryName}`} showSaved={region===discoverySnapshot.region}/>
       {movies.length?<div className="fx-discovery-grid">{movies.slice(0,allFilms?12:6).map(f=><DiscoveryCard key={f.id} film={f} onSave={onSave}/>)}</div>:movieFeed?.loading?<Loading layout="discovery" label={`Loading popular films for ${countryName}…`}/>:!movieFeed?.error&&<p>No films are available right now.</p>}
     </section>
-    <PicksHomeSection/>
+    {snapshotOnly ? <PicksHomeCarousel/> : <PicksHomeSection/>}
     <section id="public-cinema" className="fx-discovery-section" aria-labelledby="public-cinema-heading"><div className="fx-discovery-heading"><h2 id="public-cinema-heading">In cinemas</h2><span className="fx-discovery-note">{countryName}</span></div>
       {!cinema||cinema.loading?<Loading layout="cinema" label={`Checking cinema releases for ${countryName}…`}/>:cinema.error?<div className="fx-discovery-refresh" role="status"><span>Cinema releases could not be checked for {countryName}.</span><button type="button" className="fx-button" onClick={cinema.retry}>Try again</button></div>:!cinema.data?.length?<p className="fx-discovery-note">No current cinema releases are listed for {countryName}. Try another country.</p>:<>
         <div className="fx-discovery-cinema-list">{cinema.data.slice(0,expanded?12:3).map(f=><Link key={f.id} to={titlePath(f.id)} className="fx-discovery-cinema-card"><Poster film={f}/><span className="fx-discovery-cinema-copy"><strong>{f.title}</strong><span>{[discoveryYear(f.releaseDate),countryName].filter(Boolean).join(' · ')}</span><span className="fx-discovery-view">View film <ArrowUpRight size={16} aria-hidden="true"/></span></span></Link>)}</div>
@@ -66,7 +65,7 @@ export function PublicHomeContent({movies=discoverySnapshot.movies,shows=discove
   </>;
 }
 export function PublicHomeShell() {
-  return <><PublicBrowseHeader returnTo="/"/><div className="fx-guest-layout"><main id="web-main" className="fx-main fx-discovery-main"><PublicHomeContent/></main></div><Footer year={new Date().getFullYear()} compact/><WebsiteAnalyticsChoice page="home" authenticated="pending" /></>;
+  return <><PublicBrowseHeader returnTo="/"/><div className="fx-guest-layout"><main id="web-main" className="fx-main fx-discovery-main"><PublicHomeContent snapshotOnly/></main></div><Footer year={new Date().getFullYear()} compact/><WebsiteAnalyticsChoice page="home" authenticated="pending" /></>;
 }
 export default function PublicHomePage({actions}:{actions:PageActions}) {
   const {api,user}=useSession();

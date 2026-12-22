@@ -102,7 +102,13 @@ export function PickCard({
 }
 export function PicksHomeSection({ limit = 5 }: { limit?: number }) {
   const result = usePublishedPicks();
-  const picks = result.items.slice(0, Math.max(1, Math.min(5, Math.floor(limit) || 5)));
+  return <PicksHomeCarousel items={result.items} limit={limit}/>;
+}
+
+// The prerendered Home shell is replaced immediately after hydration.
+// Only the connected page needs to refresh the published list.
+export function PicksHomeCarousel({ items = flixiePicks, limit = 5 }: { items?: readonly FlixiePick[]; limit?: number }) {
+  const picks = items.slice(0, Math.max(1, Math.min(5, Math.floor(limit) || 5)));
   const rail = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: picks.length < 2 });
   useEffect(() => {

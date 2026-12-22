@@ -12,6 +12,8 @@ import { act, createElement } from "react";
 const firebaseBoundary = `
 export const control={calls:[],pending:[],listeners:new Set()};
 const auth={currentUser:null};
+control.resume=()=>{auth.currentUser={uid:'fictional-provider',getIdToken:async()=> 'fictional-token'};};
+control.signOut=()=>signOut();
 export const getAuth=()=>auth;
 export function onIdTokenChanged(_,listener){control.listeners.add(listener);queueMicrotask(()=>listener(auth.currentUser));return()=>control.listeners.delete(listener);}
 export const browserLocalPersistence={};
@@ -27,9 +29,11 @@ export const signInWithEmailAndPassword=async()=>{throw Error('Not part of provi
 export const createUserWithEmailAndPassword=async()=>{throw Error('Must not create an email account');};
 `;
 let sequence = 0;
-async function setup(newMember = false) {
+async function setup(newMember = false, restoring = false) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: "https://www.flixie.co.uk/app/sign-in" });
   let profileCalls = 0;
+  let finishProfile!: () => void;
+  const profile = new Promise<void>(resolve => { finishProfile = resolve; });
   const originalFetch = globalThis.fetch;
   Object.assign(globalThis, { window: dom.window, document: dom.window.document,
     HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement,
@@ -38,6 +42,7 @@ async function setup(newMember = false) {
       profileCalls++;
       assert.match(String(url), /\/users\/external-id\/fictional-provider\?profileOnly=true$/);
       assert.equal(new Headers(options.headers).get("Authorization"), "Bearer fictional-token");
+      if (restoring) await profile;
       return new Response(JSON.stringify(newMember ? {} : { id: "fictional-existing", externalId: "fictional-provider", username: "film_friend" }), { status: newMember ? 404 : 200, headers: { "Content-Type": "application/json" } });
     },
   });
@@ -57,12 +62,28 @@ async function setup(newMember = false) {
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(dom.window.document.getElementById("root")!);
   function Member() { const {user,identity} = runtime.useSession(); return createElement("p", null, `Member home: ${user?.id}/${identity?.uid}`); }
-  await act(async () => root.render(createElement(runtime.AuthProvider, null,
+  if (restoring) runtime.control.resume();
+  await act(async () => root.render(createElement(runtime.AuthProvider, {fallback:createElement('p',null,'Opening Flixie…')},
     createElement(runtime.AccountGate, { initialJoin: false, onComplete() {} }, createElement(Member)))));
   const button = (label: string) => [...dom.window.document.querySelectorAll("button")].find(node => node.textContent?.trim() === label)!;
-  return { dom, control: runtime.control, button, profileCalls: () => profileCalls,
+  return { dom, control: runtime.control, button, profileCalls: () => profileCalls, finishProfile,
     async close() { await act(async () => root.unmount()); dom.window.close(); globalThis.fetch = originalFetch; await unlink(output); } };
 }
+test('a saved session keeps one opening state until the profile resolves and clears the visual hint on sign-out', async () => {
+  const t = await setup(false, true);
+  try {
+    const { document, localStorage } = t.dom.window;
+    assert.equal(t.profileCalls(), 1);
+    assert.equal(document.body.textContent, 'Opening Flixie…');
+    assert.equal(document.querySelector('form'), null);
+    assert.equal(localStorage.getItem('flixie-returning'), '1');
+    await act(async () => t.finishProfile());
+    assert.match(document.body.textContent!, /Member home: fictional-existing/);
+    await act(async () => t.control.signOut());
+    assert(document.querySelector('form'));
+    assert.equal(localStorage.getItem('flixie-returning'), null);
+  } finally { await t.close(); }
+});
 test("Apple and Google use Firebase's complete provider exchange and restore the same existing member", async () => {
   for (const [label, id] of [["Apple", "apple.com"], ["Google", "google.com"]]) {
     const t = await setup();

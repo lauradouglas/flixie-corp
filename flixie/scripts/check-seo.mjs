@@ -21,7 +21,28 @@ for (const [key, page] of Object.entries(pages)) {
   const file = key === 'home' ? 'index.html' : page.path.slice(1) + (key.startsWith('pick-') ? '/index.html' : '.html');
   const html = await readFile(`dist/${file}`, 'utf8');
   documents.set(page.path, html);
+  const embedded = html.match(/<script type="application\/json" id="flixie-snapshot">(.*?)<\/script>/s);
+  if (key.startsWith('person-') || key.startsWith('title-')) {
+    assert.ok(embedded, key + ': missing initial detail');
+    const snapshot = JSON.parse(embedded[1]);
+    assert.deepEqual(snapshot, JSON.parse(await readFile('dist/snapshots/' + key + '.json','utf8')));
+    if (key.startsWith('person-')) {
+      assert.deepEqual(Object.keys(snapshot), ['person']);
+      assert.equal('person-' + snapshot.person.person.id, key);
+    } else {
+      assert.deepEqual(Object.keys(snapshot), ['title','related']);
+      assert.equal('title-' + snapshot.title.kind + '-' + snapshot.title.id, key);
+      assert.ok(snapshot.related.length <= 4);
+    }
+  } else assert.equal(embedded, null, key + ': unexpected detail snapshot');
   if (['home','webApp','mediaShare','personShare'].includes(key) || key.startsWith('title-') || key.startsWith('person-')) {
+    assert.match(html, /class="flixie-web" data-opening=""/, `${key}: the first frame must respect session restoration`);
+    if (['webApp','mediaShare','personShare'].includes(key)) {
+      assert.match(html, /class="fx-startup"/);
+      assert.doesNotMatch(html, /fx-public-top|fx-guest-sign-in|fx-guest-join|<footer/, `${key}: no temporary guest layout`);
+    } else {
+      assert.match(html, /fx-public-top/, `${key}: preserve public navigation without JavaScript`);
+    }
     const links = html.match(/<link\b[^>]*rel="stylesheet"[^>]*>/g) || [];
     const cssPaths = links.map(link => /href="([^"]+)"/.exec(link)?.[1]).filter(path => path?.startsWith('/assets/'));
     const css = (await Promise.all(cssPaths.map(path => readFile(`dist${path}`, 'utf8')))).join('\n');

@@ -10,7 +10,7 @@ const previous=JSON.parse(await readFile('src/catalog/discovery.json','utf8'));
 if(!Array.isArray(previous.movies)||!Array.isArray(previous.shows))throw Error('The saved public discovery snapshot is invalid.');
 const kinds:('movie'|'show')[]=showsOnly?['show']:['movie','show'];
 const feeds=new Map(await Promise.all(kinds.map(async kind=>{
-  const response=await fetch(base+(kind==='movie'?'/movies/popular?region=GB':'/shows/trending'),{credentials:'omit',headers:{Accept:'application/json'},signal:AbortSignal.timeout(20000)});
+  const response=await fetch(base+(kind==='movie'?'/movies/popular?region=GB':'/trending/show/week'),{credentials:'omit',headers:{Accept:'application/json'},signal:AbortSignal.timeout(20000)});
   if(keepSavedTV(response.status, showsOnly, previous)) {
     console.warn(`Weekly TV endpoint returned 404. Keeping the saved TV selection dated ${previous.showsUpdatedAt}.`);
     return [kind, null] as const;

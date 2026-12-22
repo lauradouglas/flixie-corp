@@ -12,10 +12,12 @@ import TitleFavourite from './TitleFavourite';
 import CommunityRating from './CommunityRating';
 import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './TitlePresentation';
 import './community-rating.css';
+import { DeferredTitleSection } from './DeferredTitleSection';
 import ShowSeasons from './ShowEpisodesSection';
 import { useContext, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
+  Bookmark,
   BookmarkCheck,
   BookmarkPlus,
   CalendarDays,
@@ -57,7 +59,10 @@ import {
 } from "./models";
 import { personPath, profilePath, titlePath } from "./routing";
 import FriendManager from './FriendManager';
-import { catalogTitles, catalogPath } from "../catalog";
+import { catalogTitle, catalogPath } from "../catalog";
+import { initial as initialSnapshot } from '../catalogData';
+import { useCatalogSnapshot } from './useCatalogSnapshot';
+import type { CatalogCard } from '../catalogCards';
 import DownloadPrompt from "./DownloadPrompt";
 import type { Action } from "./actions";
 import { PlanCard } from "./WatchPlans";
@@ -225,7 +230,8 @@ export function HomePage({
   // Owner-scoped keys still discard responses from a previous account.
   const key = `${user.id}:${revision}`;
   const soon = useLoad(`home-soon:${key}`, () => api.watchSoon());
-  const details = useLoad(`home-details:${key}`, signal => api.watchlistDetails(user.externalId, user.id, signal));
+  const details = useLoad(`home-details:${key}`, signal =>
+    api.watchlistDetails(user.externalId, user.id, AbortSignal.any([signal, AbortSignal.timeout(15000)])));
   const diary = useLoad(`home-diary:${key}`, () => api.diary(user.id, true));
   const shows = useLoad(`home-shows:${key}`, () => api.continued(user.id));
   const friends = useLoad(`home-friends:${key}`, () => api.friends(user.id));
@@ -233,7 +239,10 @@ export function HomePage({
   const savedTitles = mergeWatchlistDetails(library.data ?? [], details.data ?? []);
   const savedPreview = homeSavedFilms(soon.data, savedTitles),
     selected = savedPreview[0]?.film;
-  const shown = homeWatchlistPreview(soon.data, savedTitles);
+  // A partial list has the wrong order. Inserting releases at the front of
+  // an existing scroller also makes browsers anchor it to the wrong film.
+  const ordering = library.loading || (savedTitles.length > 0 && (soon.loading || details.loading));
+  const shown = ordering ? [] : homeWatchlistPreview(soon.data, savedTitles);
   const savedShelf = useRef<HTMLDivElement>(null);
   const [shelfEdge, setShelfEdge] = useState({ start: true, end: true });
   const previewKey = shown.map(({film}) => `${film.kind}:${film.id}`).join(',');
@@ -272,12 +281,10 @@ export function HomePage({
       </div>
       <div className="fx-home-columns">
         <div className="fx-primary-column">
-          {(soon.loading || library.loading) && !selected ? (
-            <Loading layout="saved" label="Loading your saved films…" />
-          ) : selected ? (
+          {selected || soon.loading || library.loading ? (
             <section>
               <SectionHeading to="/app/watchlist" label="Your watchlist">Saved for another night</SectionHeading>
-              <div className="fx-saved-preview">
+              {!selected ? <Loading layout="saved" label="Loading your saved films…" /> : <div className="fx-saved-preview">
                 {savedPreview.map(({film: savedFilm, watchSoon}) => <article className="fx-soon" key={savedFilm.id}>
                   <Link className="fx-poster-button" to={titlePath(savedFilm.id)}><Poster film={savedFilm} /></Link>
                   <div className="fx-soon-copy">
@@ -290,7 +297,7 @@ export function HomePage({
                     </div>
                   </div>
                 </article>)}
-              </div>
+              </div>}
             </section>
           ) : library.error ? (
             <ErrorState message={library.error} retry={library.retry} />
@@ -299,19 +306,19 @@ export function HomePage({
               Search for a film above and add it to your watchlist.
             </Empty>
           )}
-          {shown.length > 0 && (
+          {(ordering || shown.length > 0) && (
             <section>
               <SectionHeading to="/app/watchlist">
                 Waiting in your watchlist
               </SectionHeading>
               <div className="fx-home-watchlist-tools">
                 <p className="fx-home-watchlist-order">Watch soon first, then upcoming release dates.</p>
-                {!(shelfEdge.start && shelfEdge.end) && <div className="fx-home-watchlist-controls" role="group" aria-label="Browse saved titles">
+                {!ordering && !(shelfEdge.start && shelfEdge.end) && <div className="fx-home-watchlist-controls" role="group" aria-label="Browse saved titles">
                   <button className="fx-icon-button" aria-label="Previous saved titles" disabled={shelfEdge.start} onClick={()=>scrollSaved(-1)}><ChevronLeft size={20}/></button>
                   <button className="fx-icon-button" aria-label="Next saved titles" disabled={shelfEdge.end} onClick={()=>scrollSaved(1)}><ChevronRight size={20}/></button>
                 </div>}
               </div>
-              <div className="fx-home-watchlist-preview">
+              {ordering ? <Loading layout="watchlistShelf" label="Loading your watchlist…" count={savedTitles.length || undefined}/> : <div className="fx-home-watchlist-preview">
                 <div className="fx-film-shelf" ref={savedShelf} onScroll={measureShelf} tabIndex={0} role="group" aria-label="Your saved films and TV">
                   {shown.map(({film, watchSoon, upcomingDate}) => <div key={`${film.kind}:${film.id}`}>
                     <FilmCard film={film} saved={actions.saved(film)} onSave={actions.save} busy={actions.busyIds.has(`${film.kind}:${film.id}`)}/>
@@ -319,7 +326,7 @@ export function HomePage({
                     {upcomingDate && <p className="fx-home-watchlist-label"><CalendarDays size={14} aria-hidden="true"/><span>Release <time dateTime={upcomingDate}>{new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(`${upcomingDate}T00:00:00Z`))}</time></span></p>}
                   </div>)}
                 </div>
-              </div>
+              </div>}
               {details.error && <p className="fx-home-watchlist-note" role="alert">Release dates could not be loaded. Your saved titles are still shown. <button className="fx-text-button" onClick={details.retry}>Try release dates again</button></p>}
               {soon.error && <p className="fx-home-watchlist-note" role="alert">Watch soon picks could not be loaded. <button className="fx-text-button" onClick={soon.retry}>Try Watch soon again</button></p>}
             </section>
@@ -531,25 +538,31 @@ function ReviewCard({ review }: { review: PublicReview }) {
 export function TitlePage({
   id,
   kind,
+  watchlist,
   actions,
   revision,
 }: {
   id: number;
   kind: "movie" | "show";
+  watchlist?: Pick<Resource<Film[]>, 'loading' | 'error' | 'retry'>;
   actions: PageActions;
   revision: number;
 }) {
-  const { api, user, identity } = useSession();
-  const result = useLoad(`title:${kind}:${id}`, (signal) =>
-    api.title(id, kind, signal),
-  );
+  const { api, user, identity, loading: restoring } = useSession();
+  const viewer = kind === 'show' && user && identity?.uid === user.externalId
+    ? {uid:user.externalId, id:user.id} : null;
+  // Wait on a cold visit. If auth starts refreshing after a guest read has
+  // begun, keep that public response until we have a verified viewer.
+  const [guestIndexId, setGuestIndexId] = useState<number>();
+  const waiting = kind === 'show' && restoring && !viewer && guestIndexId !== id;
+  const result = useLoad(`title:${kind}:${id}:${waiting ? 'pending' : viewer?.uid ?? 'guest'}:${viewer?.id ?? ''}`, signal => {
+    if (waiting) return Promise.resolve(undefined);
+    setGuestIndexId(kind === 'show' && !viewer ? id : undefined);
+    return api.title(id, kind, signal, viewer);
+  });
   useCatalogueVisit(kind, id, result.data?.id === id && result.data.raw.cataloguePreview === true);
-  const reviews = useLoad(
-    `reviews:${identity?.uid ?? "guest"}:${kind}:${id}:${revision}`,
-    (signal) => api.publicReviews(id, kind, signal),
-  );
-  const credits = useLoad(`credits:${kind}:${id}`, (signal) =>
-    api.credits(id, kind, signal),
+  const credits = useLoad(`credits:${kind}:${id}`, signal =>
+    api.credits(id, kind, signal, true),
   );
   const personalRating = useLoad(
     `personal-rating:${user?.externalId ?? 'guest'}:${user?.id ?? ''}:${kind}:${id}:${revision}`,
@@ -559,15 +572,23 @@ export function TitlePage({
   );
   const appLink = sharedMediaOpenLink(titlePath(id,kind), sharedMediaStore(navigator.userAgent,navigator.platform,navigator.maxTouchPoints));
   const initial = useContext(InitialTitle);
-  const snapshot = initial?.id === id && initial.kind === kind ? initial : catalogTitles.find(title=>title.id===id&&title.kind===kind);
+  const path = titlePath(id, kind);
+  const saved = useCatalogSnapshot(path, !result.data);
+  const snapshot = initial?.id === id && initial.kind === kind ? initial : saved?.title ?? catalogTitle(path);
+  const [cards, setCards] = useState<CatalogCard[]>();
+  useEffect(() => {
+    let active = true;
+    void import('../catalogCards').then(({cards}) => { if (active) setCards(cards); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const title = result.data ?? (snapshot ? film(snapshot, kind) : undefined);
   // A missing API title renders as "Untitled". Keep the event ID-only in that case.
   const publicTitle = title?.kind === kind && title.id === id
     ? text(title.raw.title, text(title.raw.name)) : undefined;
-  useCataloguePageView(titlePath(id, kind), publicTitle, result.loading);
+  useCataloguePageView(titlePath(id, kind), publicTitle, waiting || result.loading);
   const metadata = title ? titleMetadata(title) : undefined;
   usePublicPageMetadata(titlePath(id, kind), metadata?.title, metadata?.description);
-  if (result.loading && !title) return <Loading layout="title" label={kind === "show" ? "Loading the show…" : "Loading the film…"} />;
+  if ((waiting || result.loading) && !title) return <Loading layout="title" label={kind === "show" ? "Loading the show…" : "Loading the film…"} />;
   if (!title)
     return (
       <ErrorState
@@ -583,6 +604,9 @@ export function TitlePage({
     if (navigator.share) void navigator.share({title:f.title,url}).catch(()=>{});
     else void navigator.clipboard.writeText(url).then(()=>actions.toast('Link copied')).catch(()=>actions.toast('Use the page address to share this film.'));
   }
+  const checking = watchlist?.loading;
+  const retryWatchlist = watchlist?.error ? watchlist.retry : undefined;
+  const inWatchlist = checking || retryWatchlist ? undefined : actions.saved(f);
   const titleActions = (!user ? <GuestTitleActions film={f} onLogin={()=>actions.open({type:'login'})} onSave={()=>void actions.save(f,true)} onShare={shareTitle}/> : <div className={`fx-detail-actions ${kind === "movie" ? "fx-has-review" : ""}`}>
                 <button
                   className="fx-button fx-primary fx-title-primary fx-title-rate"
@@ -595,15 +619,16 @@ export function TitlePage({
                 </button>
               <div className="fx-title-secondary-actions">
               <button
-                aria-pressed={actions.saved(f)}
-                aria-label={actions.saved(f) ? `Remove ${f.title} from watchlist` : `Save ${f.title} to watchlist`}
-                className={`fx-button fx-title-watchlist ${user || actions.saved(f) ? "fx-title-secondary" : "fx-primary fx-title-primary"}`}
-                disabled={actions.busyIds.has(`${f.kind}:${f.id}`)}
-                onClick={() => void actions.save(f, !actions.saved(f))}
+                aria-pressed={inWatchlist}
+                aria-busy={checking}
+                aria-label={checking ? 'Checking watchlist' : retryWatchlist ? 'Retry loading watchlist' : inWatchlist ? `Remove ${f.title} from watchlist` : `Save ${f.title} to watchlist`}
+                className="fx-button fx-title-watchlist fx-title-secondary"
+                disabled={checking || actions.busyIds.has(`${f.kind}:${f.id}`)}
+                onClick={retryWatchlist ?? (() => void actions.save(f, !inWatchlist))}
               >
-                {actions.saved(f) ? <BookmarkCheck size={18} aria-hidden="true" /> : <BookmarkPlus size={18} aria-hidden="true" />}
-                <span className="fx-title-desktop-label">{actions.saved(f) ? "In watchlist" : "Save to watchlist"}</span>
-                <span className="fx-title-mobile-label">Watchlist</span>
+                {inWatchlist === undefined ? <Bookmark size={18} aria-hidden="true"/> : inWatchlist ? <BookmarkCheck size={18} aria-hidden="true" /> : <BookmarkPlus size={18} aria-hidden="true" />}
+                <span className="fx-title-desktop-label">{checking ? 'Watchlist' : retryWatchlist ? 'Retry watchlist' : inWatchlist ? "In watchlist" : "Save to watchlist"}</span>
+                <span className="fx-title-mobile-label">{retryWatchlist ? 'Retry' : 'Watchlist'}</span>
               </button>
               <TitleFavourite key={`${user?.externalId ?? 'guest'}:${kind}:${id}`} film={f} actions={actions} revision={revision} />
               <button
@@ -675,34 +700,29 @@ export function TitlePage({
       <div className="fx-cinematic-content">
       <div className="fx-cinematic-watch">{viewingOptions}</div>
       <div className="fx-cinematic-main">
-      {kind === 'show' && <ShowSeasons key={`${user?.externalId ?? 'guest'}:${id}`} id={id} previewCount={2} revision={revision} onChange={actions.refresh} onSignIn={() => actions.open({type:'login'})} />}
+      {kind === 'show' && (waiting || result.loading
+        ? <section id="title-episodes"><Loading layout="episodes" label="Loading seasons and episodes…"/></section>
+        : <ShowSeasons id={id} initialIndex={result.data?.raw} previewCount={2} revision={revision}
+            onChange={actions.refresh} onSignIn={() => actions.open({type:'login'})} />)}
       {kind === "movie" && titleFriends}
       <CastSection
         key={`cast:${kind}:${id}`}
         members={credits.data?.cast ?? []}
+        total={credits.data?.castCount}
+        showId={kind === 'show' ? id : undefined}
         loading={credits.loading}
         error={credits.error}
         retry={credits.retry}
       />
-      <PhotosSection key={`photos:${kind}:${id}`} film={f} />
+      <DeferredTitleSection key={`photos:${kind}:${id}`} id="title-photos">
+        <PhotosSection film={f} />
+      </DeferredTitleSection>
       </div>
       <div className="fx-detail-bottom fx-cinematic-community">
         {kind === "show" && titleFriends}
-        <section id="title-reviews" className="fx-title-reviews">
-          <h2>Around Flixie</h2>
-          {reviews.loading ? (
-            <Loading layout="activity" label="Loading public reviews…"/>
-          ) : reviews.error ? (
-            <ErrorState message={reviews.error} retry={reviews.retry} />
-          ) : reviews.data?.length ? (
-            reviews.data.map((r) => <ReviewCard key={r.id} review={r} />)
-          ) : (
-            <>
-              <p className="fx-muted fx-rail-copy">No public reviews yet.</p>
-              {kind === "movie" && <button type="button" className="fx-text-button fx-write-review" onClick={() => actions.open(user ? {type:"log",film:f} : {type:"login"})}>Write a review<ArrowRight size={16} aria-hidden="true"/></button>}
-            </>
-          )}
-        </section>
+        <DeferredTitleSection key={`reviews:${kind}:${id}`} id="title-reviews">
+          <TitleReviews film={f} actions={actions} revision={revision}/>
+        </DeferredTitleSection>
         {!user && (
           <aside className="fx-guest-friends">
             <img src="/web/pip-hoodie.png" alt="Pip" />
@@ -737,7 +757,7 @@ export function TitlePage({
           </a>
         </div>
         <div className="fx-film-shelf">
-          {relatedTitles(f, catalogTitles)
+          {(cards ? relatedTitles(f, cards) : saved?.related ?? (snapshot && snapshot === initial ? initialSnapshot.related : undefined) ?? [])
             .map((title) => (
               <a key={catalogPath(title)} href={catalogPath(title)}>
                 <Poster film={title} />
@@ -747,5 +767,29 @@ export function TitlePage({
         </div>
       </section>
     </>
+  );
+}
+
+function TitleReviews({film: f, actions, revision}: {film: Film; actions: PageActions; revision: number}) {
+  const {api, identity, user} = useSession();
+  const {kind, id} = f;
+  const reviews = useLoad(`reviews:${identity?.uid ?? 'guest'}:${kind}:${id}:${revision}`,
+    signal => api.publicReviews(id, kind, signal));
+  return (
+    <section id="title-reviews" className="fx-title-reviews">
+      <h2>Around Flixie</h2>
+      {reviews.loading ? (
+        <Loading layout="activity" label="Loading public reviews…"/>
+      ) : reviews.error ? (
+        <ErrorState message={reviews.error} retry={reviews.retry} />
+      ) : reviews.data?.length ? (
+        reviews.data.map((r) => <ReviewCard key={r.id} review={r} />)
+      ) : (
+        <>
+          <p className="fx-muted fx-rail-copy">No public reviews yet.</p>
+          {kind === "movie" && <button type="button" className="fx-text-button fx-write-review" onClick={() => actions.open(user ? {type:"log",film:f} : {type:"login"})}>Write a review<ArrowRight size={16} aria-hidden="true"/></button>}
+        </>
+      )}
+    </section>
   );
 }

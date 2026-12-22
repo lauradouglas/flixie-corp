@@ -2,7 +2,7 @@
 name: Flixie connected browser experience
 description: The approved Flixie identity applied to connected browser tools and public film discovery.
 colors:
-  fx-bg: "light-dark(#f3edfc, #151522)"
+  fx-bg: "light-dark(#f3edfc, #10111b)"
   fx-surface: "light-dark(#fff, #1e1f30)"
   fx-lift: "light-dark(#eee7f6, #292b3e)"
   fx-secondary-hover: "light-dark(#e2d9eb, #37394e)"
@@ -25,9 +25,9 @@ colors:
   color-flixie-light: "{colors.fx-purple}"
   fx-gold: "light-dark(#8c630e, #ffc857)"
   fx-mint: "light-dark(#207568, #95e3d7)"
-  sidebar-ground: "light-dark(#f9f6fe, #181925)"
+  sidebar-ground: "light-dark(#f9f6fe, #191a27)"
   navigation-active: "light-dark(#eee7f6, #292b3e)"
-  picker-ground: "light-dark(#e8ddff, #292239)"
+  picker-ground: "light-dark(#e8ddff, #1e1f30)"
   chrome-bg: "#10111b"
   chrome-surface: "#1e1f30"
   chrome-ink: "#f5f7fa"
@@ -812,6 +812,15 @@ The in-page prompt uses the official F icon, a clear heading and both official s
 - **Don't** invent films, availability, reviews, scores or achieved search rankings to fill absent state.
 - **Don't** turn app download guidance into a redirect or screen-covering install interstitial.
 
+
+## Dark browser backgrounds — 22 December 2026
+
+The user asked for a closer match to the app on wide screens. Browser pages
+and the loading screen now use the app’s deeper navy (#10111b) in dark mode.
+The sidebar and mobile navigation use the native tab colour (#191a27).
+The Home picker shares the card surface. Checked poster bookmarks use gold
+on navy. Keep the purple wordmark, primary controls and links, and preserve
+the existing light theme. This updates the dark background described below.
 
 ## Corporate palette consistency —15 November 2026
 
