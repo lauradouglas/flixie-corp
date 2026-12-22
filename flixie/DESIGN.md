@@ -974,10 +974,10 @@ below when narrower; actions remain accessible links to the existing stores.
 Provenance: public/web/stores/README.md.
 
 The member desktop header/sidebar stay sticky. Header measurement handles actual
-wrapping rather than assuming a fixed toolbar size. Navigation and the log action
-have their own scrollable space above the bottom Pip/links area; the latter is
-also bounded/scrollable at very short or enlarged sizes. The member main/footer
-share the right column so the sidebar persists through the end of the page. Phone
+wrapping. Navigation, Log a watch and the lower links share one scroll area
+above the fixed Analytics control. Pip and the tagline use the space left after
+the controls fit. The main content and footer share the right column so the
+sidebar persists through the end of the page. Phone
 bottom tabs retain their existing breakpoints and behaviour.
 
 

@@ -383,42 +383,44 @@ export function ConnectedApp() {
         {user && (
           <aside className="fx-sidebar">
             <div className="fx-sidebar-menu">
-            <nav aria-label="Main navigation">
-              {appNavigation.map(({page, href:to, Icon, label}) => (
-                <Link
-                  key={page}
-                  to={to}
-                  className={`fx-nav-button ${activePage === page ? "fx-current" : ""}`}
-                  aria-current={activePage === page ? "page" : undefined}
-                >
-                  <Icon size={18} />
-                  <span className="fx-nav-label">{label}</span>
-                  {page === "watchlist" && library.data && (
-                    <span className="fx-count">{new Intl.NumberFormat('en-GB').format(library.data.length)}</span>
-                  )}
-                </Link>
-              ))}
-            </nav>
-            <button
-              className="fx-button fx-primary"
-              onClick={() => navigate("/app/search")}
-            >
-              <Clapperboard size={17} />
-              Log a watch
-            </button>
-            </div>
-            <div className="fx-sidebar-note">
-              <img src="/web/pip-hoodie.png" alt="Pip" />
-              <p>
-                Your films.
-                <br />
-                Your people.
-                <br />
-                Your next good watch.
-              </p>
-              <Link to="/app/explore">Explore films &amp; TV</Link>
-              <a href="/download">Get the app</a>
-              <a href="/about">About Flixie</a>
+              <nav aria-label="Main navigation">
+                {appNavigation.map(({page, href:to, Icon, label}) => (
+                  <Link
+                    key={page}
+                    to={to}
+                    className={`fx-nav-button ${activePage === page ? "fx-current" : ""}`}
+                    aria-current={activePage === page ? "page" : undefined}
+                  >
+                    <Icon size={18} />
+                    <span className="fx-nav-label">{label}</span>
+                    {page === "watchlist" && library.data && (
+                      <span className="fx-count">{new Intl.NumberFormat('en-GB').format(library.data.length)}</span>
+                    )}
+                  </Link>
+                ))}
+              </nav>
+              <button
+                className="fx-button fx-primary"
+                onClick={() => navigate("/app/search")}
+              >
+                <Clapperboard size={17} />
+                Log a watch
+              </button>
+              <div className="fx-sidebar-note">
+                <div className="fx-sidebar-brand">
+                  <img src="/web/pip-hoodie.png" alt="Pip" />
+                  <p>
+                    Your films.
+                    <br />
+                    Your people.
+                    <br />
+                    Your next good watch.
+                  </p>
+                </div>
+                <Link to="/app/explore">Explore films &amp; TV</Link>
+                <a href="/download">Get the app</a>
+                <a href="/about">About Flixie</a>
+              </div>
             </div>
             <div ref={setAnalyticsSidebar} className="fx-analytics-slot" />
           </aside>

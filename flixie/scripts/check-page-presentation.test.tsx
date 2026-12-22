@@ -242,7 +242,7 @@ test('member navigation keeps the sidebar and one complete footer available whil
   await t.render(createElement(runtime.SessionContext.Provider,{value:member},createElement(runtime.ConnectedApp)));
   const navigation=t.doc.querySelector('nav[aria-label="Main navigation"]')!,note=t.doc.querySelector('.fx-sidebar-note')!;
   const analytics = t.doc.querySelector<HTMLButtonElement>('.fx-sidebar > .fx-analytics-slot > button');
-  assert.ok(analytics, 'Analytics stays outside both scrolling link groups');
+  assert.ok(analytics, 'Analytics stays outside the scrolling sidebar menu');
   assert.ok(t.doc.querySelector('.fx-page-column .fx-analytics-panel'));
   await act(async () => t.doc.querySelector<HTMLButtonElement>('.fx-analytics-actions button')!.click());
   assert.equal(t.doc.querySelector('.fx-analytics-panel'), null);
