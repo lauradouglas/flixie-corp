@@ -159,10 +159,6 @@ function RatingForm({
             <small>/10</small>
           </output>
           <WatchRatingOptions name="show-rating" rating={rating} onChange={setRating} />
-          <div className="fx-watch-scale">
-            <span>Not for me</span>
-            <span>Loved it</span>
-          </div>
         </fieldset>
         <div className="fx-watch-recommend">
           <p id="fx-show-recommend-label">Would you recommend it?</p>

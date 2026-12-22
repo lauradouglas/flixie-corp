@@ -135,6 +135,11 @@ test('saving a show rating refreshes the personal score on the title page', asyn
     const action = t.opens.at(-1)!;
     assert.equal(action.type, 'rate-show');
     await t.renderNode(createElement(runtime.ShowRating, { film: t.title, onClose() {}, onSaved() {} }));
+    await t.click('input[value="6"]');
+    const grid = t.dom.window.document.querySelector('.fx-watch-rating-grid')!;
+    assert.equal(t.dom.window.document.querySelector('.fx-watch-score')?.getAttribute('aria-label'), '6 out of 10');
+    assert.deepEqual([...grid.previousElementSibling!.children].map(label => label.textContent), ['1 = Not for me', '10 = Loved it']);
+    assert.equal(grid.nextElementSibling, null, 'No sentiment labels below the second row');
     await t.click('input[value="9"]');
     await act(async () => t.dom.window.document.querySelector('form')!.dispatchEvent(new t.dom.window.Event('submit', { bubbles: true, cancelable: true })));
     assert(t.changes.includes('show-rating'));

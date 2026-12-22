@@ -51,7 +51,6 @@
 .flixie-web .fx-watch-editor .fx-watch-rating-option span { min-height: 46px; }
 .flixie-web .fx-watch-editor .fx-watch-rating-option span { background: var(--fx-lift); font-size: var(--fx-type-control); border-radius: 9px; }
 .flixie-web .fx-watch-editor .fx-watch-rating-option input:checked + span { background: var(--fx-brand); color: #fff; border-color: transparent; }
-.flixie-web .fx-watch-editor .fx-watch-scale { gap: 8px; margin-top: 2px; }
 .flixie-web .fx-watch-editor .fx-watch-scale .fx-text-button { text-decoration: none; }
 .flixie-web .fx-watch-editor .fx-watch-recommend { gap: 10px; margin-top: 12px; }
 .flixie-web .fx-watch-editor .fx-watch-recommend > p { flex-basis: 100%; font-size: var(--fx-type-control); }

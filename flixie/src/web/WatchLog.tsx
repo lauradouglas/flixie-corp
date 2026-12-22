@@ -90,7 +90,9 @@ export function WatchLog({ film, initialRating, onClose, onSaved }: {
           <fieldset className="fx-watch-rating">
             <legend><span>Your rating</span><output className="fx-watch-score" aria-live="polite" aria-label={draft.rating ? `${draft.rating} out of 10` : "No rating"}>{draft.rating ?? "—"}<small>/10</small></output></legend>
             <WatchRatingOptions name="watch-rating" rating={draft.rating} onChange={value => change("rating", value)} />
-            <div className="fx-watch-scale"><span>Not for me</span><button className="fx-text-button" type="button" onClick={() => change("rating", null)}>Clear rating</button><span>Loved it</span></div>
+            <div className="fx-watch-scale">
+              <button className="fx-text-button" type="button" onClick={() => change("rating", null)}>Clear rating</button>
+            </div>
           </fieldset>
           <div className="fx-watch-recommend">
             <p id="fx-recommend-label">Would you recommend it?</p>
