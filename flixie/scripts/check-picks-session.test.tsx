@@ -187,6 +187,9 @@ test('the article shows distinct personal and founder scores, saves a new rating
         rating === null ? 'No rating' : `${rating} out of 10`);
     };
     assertRating(6);
+    const guide = doc.querySelector('.fx-watch-rating-grid')!.previousElementSibling!;
+    assert.deepEqual([...guide.children].map(label => label.textContent), ['1 = Not for me', '10 = Loved it']);
+    assert.equal(doc.querySelector('.fx-watch-scale')?.textContent?.trim(), 'Clear rating');
     await act(async () => doc.querySelector<HTMLInputElement>('#fx-rating-2')!.click());
     assertRating(2);
     await act(async () => doc.querySelector<HTMLButtonElement>('.fx-watch-scale button')!.click());
