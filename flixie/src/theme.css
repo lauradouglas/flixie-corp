@@ -23,6 +23,8 @@
   /* Native AppTheme/FlixiePalette button colours. */
   --fx-brand: #7c4dff;
   --fx-brand-shade: #6534e8;
+  --fx-notification-badge: #ffad66;
+  --fx-on-notification-badge: #261735;
   --fx-danger: light-dark(#ad3c50, #e57373);
   --fx-share: light-dark(#185ab0, #5599ff);
   --fx-mint: light-dark(#207568, #95e3d7);
