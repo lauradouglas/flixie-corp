@@ -12,7 +12,9 @@
    Keep these values aligned with AppTheme/FlixiePalette. */
 :root {
   color-scheme: light dark;
-  --fx-bg: light-dark(#f3edfc, #151522);
+  /* Large browser canvases use the native navy. Match the inline boot colour. */
+  --fx-bg: light-dark(#f3edfc, #10111b);
+  --fx-tab-dark: #191a27;
   --fx-surface: light-dark(#fff, #1e1f30);
   --fx-lift: light-dark(#eee7f6, #292b3e);
   --fx-secondary-hover: light-dark(#e2d9eb, #37394e);

@@ -222,7 +222,7 @@
 }
 .flixie-web .fx-sidebar {
   padding: 26px 13px 22px;
-  background: light-dark(#f9f6fe, #181925);
+  background: light-dark(#f9f6fe, var(--fx-tab-dark));
   border-right: 1px solid var(--fx-line);
   display: flex;
   flex-direction: column;
@@ -525,16 +525,18 @@
   background: #151522;
   color: #f5f7fa;
 }
+/* A checked bookmark uses the same gold as the title's saved state.
+   Keep the opaque backing so the mark stays legible over any artwork. */
 .flixie-web .fx-save-film[aria-pressed="true"] {
-  background: #7c4dff;
-  color: #fff;
+  background: light-dark(var(--fx-brand), var(--fx-chrome-bg));
+  color: light-dark(#fff, var(--fx-gold));
 }
 .flixie-web .fx-picker {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 65px;
   gap: 12px;
   align-items: center;
-  background: light-dark(#e8ddff, #292239);
+  background: light-dark(#e8ddff, var(--fx-surface));
   border-radius: 12px;
   padding: 19px;
 }

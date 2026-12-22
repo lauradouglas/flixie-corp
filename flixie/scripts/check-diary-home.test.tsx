@@ -229,5 +229,19 @@ test('native button palette keeps readable text in both website themes', () => {
   assert(selected.includes('color: #261735;'));
   assert(selected.includes('background: #ffc857;'));
   assert(contrast('261735','ffc857')>=4.5,'saved watchlist label on native gold');
+  const bookmark = css.match(/\.fx-save-film\[aria-pressed="true"\]\s*\{([^}]+)/)![1];
+  assert(bookmark.includes('background: light-dark(var(--fx-brand), var(--fx-chrome-bg))'));
+  assert(bookmark.includes('color: light-dark(#fff, var(--fx-gold))'));
+  assert(contrast('ffc857','10111b')>=4.5,'saved poster bookmark on navy');
+});
 
+test('Home and the initial loading screen share the same background in both themes', () => {
+  const theme = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
+  const boot = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace(/\s/g, '');
+  const background = 'light-dark(#f3edfc,#10111b)';
+  assert(theme.replace(/\s/g, '').includes('--fx-bg:' + background));
+  for (const selector of ['html,body', '#flixie-boot']) {
+    const rule = boot.split(selector + '{')[1].split('}')[0];
+    assert(rule.includes('background:' + background), selector);
+  }
 });
