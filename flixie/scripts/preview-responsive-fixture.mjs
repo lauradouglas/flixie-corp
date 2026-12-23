@@ -13,6 +13,8 @@ import App from './src/App';
 import {loadView} from './src/views';
 import {pageFromPath} from './src/site';
 import {account,film,plan,diaryEntry} from './src/web/models';
+import {diaryDateKey,indexDiary} from './src/web/diaryDates';
+import {diaryPageSize} from './src/web/diaryPage';
 import {userProfile} from './src/web/userProfiles';
 import {inboxPage} from './src/web/social';
 import {catalogPeople} from './src/peopleCatalog';
@@ -55,6 +57,11 @@ const paidProviders=[{id:2,providerName:'Apple TV Store',logoPath:'/qdEGArH3lKfF
 const notices=people.map((sender,index)=>({id:'private-invite:fictional-inbox-'+index,userId:me.id,type:index?'MOVIE_WATCH_REQUEST':'FRIEND_REQUEST',data:index?{simplePlanId:'fictional-plan-0'}:{},title:index?'Your next film night is ready':'Friend request',message:'A fictional update with a longer message to check wrapping, actions and complete user borders.',read:index===1,notificationReceived:dates(-1),senderUser:sender}));
 let favouritePeople=[];
 let watchedEpisodes=3;
+const diaryRows=()=>empty?[]:params.has('stacked')?stackedDiary:largeLibrary?movies.map((movie,index)=>({
+  ...diary[index%diary.length], id:'fictional-large-'+index, movie, watchedAt:index<44?dates(-Math.floor(index/3)):null,
+  review:index===0?diary[0].review:null,
+})):diary;
+const diaryIndex=query=>indexDiary(diaryRows().map(entry=>({entry,date:diaryDateKey(entry.watchedAt)})),query);
 const apiData={
  log:(owner,input,draftId)=>{
    const movie=searchable.find(item=>item.kind==='movie'&&item.id===input.movieId);
@@ -69,10 +76,20 @@ const apiData={
  watchSoon:()=>empty?[]:params.has('priority')?[homeTitles[7],homeTitles[2]]:movies.slice(0,2),
  trendingMovies:()=>params.has('noTrends')?[]:movies.slice(0,12),
  save:(_,item,enabled)=>{fixtureSaved=enabled?[...fixtureSaved.filter(saved=>saved.kind!==item.kind||saved.id!==item.id),item]:fixtureSaved.filter(saved=>saved.kind!==item.kind||saved.id!==item.id);window.responsiveFixture.mutations++;},
- diary:()=>empty?[]:params.has('stacked')?stackedDiary:largeLibrary?movies.map((movie,index)=>({
-   ...diary[index%diary.length], id:'fictional-large-'+index, movie, watchedAt:index<44?dates(-Math.floor(index/3)):null,
-   review:index===0?diary[0].review:null,
- })):diary,
+ diary:(owner,latest,signal,filters,cursor)=>{
+   if(owner!==me.id||guest)throw Error('Unknown fixture diary');
+   if(latest)return diaryRows().slice(0,1);
+   if(params.has('legacyDiary'))return diaryRows();
+   const {months,days}=diaryIndex(filters.query);
+   const rows=filters.scope==='list'?[...months.values()].flat():months.get(filters.scope)??days.get(filters.scope)??[];
+   const start=Number(cursor??0),end=start+diaryPageSize;
+   return {items:rows.slice(start,end).map(row=>row.entry),total:rows.length,undated:months.get('undated')?.length??0,nextCursor:end<rows.length?String(end):null};
+ },
+ diaryCalendar:(uid,owner,month,query)=>{
+   if(guest||uid!==me.externalId||owner!==me.id)throw Error('Unknown fixture diary');
+   return new Map([...diaryIndex(query).days].filter(([date])=>date.startsWith(month)).map(([date,rows])=>
+     [date,{count:rows.length,posters:rows.slice(0,3).map(row=>row.entry.movie)}]));
+ },
  watchedLibrary:(_,__,filters)=>{
    const collection=empty?[]:filters.kind==='show'?shows:movies;
    return {items:collection.map(film=>({film,date:null,rating:null,watchCount:null,reviewed:false})),nextCursor:null,total:collection.length,paged:false};

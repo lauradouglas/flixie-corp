@@ -1,6 +1,7 @@
 import { freshness, PublicReads, reusableCataloguePath } from './publicReads';
 import { catalogueSearchPage, type SearchScope } from './catalogueSearch';
 import type { WatchedFilters } from './watchedLibrary';
+import { diaryParams, parseDiaryCalendar, parseDiaryPage, type DiaryFilters, type DiaryPageData } from './diaryPage';
 import { validPersonId } from './personDetails';
 import { connectionState, friendRequests, inboxPage, peopleSearch } from './social';
 import {discoveryFilms, discoveryCountry, discoveryYear, validDiscoveryCountry} from './publicDiscovery';
@@ -31,6 +32,7 @@ import {
   watchlist,
   type Account,
   type Film,
+  type DiaryEntry,
   type MediaKind,
   type JsonObject,
 } from "./models";
@@ -617,15 +619,30 @@ export class FlixieApi {
     const raw = object(await this.request("/users/me/watch-soon"));
     return list(raw.items).map((row) => film(object(row).movie));
   }
-  async diary(owner: string, latest = false, signal?: AbortSignal) {
-    return list(
-      await this.request(
-        `/users/${encodeURIComponent(owner)}/movie/watches${latest ? "?preview=latest" : ""}`,
-        {signal: signal && AbortSignal.any([signal, AbortSignal.timeout(15000)])},
-      ),
-    )
+  diary(owner: string, latest: true, signal: AbortSignal): Promise<DiaryEntry[]>;
+  diary(owner: string, latest: false, signal: AbortSignal, filters: DiaryFilters, cursor?: string): Promise<DiaryPageData | DiaryEntry[]>;
+  async diary(owner: string, latest: boolean, signal: AbortSignal, filters?: DiaryFilters, cursor?: string) {
+    if (!latest && !filters) throw new SessionChanged();
+    if (filters) this.assertIdentity(filters.uid);
+    const params = filters ? diaryParams(filters, cursor) : 'preview=latest';
+    const raw = await this.request(`/users/${encodeURIComponent(owner)}/movie/watches?${params}`,
+      {signal: AbortSignal.any([signal, AbortSignal.timeout(15000)])});
+    if (filters) {
+      this.assertIdentity(filters.uid);
+      return parseDiaryPage(raw, owner, filters.scope, cursor);
+    }
+    return list(raw)
       .filter((v) => object(v).removed !== true && object(v).movie)
       .map(diaryEntry);
+  }
+  async diaryCalendar(uid: string, owner: string, month: string, query: string, signal: AbortSignal) {
+    this.assertIdentity(uid);
+    const params = new URLSearchParams({page:'true', month, summary:'true'});
+    if (query) params.set('q', query);
+    const raw = await this.request(`/users/${encodeURIComponent(owner)}/movie/watches?${params}`,
+      {signal: AbortSignal.any([signal, AbortSignal.timeout(15000)])});
+    this.assertIdentity(uid);
+    return parseDiaryCalendar(raw, owner, month);
   }
   async watchedLibrary(uid: string, owner: string, filters: WatchedFilters, signal: AbortSignal, cursor?: string) {
     this.assertIdentity(uid);

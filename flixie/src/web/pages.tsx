@@ -5,7 +5,8 @@ import { relatedTitles } from '../relatedTitles';
 import { InitialTitle } from "./PublicTitleShell";
 import { CastSection, FriendsSection, PhotosSection } from "./TitleSections";
 import { ProviderOverview } from "./ProviderOverview";
-import { DiaryRow, DiaryViews } from "./Diary";
+import { DiaryRow, DiaryViews, PagedDiary } from "./Diary";
+import { useDiaryPage } from "./useDiaryPage";
 import { homeSavedFilms, homeWatchlistPreview } from "./homeSelection";
 import { useWatchlistItems, type WatchlistLibrary } from './useWatchlistLibrary';
 import { MemberCache, useMemberFeed } from './useMemberFeed';
@@ -398,9 +399,7 @@ export function DiaryPage({
   revision: number;
   onLog: () => void;
 }) {
-  const { api } = useSession();
-  const cache = useContext(MemberCache);
-  const result = useMemberFeed(cache?.entries, user.id, signal => api.diary(user.id, false, signal), revision);
+  const result = useDiaryPage(user, revision);
   return (
     <>
       <div className="fx-welcome fx-diary-heading"><h1>Film diary</h1>
@@ -408,17 +407,15 @@ export function DiaryPage({
           <Plus size={17} aria-hidden="true" />Log a watch
         </button>
       </div>
-      {result.loading ? (
+      {result.initial && result.loading ? (
         <Loading layout="diary" label="Loading your diary…" />
-      ) : result.error ? (
+      ) : result.initial && result.error ? (
         <ErrorState message={result.error} retry={result.retry} />
-      ) : result.data?.length ? (
-        <DiaryViews entries={result.data} />
-      ) : (
+      ) : result.initial && !(result.legacy?.length || result.page?.total) ? (
         <Empty title="Your first film night belongs here">
           Choose Log a watch and find the film you watched to start your diary.
         </Empty>
-      )}
+      ) : result.legacy ? <DiaryViews entries={result.legacy} /> : <PagedDiary result={result} />}
     </>
   );
 }

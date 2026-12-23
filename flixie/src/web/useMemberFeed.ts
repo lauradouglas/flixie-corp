@@ -4,6 +4,7 @@ import {useLoad} from './hooks';
 import type {Activity, ContinuedShow, DiaryEntry, Film, Person, Plan} from './models';
 import type {FriendRequest} from './social';
 import type {WatchedPage} from './watchedLibrary';
+import type {DiaryPageData} from './diaryPage';
 import type {WatchlistPosition} from './watchlistPosition';
 
 interface MemberFeed<T> {
@@ -20,7 +21,7 @@ const featuredFreshMs = 15 * 60 * 1000;
 export function createMemberCache() {
   return {
     // Full lists stay independent of the smaller Diary and Friends previews.
-    entries: feed<DiaryEntry[]>(),
+    entries: feed<DiaryPageData | DiaryEntry[]>(),
     activity: feed<Activity[]>(),
     connections: feed<{friends: Person[]; requests: FriendRequest[]}>(),
     watched: feed<WatchedPage>(),

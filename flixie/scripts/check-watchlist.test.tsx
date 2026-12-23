@@ -200,6 +200,127 @@ async function setupConnectedWatchlist(path = '/app/watchlist', failDetails = fa
   };
 }
 
+test('Diary requests one page, retries a failed continuation and loads just the requested month or day', async () => {
+  const t = await setupConnectedWatchlist();
+  const requests: URLSearchParams[] = [];
+  const owner = t.session.user.id;
+  const now = new Date();
+  const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  let fail = true;
+  const viewings = Array.from({length: 25}, (_, index) => ({
+    id: 'watch-' + index, userId: owner, movie: {id: 348, title: index === 24 ? 'Obsession' : 'Alien'},
+    watchedAt: month + '-01T12:00:00Z', reviews: [],
+  }));
+  const api = new FlixieApi('https://example.invalid',
+    () => ({uid: t.session.user.externalId, token: async () => 'fixture'}), async (url, init) => {
+      const {pathname, searchParams: p} = new URL(String(url));
+      assert.equal(pathname, '/users/' + owner + '/movie/watches');
+      assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer fixture');
+      assert.equal(p.get('page'), 'true');
+      requests.push(p);
+      const period = p.get('month');
+      if (p.has('summary')) return Response.json({userId: owner, month: period, days: period !== month ? [] :
+        Array.from({length: 3}, () => ({date: month + '-01', count: 25, title: 'Alien', posterPath: '/alien.jpg'}))});
+      assert.equal(p.get('limit'), '24');
+      if (p.has('cursor') && fail) { fail = false; return Response.json({message:'Unavailable'}, {status:400}); }
+      const scope = p.has('undated') ? 'undated' : p.get('day') || period || 'list';
+      if (scope === 'undated') return Response.json({userId: owner, scope, items: [{...viewings[0],watchedAt:null}], total:1, undated:1, nextCursor:null});
+      const matches = p.get('q') ? viewings.slice(24) : period && period !== month ? [] : viewings;
+      const items = p.has('cursor') ? matches.slice(24) : matches.slice(0,24);
+      return Response.json({userId: owner, scope, items, total: matches.length, undated: scope === 'list' && !p.get('q') ? 1 : 0,
+        nextCursor: !p.has('cursor') && matches.length > 24 ? 'next' : null});
+    });
+  Object.assign(t.session.api, {diary: api.diary.bind(api), diaryCalendar: api.diaryCalendar.bind(api)});
+  try {
+    await t.navigate('/app/diary');
+    assert.deepEqual(requests.map(p=>p.toString()), ['page=true&limit=24']);
+    assert.equal(t.doc.querySelectorAll('.fx-diary-entry').length, 24);
+    await t.click('.fx-diary .fx-list-more button');
+    assert.equal(t.doc.querySelectorAll('.fx-diary-entry').length, 24);
+    await t.click('.fx-diary [role=alert] button');
+    assert.equal(t.doc.querySelectorAll('.fx-diary-entry').length, 25);
+    assert.deepEqual(requests.slice(1).map(p=>p.get('cursor')), ['next','next']);
+    await t.click('.fx-diary-view button:last-child');
+    assert.ok(requests.slice(3).every(p=>p.get('month')===month));
+    assert.equal(requests.filter(p=>p.has('summary')).length,1);
+    assert.equal(t.doc.querySelectorAll('.fx-calendar-day[aria-label$="25 watches"] .fx-poster').length,3);
+    await t.click('.fx-calendar-day[aria-label$="25 watches"]');
+    assert.equal(requests.at(-1)!.get('day'),month+'-01');
+    await t.click('.fx-calendar-selection .fx-list-more button');
+    assert.equal(t.doc.querySelectorAll('.fx-calendar-selection .fx-diary-entry').length,25);
+    await t.click('button[aria-label="Previous month"]');
+    assert.ok(requests.slice(-2).every(p=>p.has('month') && p.get('month')!==month && !p.has('cursor') && !p.has('day')));
+    assert.equal(t.doc.querySelectorAll('.fx-calendar-selection .fx-diary-entry').length,0);
+    await t.click('.fx-diary-undated');
+    assert.equal(requests.at(-1)!.get('undated'),'true');
+    assert.match(t.doc.querySelector('.fx-calendar-selection')!.textContent!,/Undated watches/);
+    await t.click('.fx-diary-view button:first-child');
+    await act(async () => {
+      const input=t.doc.querySelector('.fx-diary-search input')!;
+      Object.getOwnPropertyDescriptor(t.dom.window.HTMLInputElement.prototype,'value')!.set!.call(input,'Obsession');
+      input.dispatchEvent(new t.dom.window.Event('input',{bubbles:true}));
+    });
+    await act(async()=>{await new Promise(resolve=>setTimeout(resolve,320));});
+    assert.equal(requests.at(-1)!.get('q'),'Obsession');
+    assert.ok(!requests.at(-1)!.has('cursor'));
+    assert.match(t.doc.querySelector('.fx-diary-list')!.textContent!,/Obsession/);
+  } finally { await t.close(); }
+});
+
+test('changing accounts aborts a pending diary page and cannot restore the first member’s private entries', async () => {
+  const t = await setupConnectedWatchlist();
+  const entry = diaryEntry({id:'private',movie:titles[0].raw,notes:'Private memory'});
+  let pending!: AbortSignal, finish!: () => void;
+  const first = {items:[entry],total:2,undated:2,nextCursor:'next'};
+  Object.assign(t.session.api, {
+    diary: async (owner:string, _preview:boolean, signal:AbortSignal, filters:{uid:string}, cursor?:string) => {
+      if (owner === 'second') {
+        assert.equal(filters.uid, 'second-uid');
+        assert.equal(cursor, undefined);
+        return {items:[],total:0,undated:0,nextCursor:null};
+      }
+      if (!cursor) return first;
+      pending = signal;
+      return new Promise(resolve => {finish = () => resolve({...first,items:[{...entry,id:'late'}],nextCursor:null});});
+    },
+  });
+  try {
+    await t.navigate('/app/diary');
+    await t.click('.fx-diary .fx-list-more button');
+    assert.ok(!pending.aborted);
+    t.session.user = {...t.session.user,id:'second',externalId:'second-uid'};
+    await t.render();
+    assert.ok(pending.aborted);
+    await act(async()=>finish());
+    assert.equal(t.doc.querySelector('.fx-diary-entry'),null);
+    assert.match(t.doc.body.textContent!,/Your first film night/);
+  } finally { await t.close(); }
+});
+
+test('Diary discards late or foreign pages, including calendar artwork, and accepts complete older owner responses', async () => {
+  let uid='fixture-uid';
+  const filters={uid,scope:'list',query:''};
+  const signal=new AbortController().signal;
+  let raw:unknown;
+  const api=new FlixieApi('https://example.invalid',()=>({uid,token:async()=>'fixture'}),async()=>Response.json(raw));
+  const row={id:'entry',userId:'alex',movie:{id:348,title:'Alien'},watchedAt:'2026-12-01'};
+  const page={userId:'alex',items:[row],total:1,undated:0,scope:'list',nextCursor:null};
+  const read=()=>api.diary('alex',false,signal,filters);
+  raw=[row]; assert.deepEqual(await read(),[diaryEntry(row)]);
+  await assert.rejects(api.diary('alex',false,signal,filters,'old'));
+  for(const bad of [[{...row,userId:'other'}],{...page,userId:'other'},{...page,items:[{...row,userId:'other'}]},
+    {...page,scope:'2026-12'},{...page,nextCursor:''},{...page,items:Array(25).fill(row)}]) {
+    raw=bad; await assert.rejects(read());
+  }
+  raw={userId:'other',month:'2026-12',days:[]};
+  await assert.rejects(api.diaryCalendar(uid,'alex','2026-12','',signal));
+  raw={userId:'alex',month:'2026-12',days:[{date:'2026-11-01',title:'Alien',count:1}]};
+  await assert.rejects(api.diaryCalendar(uid,'alex','2026-12','',signal));
+  const late=new FlixieApi('https://example.invalid',()=>({uid,token:async()=>'fixture'}),async()=>{uid='other';return Response.json(page);});
+  await assert.rejects(late.diary('alex',false,signal,filters),SessionChanged);
+  await assert.rejects(read(),SessionChanged);
+});
+
 test('Home and Watchlist share one detailed read across navigation, preserving watch-soon order and counts', async () => {
   const t = await setupConnectedWatchlist('/app');
   try {
