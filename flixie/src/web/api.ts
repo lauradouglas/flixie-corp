@@ -25,6 +25,7 @@ import {
   plan,
   person,
   type Person,
+  type Plan,
   review,
   text,
   watchlist,
@@ -33,6 +34,8 @@ import {
   type MediaKind,
   type JsonObject,
 } from "./models";
+export type PlanPage = {items: Plan[]; nextCursor: string | null};
+type PlanScope = 'upcoming' | 'active' | 'past' | 'cancelled';
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -625,11 +628,41 @@ export class FlixieApi {
       ),
     ).map(activity);
   }
-  async plans(signal?: AbortSignal) {
-    const raw = object(await this.request("/watch-plans", {
-      signal: signal && AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-    }));
-    return list(raw.plans).map(plan);
+  plans(signal?: AbortSignal, scope?: 'upcoming'): Promise<Plan[]>;
+  plans(signal: AbortSignal, scope: Exclude<PlanScope, 'upcoming'>, cursor?: string): Promise<PlanPage | Plan[]>;
+  async plans(signal?: AbortSignal, scope?: PlanScope, cursor?: string): Promise<PlanPage | Plan[]> {
+    const uid = this.identity()?.uid;
+    if (!uid) throw new SessionChanged();
+    const params = new URLSearchParams();
+    if (scope) params.set('scope', scope);
+    if (scope === 'upcoming') {
+      const now = new Date();
+      params.set('today', [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-'));
+    }
+    const items = new Map<string, Plan>();
+    const seen = new Set<string>();
+    // Active plans are ranked together. Only read older plans on demand.
+    // Older servers ignore scope, so exhaust their cursors before local filtering.
+    do {
+      this.assertIdentity(uid);
+      if (cursor) { params.set('cursor',cursor); seen.add(cursor); }
+      const raw = object(await this.request('/watch-plans' + (params.size ? '?' + params : ''), {
+        signal: signal && AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      }));
+      this.assertIdentity(uid);
+      if (!Array.isArray(raw.plans) || (raw.scope != null && raw.scope !== scope) ||
+        (raw.nextCursor != null && !text(raw.nextCursor))) throw Error('Invalid Watch Plan page.');
+      for (const row of raw.plans) {
+        const value = plan(row);
+        items.set(value.id, value);
+      }
+      cursor = text(raw.nextCursor) || undefined;
+      if (cursor && seen.has(cursor)) throw Error('Could not load the next Watch Plan page.');
+      if (scope && scope !== 'upcoming' && raw.scope === scope && (scope !== 'active' || !cursor)) {
+        return {items: [...items.values()], nextCursor: cursor ?? null};
+      }
+    } while (cursor);
+    return [...items.values()];
   }
   async createWatchPlan(uid: string, ownerId: string, input: PlanCreateInput) {
     this.assertIdentity(uid);

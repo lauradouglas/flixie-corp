@@ -226,7 +226,7 @@ export function HomePage({
   const diary = useMemberFeed(cache?.diary, user.id, signal => api.diary(user.id, true, signal));
   const shows = useMemberFeed(cache?.shows, user.id, signal => api.continued(user.id, signal));
   const friends = useMemberFeed(cache?.friends, user.id, signal => api.friends(user.id, 3, signal));
-  const planFeed = useMemberFeed(cache?.plans, user.id, signal => api.plans(signal), revision);
+  const planFeed = useMemberFeed(cache?.plans, user.id, signal => api.plans(signal, 'upcoming'), revision);
   // Keep the selected chart entry stable across library refreshes.
   const trending = useMemberFeed(cache?.trending, `${user.id}:${user.country}`, signal => api.trendingMovies(signal));
   const savedTitles = details.items;

@@ -1,5 +1,5 @@
 import {createContext} from 'react';
-import {ApiError, SessionChanged} from './api';
+import {ApiError, SessionChanged, type PlanPage} from './api';
 import {useLoad} from './hooks';
 import type {Activity, ContinuedShow, DiaryEntry, Film, Person, Plan} from './models';
 import type {FriendRequest} from './social';
@@ -30,6 +30,7 @@ export function createMemberCache() {
     shows: feed<ContinuedShow[]>(),
     friends: feed<Activity[]>(),
     plans: feed<Plan[]>(),
+    activePlans: feed<Plan[] | PlanPage>(),
     trending: feed<Film[]>(featuredFreshMs),
     selected: undefined as Film | undefined,
     ticket: feed<Film | null>(featuredFreshMs),
