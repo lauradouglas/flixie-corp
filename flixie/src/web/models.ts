@@ -60,7 +60,7 @@ export interface Activity {
   rating: number | null;
   createdAt: string;
 }
-export interface PublicReview {
+export interface TitleReview {
   id: string;
   person: Person;
   title: string;
@@ -226,11 +226,12 @@ export function activity(value: unknown): Activity {
     createdAt: text(row.createdAt),
   };
 }
-export function review(value: unknown): PublicReview {
+export function review(value: unknown): TitleReview {
   const row = object(value);
+  const { id, username, avatar, profileBadges } = object(row.user);
   return {
     id: text(row.id),
-    person: person(row.user),
+    person: person({ id, username, avatar, profileBadges }),
     title: text(row.title),
     body: text(row.body),
     containsSpoilers: row.containsSpoilers === true,

@@ -28,7 +28,7 @@ export function DeferredTitleSection({id, children}: {
   if (ready) return children;
   const photos = id === 'title-photos';
   return <section ref={placeholder} id={id} className={photos ? 'fx-title-section' : 'fx-title-reviews'}>
-    <h2>{photos ? 'Photos & artwork' : 'Around Flixie'}</h2>
-    <Loading layout={photos ? 'photos' : 'activity'} label={photos ? 'Loading photos…' : 'Loading public reviews…'}/>
+    <h2>{photos ? 'Photos & artwork' : 'Reviews'}</h2>
+    <Loading layout={photos ? 'photos' : 'activity'} label={photos ? 'Loading photos…' : 'Loading reviews…'}/>
   </section>;
 }

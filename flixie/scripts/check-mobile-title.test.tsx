@@ -31,7 +31,7 @@ async function setup(kind: 'movie' | 'show', guest = false, initialRating: numbe
   let favourite = false, saved = false, watched = false, rating = initialRating;
   const opens: Action[] = [], changes: string[] = [];
   const api = Object.assign(new FlixieApi('http://127.0.0.1:0', () => null, async () => { throw Error('Unexpected network'); }), {
-    title: async () => title, credits: async () => ({ cast: withGallery ? Array.from({length:12}, (_,index) => ({id:index+1,name:`Fictional performer ${index+1}`,portrait:'',character:`Complete character name ${index+1}`,order:index})) : [], directors: [{ id: 525, name: 'Christopher Nolan' }] }), publicReviews: async () => [], images: async () => withGallery ? Array.from({length:10}, (_,index) => ({id:`image-${index}`,path:index<8?'/landscape-still.jpg':'/portrait-poster.jpg',kind:index<8?'still':'poster',width:index<8?1280:1000,height:index<8?720:1500})) : [], titleFriends: async () => ({ friends: [], average: null, ratedCount: 0, watchedCount: 0, recommendedCount: 0 }), options: async () => ({ stream: [], rent: [], buy: [] }), savedProviders: async () => [], cinemaStatus: async () => ({}), detectedCountry: async () => 'GB',
+    title: async () => title, credits: async () => ({ cast: withGallery ? Array.from({length:12}, (_,index) => ({id:index+1,name:`Fictional performer ${index+1}`,portrait:'',character:`Complete character name ${index+1}`,order:index})) : [], directors: [{ id: 525, name: 'Christopher Nolan' }] }), titleReviews: async () => [], images: async () => withGallery ? Array.from({length:10}, (_,index) => ({id:`image-${index}`,path:index<8?'/landscape-still.jpg':'/portrait-poster.jpg',kind:index<8?'still':'poster',width:index<8?1280:1000,height:index<8?720:1500})) : [], titleFriends: async () => ({ friends: [], average: null, ratedCount: 0, watchedCount: 0, recommendedCount: 0 }), options: async () => ({ stream: [], rent: [], buy: [] }), savedProviders: async () => [], cinemaStatus: async () => ({}), detectedCountry: async () => 'GB',
     favouriteRanking: async () => favourite ? [{ film: title, rank: 1 }] : [], setFavourite: async () => { favourite = !favourite; changes.push('favourite'); return []; },
     seasons: async () => [{ id: 1, number: 1, name: 'Season 1', episodes: [{ id: 11, number: 1, season: 1, name: 'Pilot', date: '2012-06-24', still: '', runtime: 60, overview: 'Public episode description.', watched }] }],
     movieRating: async () => rating,
@@ -403,6 +403,64 @@ test('a show shares its title and season index, loads only the selected episodes
   } finally { await t.close(); }
 });
 
+for (const kind of ['movie', 'show'] as const) {
+  test(`${kind} reviews switch from the public preview to every member review and back on sign-out`, async () => {
+    const t = await setup(kind, true);
+    try {
+      const id = kind === 'movie' ? 1368337 : 76331;
+      const member = { uid: 'fixture-uid', token: async () => 'fixture-token' };
+      const user = account({ id: 'fixture', externalId: member.uid, username: 'Fixture' }, member.uid);
+      const calls: string[] = [];
+      const rows = Array.from({ length: kind === 'movie' ? 3 : 7 }, (_, index) => ({
+        id: 'review-' + index, title: 'Review ' + index, body: 'Fixture text ' + index,
+        containsSpoilers: index === 1, rating: 8, createdAt: new Date(2026, 11, index + 1).toISOString(),
+        user: { id: index ? 'alex' : 'kit', username: index ? 'Alex' : 'Kit',
+          profileBadges: [{ badge: 'OG_USER' }], firstName: 'Hidden fixture name' },
+      }));
+      const client = new FlixieApi('https://example.invalid', () => member, async (url, init) => {
+        const path = new URL(String(url)).pathname;
+        const auth = new Headers(init?.headers).get('authorization');
+        calls.push(path);
+        assert.equal(init?.cache, 'no-store');
+        if (path.startsWith('/guest/')) {
+          assert.equal(auth, null);
+          return Response.json(rows.slice(0, 1));
+        }
+        assert.equal(auth, 'Bearer fixture-token');
+        return Response.json(rows);
+      });
+      t.api.titleReviews = client.titleReviews.bind(client);
+      const render = (identity: { uid: string } | null, profile: typeof user | null, loading = false) =>
+        t.renderNode(createElement(runtime.SessionContext.Provider, {
+          value: { ...t.session, identity, user: profile, loading },
+        }, createElement(runtime.TitlePage, { id, kind, revision: 0, actions: {
+          saved: () => false, busyIds: new Set(), save: async () => {}, refresh() {}, open() {}, toast() {},
+        } })));
+      // The page must request reviews for the same title as its metadata.
+      t.api.title = async () => film({ id, title: kind === 'movie' ? 'The Odyssey' : 'Fixture show' }, kind);
+      const section = () => t.dom.window.document.querySelector('#title-reviews')!;
+      const guestPath = `/guest/titles/${kind}/${id}/reviews`;
+      await render(null, null);
+      assert.equal(section().querySelectorAll('article').length, 1);
+      await render(member, null, true);
+      assert.deepEqual(calls, [guestPath]);
+      await render(member, user);
+      assert.deepEqual(calls, [guestPath, `/users/${kind === 'movie' ? 'MOVIE' : 'SHOW'}/${id}/reviews`]);
+      assert.equal(section().querySelector('h2')?.textContent, `Reviews (${rows.length})`);
+      assert.equal(section().querySelectorAll('article').length, rows.length);
+      assert.equal(section().querySelector('h3')?.textContent, rows.at(-1)!.title);
+      assert.equal(section().querySelectorAll('[data-badges="OG_USER"]').length, rows.length);
+      assert.doesNotMatch(section().textContent!, /public review|Hidden fixture name|Review 1|Fixture text 1/i);
+      await t.click('.fx-reveal-review');
+      assert.match(section().textContent!, /Review 1.*Fixture text 1/s);
+      await render(null, null);
+      assert.equal(section().querySelectorAll('article').length, 1);
+      assert.doesNotMatch(section().textContent!, /Fixture text 1|Alex/);
+      assert.equal(calls.at(-1), guestPath);
+    } finally { await t.close(); }
+  });
+}
+
 test('show photos wait for scrolling and a reviews jump reveals only its target', async () => {
   const t = await setup('show', true);
   const observer = Object.getOwnPropertyDescriptor(globalThis, 'IntersectionObserver');
@@ -419,7 +477,7 @@ test('show photos wait for scrolling and a reviews jump reveals only its target'
     window.HTMLElement.prototype.scrollIntoView = () => {};
     Object.assign(t.api, {
       images: async () => { reads.push('photos'); return []; },
-      publicReviews: async () => { reads.push('reviews'); return []; },
+      titleReviews: async () => { reads.push('reviews'); return []; },
     });
     await t.render(349);
     assert.ok(window.document.querySelector('.fx-provider-overview[aria-busy=false]'));

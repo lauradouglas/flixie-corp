@@ -503,13 +503,15 @@ export class FlixieApi {
       );
     return friendOpinions(raw);
   }
-  async publicReviews(id: number, kind: MediaKind, signal?: AbortSignal) {
-    return list(
-      await this.request(`/guest/titles/${kind}/${id}/reviews`, {
-        public: !this.identity(),
-        signal,
-      }),
-    ).map(review);
+  async titleReviews(id: number, kind: MediaKind, viewerUid: string | null, signal?: AbortSignal) {
+    // The guest feed is a limited Around Flixie preview, even with a token.
+    if (viewerUid) this.assertIdentity(viewerUid);
+    const path = viewerUid
+      ? `/users/${kind.toUpperCase()}/${id}/reviews`
+      : `/guest/titles/${kind}/${id}/reviews`;
+    const rows = await this.request(path, { public: !viewerUid, signal });
+    if (!Array.isArray(rows)) throw new ApiError('Reviews could not be loaded. Please try again.');
+    return rows.map(review).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
   async search(query: string, signal?: AbortSignal) {
     const raw = object(
