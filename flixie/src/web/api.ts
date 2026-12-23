@@ -503,6 +503,13 @@ export class FlixieApi {
       );
     return friendOpinions(raw);
   }
+  async titleReviewCount(id: number, kind: MediaKind, viewerUid: string, signal?: AbortSignal) {
+    this.assertIdentity(viewerUid);
+    const path = `/${kind === 'movie' ? 'movies' : 'shows'}/${id}/friend-summary?includeReviewCount=true`;
+    const { reviewCount } = object(await this.request(path, { signal }));
+    return typeof reviewCount === 'number' && Number.isSafeInteger(reviewCount) && reviewCount >= 0
+      ? reviewCount : null;
+  }
   async titleReviews(id: number, kind: MediaKind, viewerUid: string | null, signal?: AbortSignal) {
     // The guest feed is a limited Around Flixie preview, even with a token.
     if (viewerUid) this.assertIdentity(viewerUid);
