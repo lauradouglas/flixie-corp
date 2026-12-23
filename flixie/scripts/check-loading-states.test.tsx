@@ -291,6 +291,61 @@ test('without a plan the featured movie comes from trending, follows saves and k
   } finally { await t.close(); }
 });
 
+test('Home swipes through trending films in both directions without consuming taps, vertical scrolls or pinches', async () => {
+  const t = await setup();
+  const user = account({id:'alex',externalId:'local-alex',username:'alex'}, 'local-alex');
+  const movies = ['Alien','Interstellar','Obsession'].map((title,i)=>film({id:i+1,title}));
+  const api = {
+    trendingMovies:async()=>movies, title:async(id:number)=>movies[id-1],
+    watchSoon:async()=>[], watchlistDetails:async()=>[], diary:async()=>[],
+    continued:async()=>[], friends:async()=>[], plans:async()=>[],
+  };
+  const opened: number[] = [];
+  const title = () => t.doc.querySelector('.fx-night-feature h2')?.textContent;
+  const swipe = async (dx:number,dy:number,mode:'normal'|'cancel'|'pinch'|'scroll'='normal') => {
+    const button = t.doc.querySelector('.fx-night-actions button')!;
+    const point = {identifier:1,clientX:180,clientY:320};
+    const send = (type:string,touches:typeof point[],changedTouches:typeof point[]) => {
+      const event = new t.dom.window.Event(type,{bubbles:true,cancelable:true});
+      button.dispatchEvent(Object.assign(event,{touches,changedTouches}));
+      return event.defaultPrevented;
+    };
+    let consumed = false;
+    await act(async()=>{
+      send('touchstart',[point],[point]);
+      if (mode==='cancel') send('touchcancel',[],[point]);
+      if (mode==='pinch') send('touchstart',[point,{...point,identifier:2}],[point]);
+      if (mode==='scroll') send('touchmove',[{...point,clientY:240}],[point]);
+      consumed=send('touchend',[],[{...point,clientX:180+dx,clientY:320+dy}]);
+    });
+    return consumed;
+  };
+  try {
+    await t.render(createElement(runtime.SessionContext.Provider,{value:{user,api}},createElement(runtime.HomePage,{
+      user,revision:0,library:{data:[],loading:false,error:'',retry(){}},
+      actions:{...actions,open:(action:{film:{id:number}})=>opened.push(action.film.id)},
+    })));
+    assert.equal(await swipe(4,2),false);
+    assert.equal(await swipe(-60,120),false);
+    assert.equal(await swipe(-150,-85,'scroll'),false);
+    assert.equal(await swipe(110,4,'cancel'),false);
+    assert.equal(await swipe(-100,4,'pinch'),false);
+    assert.equal(title(),'Alien');
+    assert.equal(await swipe(-110,8),true);
+    assert.equal(title(),'Interstellar');
+    assert.equal(t.doc.querySelector('.fx-night-choices [aria-pressed=true]')?.getAttribute('aria-label'),'Feature Interstellar');
+    assert.deepEqual(opened,[]);
+    await act(async()=>t.doc.querySelector<HTMLButtonElement>('.fx-night-actions button')!.click());
+    assert.deepEqual(opened,[2]);
+    await swipe(110,0);
+    assert.equal(title(),'Alien');
+    await swipe(110,0);
+    assert.equal(title(),'Obsession');
+    await swipe(-110,0);
+    assert.equal(title(),'Alien');
+  } finally { await t.close(); }
+});
+
 test('Home keeps the visible film and actions until the latest selection has decoded, including out-of-order loads', async () => {
   const t = await setup();
   const user = account({id:'alex',externalId:'local-alex',username:'alex'}, 'local-alex');
