@@ -42,7 +42,7 @@ function RefreshNote({feed,label,showSaved=true,savedDate=browseSnapshotDate}:{f
   return feed?.error?<div className="fx-discovery-refresh" role="status"><span>{label} could not be {showSaved?`refreshed. Showing saved selections from ${savedDate}.`:"loaded."}</span><button type="button" className="fx-text-button" onClick={feed.retry}>Try again</button></div>:null;
 }
 function ExploreGuide() {
-  const {items} = usePublishedPicks();
+  const {items} = usePublishedPicks({limit: 1});
   const [lead] = items;
   if (!lead) return null;
   return <>

@@ -75,7 +75,10 @@ const apiData={
  profileFriends:()=>people,friendRequests:()=>[{id:'fictional-request',from:people[1],to:me,status:'PENDING',createdAt:dates(-1)}],searchPeople:()=>people,
  pickerGroups:()=>[{id:'fictional-film-club',name:'The Friday Night Film Club',members:[me,...people]}],
  savedProviders:()=>providers.map(p=>({id:p.id,name:p.providerName})),providerChoices:()=>providers,
- inbox:()=>inboxPage({items:notices,unreadCount:notices.filter(n=>!n.read).length,nextCursor:null},me.id),
+ inbox:(_uid,_id,_cursor,_signal,mode)=>{
+   const unreadCount=notices.filter(n=>!n.read).length;
+   return mode==='count'?{unreadCount}:inboxPage({items:notices,unreadCount,nextCursor:null},me.id);
+ },
  setNotificationRead:(_,id,read)=>{const notice=notices.find(n=>n.id===id);if(!notice)throw Error('Unknown fictional notification');notice.read=read;window.responsiveFixture.mutations++;return {id,read};},
  readAllNotifications:()=>{notices.forEach(notice=>notice.read=true);window.responsiveFixture.mutations++;return {success:true};},
  userProfile:(id)=>profile(id),profileSection:()=>({items:movies.slice(0,3).map(f=>({id:'fictional-post-'+f.id,type:'movie_review',film:f,createdAt:dates(-1),rating:8,title:'A thoughtful film night',body:'A fictional review about the story, characters and why it is worth discussing with friends.',containsSpoilers:false})),nextCursor:null}),
@@ -103,8 +106,11 @@ const fixturePicks = params.has('guides') && published.posts.length === 1
     })] : published.posts;
 window.fetch=async(url,options={})=>{
  if(options.method&&!['GET','HEAD'].includes(options.method))throw Error('Account writes are disabled in this local fixture.');
- const path=new URL(String(url),location.origin).pathname;
- if(path==='/picks')return Response.json({items:fixturePicks,hasMore:false,page:1});
+ const {pathname:path,searchParams}=new URL(String(url),location.origin);
+ if(path==='/picks'){
+   const limit=Number(searchParams.get('limit'))||20;
+   return Response.json({items:fixturePicks.slice(0,limit),hasMore:fixturePicks.length>limit,page:1});
+ }
  if(path.startsWith('/picks/')){const post=published.posts.find(p=>p.slug===decodeURIComponent(path.slice(7)));return post?Response.json(post):new Response('{}',{status:404});}
  throw Error('Live network fetch is disabled in this local fixture: '+path);
 };

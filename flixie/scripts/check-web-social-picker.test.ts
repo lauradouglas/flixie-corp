@@ -74,6 +74,25 @@ test('inbox rejects another owner, drops closed/private payloads and ignores unt
  const plan=inboxPage({items:[notice({data:{simplePlanId:'plan-123'}})],unreadCount:1},'alex').items[0];assert.equal(plan.destination.href,'/app/plans?plan=plan-123');assert.deepEqual(parseRoute('/app/plans','?plan=plan-123'),{page:'plans',query:'',planId:'plan-123'});assert(!('planId'in parseRoute('/app/plans','?plan=//evil')));
  const native=inboxPage({items:[notice({type:'CHAT',data:{route:'https://evil.invalid'},link:null})],unreadCount:1},'alex').items[0];assert.equal(native.destination.native,true);assert.equal(native.destination.href,'/download');
 });
+test('the bell requests an owner-scoped count, validates it and accepts a full page from an older API',async()=>{
+ const signal=new AbortController().signal;
+ const calls:string[]=[];
+ let data:unknown={userId:'alex',unreadCount:7};
+ const api=new FlixieApi('https://example.invalid',()=>identity,async(url,init)=>{
+   calls.push(String(url));assert.equal(init?.signal,signal);return response(data);
+ });
+ const count=()=>api.inbox(identity.uid,'alex',null,signal,'count');
+ assert.deepEqual(await count(),{unreadCount:7});
+ assert.deepEqual(calls,['https://example.invalid/notifications/user/alex?page=true&countOnly=true']);
+ await assert.rejects(api.inbox('wrong','alex',null,signal,'count'),SessionChanged);
+ assert.equal(calls.length,1);
+ for(data of [{userId:'maya',unreadCount:1},{unreadCount:0},{userId:'alex',unreadCount:-1},{userId:'alex',unreadCount:1.5},{userId:'alex',unreadCount:'1'},{unreadCount:1,items:[notice({userId:'maya'})]}])
+   await assert.rejects(count());
+ data={items:[notice()],nextCursor:'next',unreadCount:1};
+ assert.deepEqual(await count(),inboxPage(data,'alex'));
+ data={userId:'alex',unreadCount:0};
+ await assert.rejects(api.inbox(identity.uid,'alex'));
+});
 test('inbox transport encodes cursor and read changes send only owned mutable fields',async()=>{
  const calls:any[]=[];const api=new FlixieApi('https://example.invalid',()=>identity,async(url,init)=>{calls.push({url:String(url),init});return response(init?.method==='POST'?String(url).endsWith('read-all')?{success:true}:{id:'notification',read:true}:{items:[notice()],unreadCount:1,nextCursor:null});});
  await api.inbox(identity.uid,'alex','opaque+/=');assert(calls[0].url.endsWith('?page=true&cursor=opaque%2B%2F%3D'));

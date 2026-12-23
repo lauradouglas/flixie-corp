@@ -60,8 +60,10 @@ test('signed-out Home shows the latest five published posts with article links a
   const originalFetch=globalThis.fetch;
   const posts=Array.from({length:6},(_,index)=>({...flixiePicks[0],slug:`fictional-published-pick-${index}`,title:`Published film guide ${index}`}));
   let available=posts, requests=0;
+  const queries: string[] = [];
   globalThis.fetch=async(input,init)=>{
     requests++;
+    queries.push(new URL(String(input)).search);
     assert.equal(new URL(String(input)).pathname,'/picks');
     assert.equal(init?.credentials,'omit');
     assert.equal(new Headers(init?.headers).has('Authorization'),false);
@@ -102,6 +104,10 @@ test('signed-out Home shows the latest five published posts with article links a
     available=posts;
     await act(async()=>root.render(<PicksHomeSection/>));
     assert.equal(dom.window.document.querySelectorAll('.fx-pick-card').length,5,'Signed-in Home shares the five-post carousel cap');
+    assert.deepEqual(queries, Array(6).fill('?page=1&summary=true&limit=5'));
+    await act(async()=>root.render(<PublicHomeContent member/>));
+    assert.equal(queries.at(-1), '?page=1&summary=true&limit=1');
+    assert.equal(dom.window.document.querySelector('.fx-explore-guide h2')?.textContent, posts[0].title);
   }finally{
     await act(async()=>root.unmount());
     globalThis.fetch=originalFetch;

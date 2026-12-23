@@ -87,6 +87,29 @@ test('person favourites use the native user-library contract and authenticated P
   assert.equal(calls.at(-2)?.init?.method, 'DELETE');
 });
 
+test('a targeted favourite check accepts only the requested person and owner without loading the library', async () => {
+  const calls: string[] = [];
+  const signal = new AbortController().signal;
+  const membership = {id: 'fictional-alex', personId: 204, favourite: true};
+  let data: unknown = membership;
+  const api = new FlixieApi('https://example.invalid', () => identity, async (url, init) => {
+    calls.push(String(url));
+    assert.equal(init?.signal, signal);
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer fictional-token');
+    return reply(data);
+  });
+  const read = (id = 204) => api.favouritePeople(identity.uid, membership.id, signal, id);
+  assert.deepEqual(await read(), [{id: 204}]);
+  data = {...membership, favourite: false};
+  assert.deepEqual(await read(), []);
+  for (const wrong of [{id:'fictional-maya'}, {personId:525}, {favourite:'false'}, {favourite:null}]) {
+    data = {...membership, ...wrong};
+    await assert.rejects(read());
+  }
+  await assert.rejects(read(-1));
+  assert.deepEqual(calls, Array(6).fill('https://example.invalid/profiles/me?favouritePersonId=204'));
+});
+
 test('person membership checks a complete list only if the capped profile cannot answer or the route is missing', async () => {
   const paths: string[] = [];
   let status = 200;
@@ -163,8 +186,9 @@ async function setup(guest = false) {
     if (path.pathname === '/people/204') return reply(kate);
     if (path.pathname.endsWith('/credits')) return reply({ allCredits: [], crewCredits: [], knownForCredits: [] });
     if (path.pathname === '/profiles/me') {
+      assert.equal(path.search, '?favouritePersonId=204');
       reads.push(path.pathname);
-      return reply({id:'fictional-alex', relationship:'self', detailsVisible:true, favouritePeople:saved ? [kate] : []});
+      return reply({id:'fictional-alex', personId:204, favourite:saved});
     }
     if (path.pathname === '/users/fictional-alex') throw Error('Unexpected full library read');
     writes++;
