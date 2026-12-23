@@ -158,7 +158,7 @@ test('changing cinema country clears old results, ignores a late earlier country
   });
   const session={api,user:null,identity:null,loading:false,error:'',local:false} as Session;
   const saves:number[]=[];
-  const actions:PageActions={open:()=>{},save:async f=>{saves.push(f.id);},saved:()=>false,busyIds:new Set(),refresh:()=>{},toast:()=>{}};
+  const actions:PageActions={open:()=>{},save:async f=>{saves.push(f.id);},saved:()=>false,busyIds:new Set(),toast:()=>{}};
   const {createRoot}=await import('react-dom/client');const root=createRoot(dom.window.document.getElementById('test')!);
   try{
     await act(async()=>{root.render(<SessionContext.Provider value={session}><PublicHomePage actions={actions}/></SessionContext.Provider>);});
@@ -184,7 +184,7 @@ async function countryPage(transport:(url:string)=>Promise<Response>,run:(page:{
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,Event:dom.window.Event,localStorage:dom.window.localStorage,sessionStorage:dom.window.sessionStorage,IS_REACT_ACT_ENVIRONMENT:true});
   if(stored)dom.window.localStorage.setItem('flixie-cinema-country',stored);
   const api=new FlixieApi('https://example.invalid',()=>{throw Error('Discovery must not read identity');},url=>transport(String(url)));
-  const actions:PageActions={open:()=>{},save:async()=>{},saved:()=>false,busyIds:new Set(),refresh:()=>{},toast:()=>{}};
+  const actions:PageActions={open:()=>{},save:async()=>{},saved:()=>false,busyIds:new Set(),toast:()=>{}};
   const {createRoot}=await import('react-dom/client');const root=createRoot(dom.window.document.getElementById('country-test')!);
   const base={api,user:null,identity:null,loading:false,error:'',local:false} as Session;
   const render=async(value:Partial<Session>)=>{await act(async()=>root.render(<SessionContext.Provider value={{...base,...value}}><PublicHomePage actions={actions}/></SessionContext.Provider>));};

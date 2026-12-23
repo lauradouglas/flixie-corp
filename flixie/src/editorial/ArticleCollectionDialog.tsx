@@ -13,7 +13,7 @@ import { ArticleSelection, articleFilmKey } from './articleSelection';
 
 export function ArticleCollectionDialog({ slug, title, films, library, personal, ready, onClose, onSaved }: {
   slug: string; title: string; films: Film[]; library: Film[]; personal?: PickReaderDetails;
-  ready: boolean; onClose: () => void; onSaved: () => void;
+  ready: boolean; onClose: () => void; onSaved: (saved: Film[], logged: boolean) => void;
 }) {
   const { user, identity, loading, api } = useSession();
   const owner = user ? `${identity?.uid ?? user.externalId}:${user.id}` : null;
@@ -47,7 +47,18 @@ export function ArticleCollectionDialog({ slug, title, films, library, personal,
         saved: new Set(library.map(articleFilmKey)), watched: new Set(Object.keys(movieWatches)) });
     } catch (failure) {
       if (active.current && current.current === actor) setError(errorMessage(failure));
-    } finally { submitting.current = false; if (active.current) { if (current.current === actor) onSaved(); setBusy(false); } }
+    } finally {
+      submitting.current = false;
+      if (active.current) {
+        if (current.current === actor) {
+          // A later failure does not undo earlier confirmed saves in this batch.
+          const completed = new Set(selection.getSnapshot().rows.filter(row => row.done).map(row => row.key));
+          const added = new Set(remaining.filter(row => row.choice === 'watchlist' && completed.has(row.key)).map(row => row.key));
+          onSaved(films.filter(film => added.has(articleFilmKey(film))), remaining.some(row => row.choice === 'watched'));
+        }
+        setBusy(false);
+      }
+    }
   }
   if (draft.owner && draft.owner !== owner) return <Sheet title="Account changed" onClose={onClose} presentation="modal">
     <p>Choose the films again for your current account.</p>

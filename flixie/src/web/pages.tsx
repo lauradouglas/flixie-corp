@@ -7,12 +7,13 @@ import { CastSection, FriendsSection, PhotosSection } from "./TitleSections";
 import { ProviderOverview } from "./ProviderOverview";
 import { DiaryRow, DiaryViews } from "./Diary";
 import { homeSavedFilms, homeWatchlistPreview } from "./homeSelection";
-import { mergeWatchlistDetails } from './watchlistSelection';
+import { useWatchlistItems, type WatchlistLibrary } from './useWatchlistLibrary';
+import { HomeCache, useHomeFeed } from './useHomeFeed';
 import TitleFavourite from './TitleFavourite';
 import CommunityRating from './CommunityRating';
 import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './TitlePresentation';
 import './community-rating.css';
-import { DeferredTitleSection } from './DeferredTitleSection';
+import { DeferredTitleSection, useTitleSection } from './DeferredTitleSection';
 import ShowSeasons from './ShowEpisodesSection';
 import { useContext, useEffect, useRef, useState } from "react";
 import {
@@ -79,7 +80,7 @@ export interface PageActions {
   save: (film: Film, enabled: boolean) => Promise<void>;
   saved: (film: Film) => boolean;
   busyIds: Set<string>;
-  refresh: () => void;
+  episodeChanged?: (showId: number) => void;
   toast: (message: string) => void;
 }
 export function Shelf({
@@ -142,7 +143,9 @@ export function ContinueCard({
   show,
   actions,
   owner,
+  onMarked,
 }: {
+  onMarked: () => void;
   show: ContinuedShow;
   actions: PageActions;
   owner: string;
@@ -150,32 +153,19 @@ export function ContinueCard({
   const { api } = useSession();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const detail = useLoad(`next:${owner}:${show.showId}:${show.watched}`, () =>
-    api.showProgress(owner, show.showId),
-  );
-  const episodes = list(detail.data?.seasons)
-    .flatMap((s) => list(object(s).episodes))
-    .map(object)
-    .filter((e) => (number(e.seasonNumber) ?? 0) > 0)
-    .sort(
-      (a, b) =>
-        (number(a.seasonNumber) ?? 0) - (number(b.seasonNumber) ?? 0) ||
-        (number(a.episodeNumber) ?? 0) - (number(b.episodeNumber) ?? 0),
-    );
-  const first = episodes.find((e) => object(e.userState).watched !== true);
-  const airDate = text(first?.airDate).slice(0, 10),
-    today = new Date().toLocaleDateString("en-CA");
-  const next =
-    first && /^\d{4}-\d{2}-\d{2}$/.test(airDate) && airDate <= today
-      ? first
-      : null;
+  const [marked, setMarked] = useState<number>();
+  const now = new Date();
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  const next = show.next && show.next.airDate <= today && show.next.id !== marked ? show.next : null;
   async function mark() {
     if (!next || busy) return;
     setBusy(true);
     setError("");
     try {
-      await api.markEpisode(owner, show.showId, number(next.id)!);
-      actions.refresh();
+      await api.markEpisode(owner, show.showId, next.id);
+      setMarked(next.id);
+      actions.episodeChanged?.(show.showId);
+      onMarked();
       actions.toast("Episode marked watched");
     } catch (e) {
       setError(errorMessage(e));
@@ -220,26 +210,25 @@ export function HomePage({
   library,
   actions,
   revision,
+  libraryRevision = 0,
 }: {
+  libraryRevision?: number;
   user: Account;
-  library: Resource<Film[]>;
+  library: WatchlistLibrary;
   actions: PageActions;
   revision: number;
 }) {
   const { api } = useSession();
-  // Each section can settle and recover without waiting for unrelated feeds.
-  // Owner-scoped keys still discard responses from a previous account.
-  const key = `${user.id}:${revision}`;
-  const soon = useLoad(`home-soon:${key}`, () => api.watchSoon());
-  const details = useLoad(`home-details:${key}`, signal =>
-    api.watchlistDetails(user.externalId, user.id, AbortSignal.any([signal, AbortSignal.timeout(15000)])));
-  const diary = useLoad(`home-diary:${key}`, () => api.diary(user.id, true));
-  const shows = useLoad(`home-shows:${key}`, () => api.continued(user.id));
-  const friends = useLoad(`home-friends:${key}`, () => api.friends(user.id));
-  const planFeed = useLoad(`home-plans:${key}`, () => api.plans());
+  const cache = useContext(HomeCache);
+  const soon = useHomeFeed(cache?.soon, user.id, () => api.watchSoon());
+  const details = useWatchlistItems(library, user, libraryRevision);
+  const diary = useHomeFeed(cache?.diary, user.id, () => api.diary(user.id, true));
+  const shows = useHomeFeed(cache?.shows, user.id, signal => api.continued(user.id, signal));
+  const friends = useHomeFeed(cache?.friends, user.id, signal => api.friends(user.id, 3, signal));
+  const planFeed = useHomeFeed(cache?.plans, user.id, () => api.plans(), revision);
   // Keep the selected chart entry stable across library refreshes.
-  const trending = useLoad(`home-trending:${user.id}`, signal => api.trendingMovies(signal));
-  const savedTitles = mergeWatchlistDetails(library.data ?? [], details.data ?? []);
+  const trending = useHomeFeed(cache?.trending, `${user.id}:${user.country}`, signal => api.trendingMovies(signal));
+  const savedTitles = details.items;
   const next = homePlan(planFeed.data ?? [], user.id);
   const savedMovies = new Map(savedTitles.filter(f => f.kind === 'movie').map(f => [f.id, f]));
   const marked = (soon.data ?? []).filter(f => f.kind === 'movie' && savedMovies.has(f.id))
@@ -345,6 +334,8 @@ export function HomePage({
             <h2>Continue watching</h2>
             {shows.data?.[0] ? (
               <ContinueCard
+                key={shows.data[0].showId}
+                onMarked={shows.retry}
                 show={shows.data[0]}
                 actions={actions}
                 owner={user.id}
@@ -554,6 +545,7 @@ export function TitlePage({
     return () => { active = false; };
   }, []);
   const title = result.data ?? (snapshot ? film(snapshot, kind) : undefined);
+  const reviews = useTitleReviews(id, kind, revision, Boolean(title));
   // A missing API title renders as "Untitled". Keep the event ID-only in that case.
   const publicTitle = title?.kind === kind && title.id === id
     ? text(title.raw.title, text(title.raw.name)) : undefined;
@@ -602,7 +594,7 @@ export function TitlePage({
                 <span className="fx-title-desktop-label">{checking ? 'Watchlist' : retryWatchlist ? 'Retry watchlist' : inWatchlist ? "In watchlist" : "Save to watchlist"}</span>
                 <span className="fx-title-mobile-label">{retryWatchlist ? 'Retry' : 'Watchlist'}</span>
               </button>
-              <TitleFavourite key={`${user?.externalId ?? 'guest'}:${kind}:${id}`} film={f} actions={actions} revision={revision} />
+              <TitleFavourite key={`${user?.externalId ?? 'guest'}:${kind}:${id}`} film={f} actions={actions} />
               <button
                 className="fx-button fx-title-secondary fx-title-share"
                 aria-label={`Share ${f.title}`}
@@ -667,7 +659,7 @@ export function TitlePage({
         <a href="#title-friends">Friends</a>
         <a href="#title-cast">Cast</a>
         <a href="#title-photos">Photos</a>
-        <a href="#title-reviews">Reviews</a>
+        <a href="#title-reviews" ref={reviews.tab}>Reviews{reviews.count != null && ` (${reviews.count})`}</a>
       </nav>
       <div className="fx-cinematic-content">
       <div className="fx-cinematic-watch">
@@ -679,8 +671,8 @@ export function TitlePage({
       <div className="fx-cinematic-main">
       {kind === 'show' && (waiting || result.loading
         ? <section id="title-episodes"><Loading layout="episodes" label="Loading seasons and episodes…"/></section>
-        : <ShowSeasons id={id} initialIndex={result.data?.raw} previewCount={2} revision={revision}
-            onChange={actions.refresh} onSignIn={() => actions.open({type:'login'})} />)}
+        : <ShowSeasons id={id} initialIndex={result.data?.raw} previewCount={2}
+            onChange={() => actions.episodeChanged?.(id)} onSignIn={() => actions.open({type:'login'})} />)}
       {kind === "movie" && titleFriends}
       <CastSection
         key={`cast:${kind}:${id}`}
@@ -697,9 +689,7 @@ export function TitlePage({
       </div>
       <div className="fx-detail-bottom fx-cinematic-community">
         {kind === "show" && titleFriends}
-        <DeferredTitleSection key={`reviews:${kind}:${id}`} id="title-reviews">
-          <TitleReviews film={f} actions={actions} revision={revision}/>
-        </DeferredTitleSection>
+        <TitleReviews film={f} actions={actions} reviews={reviews}/>
         {!user && (
           <aside className="fx-guest-friends">
             <img src="/web/pip-hoodie.png" alt="Pip" />
@@ -747,19 +737,31 @@ export function TitlePage({
   );
 }
 
-function TitleReviews({film: f, actions, revision}: {film: Film; actions: PageActions; revision: number}) {
+function useTitleReviews(id: number, kind: Film['kind'], revision: number, enabled: boolean) {
   const {api, identity, user, loading: restoring} = useSession();
-  const {kind, id} = f;
   const viewerUid = user && identity?.uid === user.externalId ? user.externalId : null;
   const waiting = restoring && !viewerUid;
-  const scope = viewerUid ? `member:${viewerUid}` : waiting ? 'pending' : 'guest';
-  const reviews = useLoad(`reviews:${scope}:${kind}:${id}:${revision}`,
-    signal => waiting ? Promise.resolve(undefined) : api.titleReviews(id, kind, viewerUid, signal));
+  const scope = `${kind}:${id}:${viewerUid ? 'member:' + viewerUid : waiting ? 'pending' : 'guest'}`;
+  const tab = useRef<HTMLAnchorElement>(null);
+  // Guests have only a bounded preview. Load it once as the link comes into view.
+  const {placeholder, ready} = useTitleSection('title-reviews', scope, enabled && !waiting, viewerUid ? undefined : tab);
+  const summary = useLoad(`review-count:${scope}:${revision}`, signal =>
+    viewerUid && !ready && typeof IntersectionObserver !== 'undefined'
+      ? api.titleReviewCount(id, kind, viewerUid, signal) : Promise.resolve(null));
+  const reviews = useLoad(`reviews:${scope}:${revision}:${ready}`, signal =>
+    ready ? api.titleReviews(id, kind, viewerUid, signal) : Promise.resolve(undefined));
+  // Prefer the actual list if a review arrived after the initial count.
+  const count = reviews.data?.length ?? summary.data;
   const heading = viewerUid || waiting ? 'Reviews' : 'Public reviews';
+  return {...reviews, loading: !ready || reviews.loading, heading, count, tab, placeholder, viewerUid};
+}
+
+function TitleReviews({film: f, actions, reviews}: {film: Film; actions: PageActions; reviews: ReturnType<typeof useTitleReviews>}) {
+  const {user} = useSession();
   return (
-    <section id="title-reviews" className="fx-title-reviews">
-      <h2>{heading}{viewerUid && reviews.data && ` (${reviews.data.length})`}</h2>
-      {waiting || reviews.loading ? (
+    <section id="title-reviews" ref={reviews.placeholder} className="fx-title-reviews">
+      <h2>{reviews.heading}{reviews.count != null && ` (${reviews.count})`}</h2>
+      {reviews.loading ? (
         <Loading layout="activity" label="Loading reviews…"/>
       ) : reviews.error ? (
         <ErrorState message={reviews.error} retry={reviews.retry} />
@@ -767,8 +769,8 @@ function TitleReviews({film: f, actions, revision}: {film: Film; actions: PageAc
         reviews.data.map((r) => <ReviewCard key={r.id} review={r} />)
       ) : (
         <>
-          <p className="fx-muted fx-rail-copy">{viewerUid ? 'No reviews yet.' : 'No public reviews yet.'}</p>
-          {kind === "movie" && <button type="button" className="fx-text-button fx-write-review" onClick={() => actions.open(user ? {type:"log",film:f} : {type:"login"})}>Write a review<ArrowRight size={16} aria-hidden="true"/></button>}
+          <p className="fx-muted fx-rail-copy">{reviews.viewerUid ? 'No reviews yet.' : 'No public reviews yet.'}</p>
+          {f.kind === "movie" && <button type="button" className="fx-text-button fx-write-review" onClick={() => actions.open(user ? {type:"log",film:f} : {type:"login"})}>Write a review<ArrowRight size={16} aria-hidden="true"/></button>}
         </>
       )}
     </section>

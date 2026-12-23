@@ -2,18 +2,18 @@ import {useEffect, useId, useState, type ChangeEvent} from 'react';
 import {Search, Shuffle, SlidersHorizontal, X} from 'lucide-react';
 import {useSession} from './auth';
 import {Empty, ErrorState, FilmCard, Loading} from './components';
-import {useLoad} from './hooks';
-import type {Film} from './models';
+import {useWatchlistItems, type WatchlistLibrary} from './useWatchlistLibrary';
 import type {PageActions} from './pages';
-import {defaultWatchlistFilters, mergeWatchlistDetails, selectWatchlist, watchlistFilterCount, watchlistOptions, watchlistSorts, type WatchlistFilters} from './watchlistSelection';
+import {defaultWatchlistFilters, selectWatchlist, watchlistFilterCount, watchlistOptions, watchlistSorts, type WatchlistFilters} from './watchlistSelection';
 import './watchlist.css';
 import WatchedPage from './Watched';
 import {navigate} from './routing';
 
 interface Props {
-  library: {data?: Film[]; loading: boolean; error: string; retry: () => void};
+  library: WatchlistLibrary;
   actions: PageActions;
   revision?: number;
+  historyRevision?: number;
   showWatched?: boolean;
 }
 export default function WatchlistPage(props: Props) {
@@ -23,6 +23,10 @@ export default function WatchlistPage(props: Props) {
 function WatchlistContent(props: Props) {
   const [watched, setWatched] = useState(props.showWatched ?? new URLSearchParams(window.location.search).get('view') === 'watched');
   const [historyMounted, setHistoryMounted] = useState(watched);
+  // Keep the user's filters mounted, but defer any invalidation until they return.
+  const historyRevision = props.historyRevision ?? props.revision ?? 0;
+  const [lastVisible, setLastVisible] = useState(historyRevision);
+  useEffect(() => { if (watched) setLastVisible(historyRevision); }, [watched, historyRevision]);
   useEffect(() => {if (props.showWatched !== undefined) setWatched(props.showWatched);}, [props.showWatched]);
   function changeView(value: boolean) {
     setWatched(value);
@@ -40,21 +44,19 @@ function WatchlistContent(props: Props) {
       </button>}
     </div>
     <div className="fx-library-view" hidden={watched}><SavedWatchlist {...props}/></div>
-    {(historyMounted || watched) && <div className="fx-library-view" hidden={!watched}><WatchedPage actions={props.actions} revision={props.revision ?? 0}/></div>}
+    {(historyMounted || watched) && <div className="fx-library-view" hidden={!watched}><WatchedPage actions={props.actions} revision={watched ? historyRevision : lastVisible}/></div>}
   </section>;
 }
 function SavedWatchlist({library, actions, revision = 0}: Props) {
-  const {api, user} = useSession();
+  const {user} = useSession();
   const [filters, setFilters] = useState<WatchlistFilters>(defaultWatchlistFilters);
   const [expanded, setExpanded] = useState(false);
   const filterId = useId();
-  const details = useLoad(`watchlist-details:${user?.externalId}:${user?.id}:${revision}`,
-    signal => user ? api.watchlistDetails(user.externalId, user.id, signal) : Promise.resolve(null));
-  const items = mergeWatchlistDetails(library.data ?? [], details.data ?? []);
+  const details = useWatchlistItems(library, user, revision);
+  const {items, ready} = details;
   const selected = selectWatchlist(items, filters), options = watchlistOptions(items);
   const count = watchlistFilterCount(filters);
   const hasFilters = count > 0 || Boolean(filters.query) || filters.media !== 'all' || filters.sort !== 'recent';
-  const ready = details.data != null;
   function change<K extends keyof WatchlistFilters>(key: K) {
     return (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setFilters(value => ({...value, [key]: event.target.value}));
   }

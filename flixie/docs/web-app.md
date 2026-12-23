@@ -57,7 +57,7 @@ The first expanded sitemap was submitted successfully to the existing `https://w
 
 Signed-in film and show pages load the same reviews as the app through `GET /users/MOVIE/:id/reviews` or `GET /users/SHOW/:id/reviews`. The server excludes deactivated accounts and blocks in either direction. The page counts each review, including separate watches by one person, and shows the newest first. Guests see up to six public reviews through `GET /guest/titles/:kind/:id/reviews`. Both views preserve avatar badges and hide spoiler titles and text until revealed.
 
-The browser requests movie metadata with `includeReviews=false`. Reviews load separately on scroll or a jump to Reviews. The member request requires a matching profile and sign-in identity, bypasses the catalogue cache and clears on account change. A failed member request offers a retry.
+The browser requests movie metadata with `includeReviews=false`. A signed-in visitor sees the Reviews link count from `friend-summary?includeReviewCount=true` before the full list loads on scroll or a jump to Reviews. A missing count leaves the label unnumbered until the list arrives. Guests load the bounded preview once as the link approaches the viewport. The list length supplies the number on both the link and heading once available. The member request requires a matching profile and sign-in identity, bypasses the catalogue cache and clears on account change. A failed member request offers a retry.
 
 Account IDs come from the Firebase token-owner profile, not URL input. API requests refresh an expired token once, discard responses after account switches, and never retry a network-failed diary mutation automatically. Cached component data is scoped to the current account. Private notes are rendered only in the owner diary. Public static output includes no reviews, credentials, friends or user profiles.
 
@@ -831,6 +831,25 @@ accounts in `output/playwright/personal-rating-preview.html`; no database seed
 or real rating write is involved. Implemented locally on
 `codex/show-personal-title-rating`, based on website `d97e373`; publication is
 not part of this request.
+
+## Shared watchlist reads — 23 December 2026
+
+For [issue #26](https://github.com/lauradouglas/flixie-corp/issues/26), Home
+and Watchlist use the same account-scoped response for membership, the total,
+dates and filters. A fresh visit to either page makes one detailed watchlist
+request. Watch Soon still supplies priorities separately. Starting on a page
+that only needs membership makes a basic request. Visiting Home or Watchlist
+then enriches that membership once. The shell discards the snapshot when the
+account changes or the library is refreshed.
+
+When details fail, the basic read keeps the saved titles usable. A retry can
+restore release dates and filters. The Picks index skips membership unless a
+pending save needs it. An article still reads the watchlist once. Confirmed
+saves and removals update its state locally, including watchlist-only collection
+saves. Logging a watch can change membership, so that flow still refreshes it.
+
+Run the connected navigation and update checks with
+`node --import tsx --test scripts/check-watchlist.test.tsx scripts/check-picks-actions.test.tsx scripts/check-picks-session.test.tsx scripts/check-article-signup-ui.test.tsx`.
 
 ## Wider watchlist, search and filters — 28 November 2026
 

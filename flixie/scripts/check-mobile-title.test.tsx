@@ -32,7 +32,7 @@ async function setup(kind: 'movie' | 'show', guest = false, initialRating: numbe
   const opens: Action[] = [], changes: string[] = [];
   const api = Object.assign(new FlixieApi('http://127.0.0.1:0', () => null, async () => { throw Error('Unexpected network'); }), {
     title: async () => title, credits: async () => ({ cast: withGallery ? Array.from({length:12}, (_,index) => ({id:index+1,name:`Fictional performer ${index+1}`,portrait:'',character:`Complete character name ${index+1}`,order:index})) : [], directors: [{ id: 525, name: 'Christopher Nolan' }] }), titleReviews: async () => [], images: async () => withGallery ? Array.from({length:10}, (_,index) => ({id:`image-${index}`,path:index<8?'/landscape-still.jpg':'/portrait-poster.jpg',kind:index<8?'still':'poster',width:index<8?1280:1000,height:index<8?720:1500})) : [], titleFriends: async () => ({ friends: [], average: null, ratedCount: 0, watchedCount: 0, recommendedCount: 0 }), options: async () => ({ stream: [], rent: [], buy: [] }), savedProviders: async () => [], cinemaStatus: async () => ({}), detectedCountry: async () => 'GB',
-    favouriteRanking: async () => favourite ? [{ film: title, rank: 1 }] : [], setFavourite: async () => { favourite = !favourite; changes.push('favourite'); return []; },
+    favouriteRanking: async () => favourite ? [{ film: title, rank: 1 }] : [], setFavourite: async () => { favourite = !favourite; changes.push('favourite'); return favourite ? [{film:title,rank:1}] : []; },
     seasons: async () => [{ id: 1, number: 1, name: 'Season 1', episodes: [{ id: 11, number: 1, season: 1, name: 'Pilot', date: '2012-06-24', still: '', runtime: 60, overview: 'Public episode description.', watched }] }],
     movieRating: async () => rating,
     showRating: async () => ({rating,recommendation:'neutral' as const}), rateShow: async (_uid: string, _owner: string, _show: number, value: number, _recommendation: 'recommend' | 'neutral' | 'avoid') => { rating = value; changes.push('show-rating'); },
@@ -439,14 +439,18 @@ for (const kind of ['movie', 'show'] as const) {
       // The page must request reviews for the same title as its metadata.
       t.api.title = async () => film({ id, title: kind === 'movie' ? 'The Odyssey' : 'Fixture show' }, kind);
       const section = () => t.dom.window.document.querySelector('#title-reviews')!;
+      const tab = () => t.dom.window.document.querySelector('a[href="#title-reviews"]')!.textContent;
       const guestPath = `/guest/titles/${kind}/${id}/reviews`;
       await render(null, null);
       assert.equal(section().querySelectorAll('article').length, 1);
+      assert.equal(tab(), 'Reviews (1)');
       await render(member, null, true);
+      assert.equal(tab(), 'Reviews');
       assert.deepEqual(calls, [guestPath]);
       await render(member, user);
       assert.deepEqual(calls, [guestPath, `/users/${kind === 'movie' ? 'MOVIE' : 'SHOW'}/${id}/reviews`]);
       assert.equal(section().querySelector('h2')?.textContent, `Reviews (${rows.length})`);
+      assert.equal(tab(), `Reviews (${rows.length})`);
       assert.equal(section().querySelectorAll('article').length, rows.length);
       assert.equal(section().querySelector('h3')?.textContent, rows.at(-1)!.title);
       assert.equal(section().querySelectorAll('[data-badges="OG_USER"]').length, rows.length);
@@ -456,10 +460,56 @@ for (const kind of ['movie', 'show'] as const) {
       await render(null, null);
       assert.equal(section().querySelectorAll('article').length, 1);
       assert.doesNotMatch(section().textContent!, /Fixture text 1|Alex/);
+      assert.equal(tab(), 'Reviews (1)');
       assert.equal(calls.at(-1), guestPath);
     } finally { await t.close(); }
   });
 }
+
+test('members see the title count before opening Reviews, then the live list takes precedence', async () => {
+  const t = await setup('movie', true);
+  const observer = Object.getOwnPropertyDescriptor(globalThis, 'IntersectionObserver');
+  const {window} = t.dom;
+  try {
+    Object.assign(globalThis, {IntersectionObserver: class { observe() {} disconnect() {} }});
+    window.HTMLElement.prototype.scrollIntoView = () => {};
+    const member = {uid: 'fixture-uid', token: async () => 'local'};
+    Object.assign(t.session, {identity: member, user: account({id:'owner',externalId:member.uid}, member.uid)});
+    const paths: string[] = [];
+    const client = new FlixieApi('https://example.invalid', () => member, async (url, init) => {
+      const {pathname, search} = new URL(String(url));
+      paths.push(pathname + search);
+      assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer local');
+      assert.equal(init?.cache, 'no-store');
+      if (pathname.endsWith('/reviews')) return Response.json([{id:'latest',user:{id:'reader'},body:'New review'}]);
+      if (pathname.includes('/349/')) return Response.json({reviewCount: 0});
+      if (pathname.includes('/350/')) return Response.json({});
+      return Response.json({reviewCount: 3});
+    });
+    Object.assign(t.api, {titleReviewCount: client.titleReviewCount.bind(client), titleReviews: client.titleReviews.bind(client),
+      title: async (id:number,kind:'movie'|'show') => film({id,title:'Fixture'},kind)});
+    const tab = () => window.document.querySelector('a[href="#title-reviews"]')!.textContent;
+    await t.render(1368337);
+    assert.equal(tab(), 'Reviews (3)');
+    await t.render(349, 'show');
+    assert.equal(tab(), 'Reviews (0)');
+    await t.render(350);
+    assert.equal(tab(), 'Reviews');
+    assert.deepEqual(paths, ['/movies/1368337/friend-summary?includeReviewCount=true',
+      '/shows/349/friend-summary?includeReviewCount=true','/movies/350/friend-summary?includeReviewCount=true']);
+    await act(async () => {
+      window.history.replaceState(null, '', '#title-reviews');
+      window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    });
+    assert.equal(paths.at(-1), '/users/MOVIE/350/reviews');
+    assert.equal(tab(), 'Reviews (1)');
+    assert.match(window.document.querySelector('#title-reviews')!.textContent!, /New review/);
+  } finally {
+    if (observer) Object.defineProperty(globalThis, 'IntersectionObserver', observer);
+    else Reflect.deleteProperty(globalThis, 'IntersectionObserver');
+    await t.close();
+  }
+});
 
 test('show photos wait for scrolling and a reviews jump reveals only its target', async () => {
   const t = await setup('show', true);

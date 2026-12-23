@@ -202,7 +202,11 @@
   .flixie-web .fx-cinematic-title .fx-rating-number small { font-size: 1.5rem; }
   .flixie-web .fx-cinematic-title .fx-rating-main > div + div { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
   .flixie-web .fx-cinematic-title .fx-title-feedback { grid-area: feedback; }
-  .flixie-web .fx-cinematic-section-links { margin-block: 0; }
+  .flixie-web:has(.fx-title-view) .fx-cinematic-section-links {
+    margin-block: 0;
+    flex-wrap: wrap;
+    gap: 0 clamp(.75rem, 4vw, 1.25rem);
+  }
 }
 
 @container (max-width: 22rem) {

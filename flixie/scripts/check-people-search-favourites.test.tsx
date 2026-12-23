@@ -87,6 +87,28 @@ test('person favourites use the native user-library contract and authenticated P
   assert.equal(calls.at(-2)?.init?.method, 'DELETE');
 });
 
+test('person membership checks a complete list only if the capped profile cannot answer or the route is missing', async () => {
+  const paths: string[] = [];
+  let status = 200;
+  const api = new FlixieApi('https://example.invalid', () => identity, async url => {
+    const path = new URL(String(url)).pathname;
+    paths.push(path);
+    return path === '/profiles/me' ? reply({id:'fictional-alex', relationship:'self', detailsVisible:true,
+      favouritePeople:Array.from({length:30}, (_, i) => ({id:i + 1}))}, status) : reply(profile(true));
+  });
+  const forPerson = (id: number) => api.favouritePeople(identity.uid, 'fictional-alex', undefined, id);
+  assert.ok((await forPerson(2)).some(person => person.id === 2));
+  assert.deepEqual(paths.splice(0), ['/profiles/me']);
+  assert.ok((await forPerson(204)).some(person => person.id === 204));
+  assert.deepEqual(paths.splice(0), ['/profiles/me','/users/fictional-alex']);
+  status = 404;
+  assert.ok((await forPerson(204)).some(person => person.id === 204));
+  assert.deepEqual(paths.splice(0), ['/profiles/me','/users/fictional-alex']);
+  status = 403;
+  await assert.rejects(forPerson(204));
+  assert.deepEqual(paths, ['/profiles/me']);
+});
+
 test('denied reads, invalid people, malformed acknowledgements and unconfirmed writes never report success', async () => {
   for (const variant of ['wrong-owner', 'wrong-identity', 'missing-list', 'denied', 'receipt', 'readback']) {
     let writes = 0;
@@ -140,7 +162,11 @@ async function setup(guest = false) {
     if (path.pathname === '/search') { reads.push(path.search); return reply({ page: Number(path.searchParams.get('page')), totalPages: 2, results: searchRows }); }
     if (path.pathname === '/people/204') return reply(kate);
     if (path.pathname.endsWith('/credits')) return reply({ allCredits: [], crewCredits: [], knownForCredits: [] });
-    if (path.pathname === '/users/fictional-alex') return reply(profile(saved));
+    if (path.pathname === '/profiles/me') {
+      reads.push(path.pathname);
+      return reply({id:'fictional-alex', relationship:'self', detailsVisible:true, favouritePeople:saved ? [kate] : []});
+    }
+    if (path.pathname === '/users/fictional-alex') throw Error('Unexpected full library read');
     writes++;
     if (pending.write) return pending.write;
     if (fail) return reply({ error: 'This favourite could not be saved.' }, 400);
@@ -176,7 +202,8 @@ test('search people, open their page and favourite/unfavourite through the real 
     assert(t.button('Favourited'));
     await t.click(t.button('Favourited'));
     assert.equal(t.doc.querySelector('.fx-person-favourite button')?.getAttribute('aria-pressed'), 'false');
-    assert.equal(t.writes(), 2); assert.equal(t.refreshes(), 2);
+    assert.equal(t.writes(), 2); assert.equal(t.refreshes(), 0);
+    assert.equal(t.reads.filter(path => path === '/profiles/me').length, 3, 'one read plus a confirmation per write');
     const bio = t.doc.querySelector('.fx-person-biography p')!;
     await t.click(t.button('Read full biography'));
     assert.equal(t.doc.querySelector('.fx-person-biography p'), bio);

@@ -17,6 +17,7 @@ export async function loadPublishedPicks({
 } = {}) {
   const api =
     base ?? makeConfig(import.meta.env ?? {}, window.location.hostname).apiUrl;
+  // The list route returns cover summaries. Only an article needs the slug route.
   const response = await transport(
     api + (slug ? `/picks/${encodeURIComponent(slug)}` : `/picks?page=${page}`),
     { signal, credentials: 'omit', cache: 'default' }

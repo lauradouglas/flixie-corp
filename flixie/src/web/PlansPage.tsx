@@ -21,13 +21,17 @@ function PlansContent({ library, owner, revision, actions, planId }: PlansPagePr
   const { api, user } = useSession();
   const [view, setView] = useState<PlanView>('active');
   const result = useLoad(`plans:${owner}:${revision}`, () => api.plans());
-  const linked = useLoad(`linked-plan:${owner}:${planId ?? ''}`, signal => planId ? api.watchPlan(user!.externalId, planId, signal) : Promise.resolve(null));
+  const listed = planId ? result.data?.find(plan => plan.id === planId) : undefined;
+  const missing = !result.loading && !listed ? planId : undefined;
+  const linked = useLoad(`linked-plan:${owner}:${missing ?? ''}`, signal =>
+    missing ? api.watchPlan(user!.externalId, missing, signal) : Promise.resolve(null));
+  const target = listed ?? linked.data;
   const opened = useRef('');
   const id = useId();
   useEffect(() => {
     if (!planId) { opened.current = ''; return; }
-    if (linked.data && opened.current !== planId) { opened.current = planId; actions.open({ type: 'plan', plan: linked.data }); }
-  }, [planId, linked.data, actions]);
+    if (target && opened.current !== planId) { opened.current = planId; actions.open({ type: 'plan', plan: target }); }
+  }, [planId, target, actions]);
   const groups = selectPlans(result.data ?? [], owner);
   const ideas = library?.filter(film => film.kind === 'movie' && !groups.active.some(plan => plan.selectedMovieId === film.id)).slice(0, 6);
   const open = (plan: Plan) => actions.open({ type: 'plan', plan });
@@ -48,7 +52,7 @@ function PlansContent({ library, owner, revision, actions, planId }: PlansPagePr
         {result.data && <span>{groups[value].length}</span>}
       </button>)}
     </nav>
-    {planId && linked.loading && <Loading layout="plans" count={1} label="Opening your Watch Plan…" />}
+    {missing && linked.loading && <Loading layout="plans" count={1} label="Opening your Watch Plan…" />}
     {linked.error && <ErrorState message={linked.error} retry={linked.retry} />}
     <div id={id} className="fx-plans-view" aria-label={`${view[0].toUpperCase() + view.slice(1)} Watch Plans`}>
       {result.loading ? <Loading layout="plans" label="Loading your plans…" /> : result.error ? <ErrorState message={result.error} retry={result.retry} /> :

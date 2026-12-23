@@ -7,9 +7,9 @@ import type { Film } from './models';
 import type { PageActions } from './pages';
 import './favourite-membership.css';
 
-export default function TitleFavourite({ film, actions, revision }: { film: Film; actions: PageActions; revision: number }) {
+export default function TitleFavourite({ film, actions }: { film: Film; actions: PageActions }) {
   const { api, user } = useSession();
-  const loading = useLoad(`favourite:${user?.externalId ?? 'guest'}:${film.kind}:${film.id}:${revision}`,
+  const loading = useLoad(`favourite:${user?.externalId ?? 'guest'}:${user?.id}:${film.kind}:${film.id}`,
     signal => user ? api.favouriteRanking(user.externalId, user.id, film.kind, signal) : Promise.resolve([]));
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const lock = useRef(false), active = useRef(user?.externalId);
@@ -21,10 +21,10 @@ export default function TitleFavourite({ film, actions, revision }: { film: Film
     const owner = user.externalId;
     lock.current = true; setBusy(true); setError('');
     try {
-      await api.setFavourite(owner, user.id, film.kind, film.id, !enabled);
+      const updated = await api.setFavourite(owner, user.id, film.kind, film.id, !enabled);
       if (active.current !== owner) return;
+      loading.updateData(() => updated);
       actions.toast(enabled ? 'Removed from your favourites' : 'Added to your favourites');
-      actions.refresh(); loading.retry();
     } catch (e) { if (active.current === owner) { setError(errorMessage(e)); loading.retry(); } }
     finally { lock.current = false; if (active.current === owner) setBusy(false); }
   }

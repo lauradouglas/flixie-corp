@@ -65,16 +65,15 @@ export function PickActionsProvider({ children, slug, onRated }: ProviderProps) 
   useEffect(() => setMounted(true), []);
   return mounted ? (
     <AuthProvider>
-      <ConnectedPickActions slug={slug} onRated={onRated}>{children}</ConnectedPickActions>
+      <ConnectedPickActions slug={slug} onRated={onRated} hasFilmActions={Boolean(slug)}>{children}</ConnectedPickActions>
     </AuthProvider>
   ) : (
     children
   );
 }
 
-export function ConnectedPickActions({ children, slug, onRated }: ProviderProps) {
+export function ConnectedPickActions({ children, slug, onRated, hasFilmActions = true }: ProviderProps & {hasFilmActions?: boolean}) {
   const { user, identity, loading, api } = useSession();
-  const [revision, setRevision] = useState(0);
   const [request, setRequest] = useState<Request | null>(null);
   const [notice, setNotice] = useState('');
   const [collection, setCollection] = useState<FlixiePick | null>(null);
@@ -83,12 +82,19 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
   const owner = user ? `${identity?.uid ?? user.externalId}:${user.id}` : null;
   const current = useRef(owner);
   current.current = owner;
-  const library = useLoad(`pick-library:${owner}:${revision}`, () =>
-    user ? api.watchlist(user.id) : Promise.resolve([])
-  );
   const { pending } = useSignupJourney();
+  const needsLibrary = hasFilmActions || Boolean(pending);
+  const library = useLoad(`pick-library:${owner}:${needsLibrary}`, signal =>
+    user && needsLibrary ? api.watchlist(user.id, AbortSignal.any([signal, AbortSignal.timeout(15000)])) : Promise.resolve([])
+  );
+  function addSaved(films: Film[]) {
+    library.updateData(items => {
+      const existing = new Set(items.map(mediaKey));
+      return [...items, ...films.filter(item => !existing.has(mediaKey(item)))];
+    });
+  }
   usePendingSave(library, (film, alreadySaved) => {
-    refresh();
+    if (!alreadySaved) addSaved([film]);
     setRequest(previous => previous?.type==='save'?null:previous);
     setNotice(`${film.title} ${alreadySaved?'is already in':'saved to'} Watchlist`);
   });
@@ -96,14 +102,13 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
     user && slug ? api.pickReaderDetails(user.externalId, slug, signal) : Promise.resolve({ ratings: {}, watches: {} })
   );
   function refreshAfterRating() {
-    refresh();
+    library.retry();
     personal.retry();
     onRated?.();
   }
   const saved = (key: string) => library.data?.some(film => mediaKey(film) === key) ?? false;
   const canRate = !loading;
   const canSave = canRate && (!user || (!library.loading && !library.error));
-  const refresh = () => setRevision((value) => value + 1);
   useEffect(() => {
     setNotice('');
     setBusy(new Set());
@@ -124,7 +129,8 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
     try {
       await api.save(user.id, film, enabled);
       if (current.current !== actor) return;
-      refresh();
+      if (enabled) addSaved([film]);
+      else library.updateData(items => items.filter(item => mediaKey(item) !== mediaKey(film)));
       if (enabled) signupJourney().firstSaved(actor);
       setNotice(
         enabled
@@ -189,7 +195,10 @@ export function ConnectedPickActions({ children, slug, onRated }: ProviderProps)
       {collection && <Suspense fallback={<p role="status">Opening your choices…</p>}><ArticleCollectionDialog key={collection.slug} slug={collection.slug} title={collection.title}
         films={collection.films.filter(f => pickMediaId(f) > 0).map(asFilm)} library={library.data ?? []}
         personal={personal.data} ready={canSave && !personal.loading && !personal.error && Boolean(personal.data)}
-        onClose={() => setCollection(null)} onSaved={() => { refresh(); personal.retry(); }}/></Suspense>}
+        onClose={() => setCollection(null)} onSaved={(saved, logged) => {
+          if (logged) { library.retry(); personal.retry(); }
+          else if (saved.length) addSaved(saved);
+        }}/></Suspense>}
       {request?.owner === null && !user && (
         <Sheet
           title={

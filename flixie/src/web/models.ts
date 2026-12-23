@@ -75,6 +75,7 @@ export interface ContinuedShow {
   posterPath: string;
   watched: number;
   total: number;
+  next: { id: number; seasonNumber: number; episodeNumber: number; airDate: string } | null;
   last: { season: number; episode: number; title: string } | null;
 }
 export interface Plan {
@@ -241,13 +242,21 @@ export function review(value: unknown): TitleReview {
 }
 export function continued(value: unknown): ContinuedShow {
   const row = object(value),
-    last = object(row.lastWatchedEpisode);
+    last = object(row.lastWatchedEpisode),
+    next = object(object(row.quickProgress).nextEpisode);
+  const id = number(next.id), seasonNumber = number(next.seasonNumber), episodeNumber = number(next.episodeNumber);
+  const airDate = text(next.airDate).slice(0, 10);
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(airDate) && Number.isFinite(Date.parse(airDate)) &&
+    new Date(airDate).toISOString().slice(0, 10) === airDate;
   return {
     showId: number(row.showId) ?? 0,
     title: text(row.name, text(row.title, "TV show")),
     posterPath: text(row.posterPath),
     watched: number(row.watchedEpisodes) ?? 0,
     total: number(row.totalEpisodes) ?? 0,
+    next: row.episodeMetadataUnavailable !== true && validDate && id && seasonNumber && episodeNumber &&
+      [id, seasonNumber, episodeNumber].every(n => Number.isSafeInteger(n) && n > 0)
+      ? {id, seasonNumber, episodeNumber, airDate} : null,
     last:
       number(last.episodeNumber) !== null
         ? {

@@ -54,7 +54,7 @@ async function fixture({ member = true, index = false, deferProfile = false, def
   const initial = runtime.flixiePicks[0];
   const post = { ...initial, films: initial.films.map((film, index) => ({ ...film, founderRating: index === 0 ? 8 : null })) };
   dom.window.history.replaceState(null, '', index ? '/picks' : '/picks/' + post.slug);
-  let profileCalls = 0, saves = 0, saved = false, score = 6, ratingReads = 0;
+  let profileCalls = 0, saves = 0, saved = false, score = 6, ratingReads = 0, libraryReads = 0;
   const companion = { id: 'fixture-sam', username: 'Sam', avatar: {}, profileBadges: [{ badge: 'BORDER_CHRISTMAS_LIGHTS' }] };
   let latestWatch = { watchedAt: '2026-11-15T12:00:00Z' as string | null, watchedAtCinema: true, notes: 'That last scene.', companions: [companion], externalName: null };
   let releaseProfile = () => {};
@@ -84,7 +84,10 @@ async function fixture({ member = true, index = false, deferProfile = false, def
       latestWatch = { watchedAt: body.watchedAt, watchedAtCinema: body.watchedAtCinema, notes: body.notes, companions: body.companionIds?.includes(companion.id) ? [companion] : [], externalName: body.externalCompanionName ?? null };
       return Response.json({ id: 'fictional-watch' });
     }
-    if (url.pathname === '/users/fixture-reader/watchlists') return Response.json({ movieWatchlist: saved ? [{ movie: { id: 329865, title: 'Arrival' } }] : [] });
+    if (url.pathname === '/users/fixture-reader/watchlists') {
+      libraryReads++;
+      return Response.json({ movieWatchlist: saved ? [{ movie: { id: 329865, title: 'Arrival' } }] : [] });
+    }
     if (url.pathname === '/users/fixture-reader/movie/watchlist/329865') {
       assert.equal(options?.method, 'POST');
       saves++; saved = true;
@@ -98,7 +101,7 @@ async function fixture({ member = true, index = false, deferProfile = false, def
   const render = () => act(async () => { root.render(h(runtime.PicksPage, index ? {} : { pick: post })); });
   await render();
   return {
-    dom, runtime, ratingReads: () => ratingReads, profileCalls: () => profileCalls, saves: () => saves,
+    dom, runtime, ratingReads: () => ratingReads, profileCalls: () => profileCalls, saves: () => saves, libraryReads: () => libraryReads,
     header: () => dom.window.document.querySelector('header.fx-top')!,
     async releaseRatings() { await act(async () => releaseRatings()); },
     async releaseProfile() { await act(async () => releaseProfile()); },
@@ -123,15 +126,18 @@ test('an existing member keeps their account on the Picks index, article and ref
       };
       checkMember();
       assert.equal(f.profileCalls(), 1);
+      assert.equal(f.libraryReads(), index ? 0 : 1);
       assert.equal(f.runtime.control.subscriptions, 1, 'Header/actions must share one session');
       if (!index) {
         await f.click('Save Arrival to Watchlist');
         assert.equal(f.saves(), 1);
+        assert.equal(f.libraryReads(), 1, 'saving from an article does not reload the watchlist');
         assert.equal(f.dom.window.document.querySelector('dialog'), null);
       }
       await f.refresh();
       checkMember();
       assert.equal(f.profileCalls(), 2);
+      assert.equal(f.libraryReads(), index ? 0 : 2);
       assert.equal(f.runtime.control.subscriptions, 2);
     } finally { await f.close(); }
   }

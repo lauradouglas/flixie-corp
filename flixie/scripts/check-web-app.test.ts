@@ -19,6 +19,30 @@ const reply = (value: unknown, status = 200) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
+test('Home requests one Continue Watching summary and three activities while Friends keeps its longer list', async () => {
+  const paths: string[] = [];
+  const episode = {id: 213, seasonNumber: 2, episodeNumber: 13, airDate: '2025-12-01'};
+  let next: unknown = episode;
+  const api = new FlixieApi(local, () => identity, async (url, init) => {
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer current');
+    const path = String(url).slice(local.length);
+    paths.push(path);
+    return reply(path.includes('continue-watching') ? [{
+      showId: 4, name: 'The Diplomat', watchedEpisodes: 12, totalEpisodes: 20, quickProgress: {nextEpisode: next},
+    }] : []);
+  });
+  assert.deepEqual((await api.continued('alex'))[0].next, episode);
+  await api.friends('alex', 3);
+  await api.friends('alex');
+  assert.deepEqual(paths, [
+    '/users/alex/shows/continue-watching?limit=1',
+    '/friends/alex/activity-lists?days=14&limit=3',
+    '/friends/alex/activity-lists?days=14&limit=20',
+  ]);
+  for (next of [null, {...episode, id:0}, {...episode, seasonNumber:-1}, {...episode, airDate:'2026-02-30'}])
+    assert.equal((await api.continued('alex'))[0].next, null);
+});
+
 test('member Home reads the verified weekly movie chart in order and keeps three usable posters', async () => {
   const api = new FlixieApi(local, () => identity, async (url, init) => {
     assert.equal(String(url), local + '/trending/movie/week');

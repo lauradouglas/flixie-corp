@@ -33,7 +33,7 @@ test('Home renders twelve prioritised saved titles, removes in place and retries
   const user=account({id:'fictional-home',externalId:'fictional-home-uid',username:'home'},'fictional-home-uid');
   const api={trendingMovies:async()=>[],watchSoon:async()=>{otherReads++;return [details[11]];},watchlistDetails:async()=>{detailReads++;if(fail)throw Error('Fictional metadata failure');return details;},diary:async()=>{otherReads++;return [];},continued:async()=>[],friends:async()=>[],plans:async()=>[]};
   const titles=()=>[...t.doc.querySelectorAll('.fx-home-watchlist-preview .fx-film-title')].map(node=>node.textContent);
-  const render=()=>t.render(createElement(runtime.SessionContext.Provider,{value:{api,user}},createElement(runtime.HomePage,{user,library:{data:items,loading:false,error:'',retry(){}},revision,actions:{...actions,saved:()=>true,save:async(item:ReturnType<typeof film>,enabled:boolean)=>{assert.equal(enabled,false);items=items.filter(saved=>saved.id!==item.id);await render();}}})));
+  const render=()=>t.render(createElement(runtime.SessionContext.Provider,{value:{api,user}},createElement(runtime.HomePage,{user,library:{data:items,loading:false,error:'',retry(){}},revision:0,libraryRevision:revision,actions:{...actions,saved:()=>true,save:async(item:ReturnType<typeof film>,enabled:boolean)=>{assert.equal(enabled,false);items=items.filter(saved=>saved.id!==item.id);await render();}}})));
   try{
     await render();
     assert.equal(titles().length,12);

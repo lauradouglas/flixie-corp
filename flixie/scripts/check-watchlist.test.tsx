@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {JSDOM} from 'jsdom';
 import {act,createElement} from 'react';
-import {account,film,watchlist,type Film} from '../src/web/models';
+import {account,diaryEntry,film,plan,watchlist,type Film} from '../src/web/models';
 import {FlixieApi,SessionChanged} from '../src/web/api';
 import {defaultWatchlistFilters,mergeWatchlistDetails,selectWatchlist,watchlistOptions,type WatchlistFilters} from '../src/web/watchlistSelection';
 import type {Action} from '../src/web/actions';
@@ -66,7 +66,7 @@ test('filter metadata transport is authenticated, account-bound and rejects an u
 
 const output=resolve(`.impeccable/review/watchlist-tests-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review'),{recursive:true});
-const compiled=await build({stdin:{contents:`export {default as WatchlistPage} from './src/web/Watchlist';export {SessionContext} from './src/web/auth';export {ConnectedApp} from './src/web/WebApp';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
+const compiled=await build({stdin:{contents:`export {default as WatchlistPage} from './src/web/Watchlist';export {SessionContext} from './src/web/auth';export {ConnectedApp} from './src/web/WebApp';export {ApiError} from './src/web/api';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
 await writeFile(output,compiled.outputFiles[0].contents);const runtime=await import(pathToFileURL(output).href);after(()=>unlink(output));
 async function setup(){
   const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'http://127.0.0.1/app/watchlist'});
@@ -83,6 +83,24 @@ async function setup(){
     set:async(label:string,value:string)=>act(async()=>{const control=[...document.querySelectorAll('label')].find(node=>node.firstChild?.textContent===label)!.querySelector('input,select') as HTMLInputElement|HTMLSelectElement;const prototype=control instanceof dom.window.HTMLSelectElement?dom.window.HTMLSelectElement.prototype:dom.window.HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(prototype,'value')!.set!.call(control,value);control.dispatchEvent(new dom.window.Event(control.tagName==='SELECT'?'change':'input',{bubbles:true}));}),
     close:async()=>{await act(async()=>root.unmount());dom.window.close();}};
 }
+test('hidden Watched history defers multiple updates until the viewer returns', async () => {
+  const t = await setup();
+  let reads = 0;
+  Object.assign(globalThis, {history:t.dom.window.history, PopStateEvent:t.dom.window.PopStateEvent});
+  t.dom.window.scrollTo = () => {};
+  Object.assign(t.api, {watchedLibrary: async () => { reads++; return []; }});
+  try {
+    await t.click('.fx-library-switch button:last-child');
+    assert.equal(reads, 1);
+    await t.click('.fx-library-switch button:first-child');
+    t.bump(); await t.render();
+    t.bump(); await t.render();
+    assert.equal(reads, 1);
+    await t.click('.fx-library-switch button:last-child');
+    assert.equal(reads, 2);
+  } finally { await t.close(); }
+});
+
 test('watchlist controls search, combine filters, announce counts, clear empty results and retain picker/removal actions',async()=>{
   const t=await setup();
   try{
@@ -121,9 +139,11 @@ test('switching accounts resets private search and filter choices',async()=>{
   }finally{await t.close();}
 });
 
-async function setupConnectedWatchlist() {
-  const dom = new JSDOM('<!doctype html><div id="root"></div>', {url: 'https://www.flixie.co.uk/app/watchlist'});
+async function setupConnectedWatchlist(path = '/app/watchlist', failDetails = false) {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', {url: 'https://www.flixie.co.uk' + path});
+  dom.window.scrollTo = () => {};
   Object.assign(globalThis, {
+    history: dom.window.history, PopStateEvent: dom.window.PopStateEvent,
     window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement,
     HTMLInputElement: dom.window.HTMLInputElement, Element: dom.window.Element,
     Event: dom.window.Event, IS_REACT_ACT_ENVIRONMENT: true,
@@ -137,7 +157,13 @@ async function setupConnectedWatchlist() {
     terms: async () => { reads.terms++; return {accepted: true}; },
     inbox: async () => ({items: [], unreadCount: 0, nextCursor: null}),
     watchlist: async () => { reads.library++; return [...items]; },
-    watchlistDetails: async () => { reads.details++; return [...items]; },
+    watchlistDetails: async () => {
+      reads.details++;
+      if (failDetails) { failDetails = false; throw Error('Details unavailable'); }
+      return [...items];
+    },
+    trendingMovies: async () => [], watchSoon: async () => [titles[2]],
+    diary: async () => [], continued: async () => [], plans: async () => [], friends: async () => [],
     save: async (_owner: string, item: Film, enabled: boolean) => {
       assert.equal(enabled, false);
       return new Promise<void>((resolve, reject) => pending.push({
@@ -155,6 +181,9 @@ async function setupConnectedWatchlist() {
   return {
     dom, doc: dom.window.document, reads, pending, session, render,
     setItems(next: Film[]) { items = next; },
+    async navigate(path: string) {
+      await act(async () => document.querySelector<HTMLAnchorElement>(`.fx-main-links a[href="${path}"]`)!.click());
+    },
     async click(selector: string) { await act(async () => {
       const button = document.querySelector<HTMLButtonElement>(selector);
       assert.ok(button, `Missing control ${selector}`);
@@ -170,6 +199,274 @@ async function setupConnectedWatchlist() {
     async close() { await act(async () => root.unmount()); dom.window.close(); },
   };
 }
+
+test('Home and Watchlist share one detailed read across navigation, preserving watch-soon order and counts', async () => {
+  const t = await setupConnectedWatchlist('/app');
+  try {
+    assert.equal(t.doc.querySelector('.fx-home-watchlist-preview .fx-film-title')?.textContent, 'Spider-Man');
+    assert.equal(t.doc.querySelectorAll('.fx-home-watchlist-preview .fx-film').length, 6);
+    assert.deepEqual(t.reads, {library: 0, details: 1, terms: 1});
+    await act(async () => t.doc.querySelector<HTMLAnchorElement>('.fx-main-links a[href="/app/watchlist"]')!.click());
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 6);
+    await t.click('.fx-watchlist-filter-toggle');
+    await t.set('Genre', 'Horror');
+    assert.equal(t.doc.querySelector('#watchlist-results .fx-film-title')?.textContent, 'Alien');
+    await act(async () => t.doc.querySelector<HTMLAnchorElement>('.fx-main-links a[href="/app"]')!.click());
+    assert.equal(t.doc.querySelector('.fx-home-watchlist-preview .fx-film-title')?.textContent, 'Spider-Man');
+    assert.deepEqual(t.reads, {library: 0, details: 1, terms: 1});
+  } finally { await t.close(); }
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return {promise, resolve};
+}
+
+test('returning Home keeps the selected film and every loaded section while personal feeds refresh independently', async () => {
+  const t = await setupConnectedWatchlist();
+  const refresh = deferred<void>();
+  const soon = deferred<Film[]>();
+  const reads = {chart: 0, titles: 0, diary: 0, plans: 0, friends: 0, shows: 0, progress: 0};
+  const entry = (movie: Film) => diaryEntry({id: 'night', movie: movie.raw, watchedAt: '2026-11-21'});
+  Object.assign(t.session.api, {
+    trendingMovies: async () => { reads.chart++; return titles.slice(0, 2); },
+    title: async (id: number) => { reads.titles++; return titles.find(item => item.id === id); },
+    diary: async () => {
+      if (++reads.diary === 1) return [entry(titles[0])];
+      await refresh.promise;
+      return [entry(titles[3])];
+    },
+    continued: async () => {
+      if (++reads.shows > 1) await refresh.promise;
+      return [{showId: 203857, title: 'The Diplomat', watched: 1, total: 8,
+        next: {id: 2, seasonNumber: 1, episodeNumber: 2, airDate: '2024-01-01'}}];
+    },
+    showProgress: async () => {
+      if (++reads.progress > 1) await refresh.promise;
+      return {seasons: [{episodes: [{id: 2, seasonNumber: 1, episodeNumber: 2, airDate: '2024-01-01'}]}]};
+    },
+    plans: async () => { if (++reads.plans > 1) await refresh.promise; return []; },
+    friends: async () => { if (++reads.friends > 1) await refresh.promise; return []; },
+  });
+  const firstSaved = () => t.doc.querySelector('.fx-home-watchlist-preview .fx-film-title')?.textContent;
+  const diary = () => t.doc.querySelector('.fx-diary-entry')?.textContent;
+  try {
+    await t.navigate('/app');
+    await t.click('button[aria-label="Feature The Odyssey"]');
+    assert.equal(t.doc.querySelector('.fx-night-feature h2')?.textContent, 'The Odyssey');
+    await t.navigate('/app/watchlist');
+    t.session.api.watchSoon = () => soon.promise;
+    await t.navigate('/app');
+    assert.equal(t.doc.querySelector('main .fx-loading'), null);
+    assert.equal(t.doc.querySelector('.fx-night-feature h2')?.textContent, 'The Odyssey');
+    assert.equal(firstSaved(), 'Spider-Man');
+    assert.match(diary()!, /Alien/);
+    assert.match(t.doc.querySelector('.fx-show-row')!.textContent!, /Next: S1 · E2/);
+    assert.deepEqual(reads, {chart: 1, titles: 2, diary: 2, plans: 2, friends: 2, shows: 2, progress: 0});
+    await act(async () => soon.resolve([titles[0]]));
+    assert.equal(firstSaved(), 'Alien');
+    assert.match(diary()!, /Alien/);
+    await act(async () => refresh.resolve());
+    assert.match(diary()!, /Obsession/);
+    assert.equal(t.doc.querySelector('main .fx-loading'), null);
+  } finally { await t.close(); }
+});
+
+test('marking the next Home episode only refreshes Continue Watching and never fetches a show catalogue', async () => {
+  const t = await setupConnectedWatchlist();
+  let episode = 1;
+  const calls: string[] = [];
+  Object.assign(t.session.api, {
+    trendingMovies: async () => [film({id:348,title:'Alien',backdropPath:'/art.jpg'})],
+    continued: async () => {
+      calls.push('continued');
+      return [{showId:203857, title:'The Diplomat', watched:episode, total:8,
+        next: {id:episode, seasonNumber:2, episodeNumber:episode, airDate:episode === 3 ? '2099-01-01' : '2024-01-01'}}];
+    },
+    markEpisode: async (owner: string, id: number, next: number) => {
+      assert.deepEqual([owner,id,next], ['fixture-owner',203857,episode]);
+      calls.push('mark');
+      episode++;
+    },
+    friends: async (_id: string, limit: number) => { calls.push('friends:' + limit); return []; },
+    plans: async () => { calls.push('plans'); return []; },
+    diary: async () => { calls.push('diary'); return []; },
+    watchSoon: async () => { calls.push('soon'); return []; },
+    inbox: async () => { calls.push('inbox'); return {items:[], unreadCount:0, nextCursor:null}; },
+    showProgress: async () => { calls.push('full show'); },
+  });
+  try {
+    await t.navigate('/app');
+    assert.ok(calls.includes('friends:3'));
+    assert.ok(!calls.includes('full show'));
+    calls.length = 0;
+    await t.click('.fx-show-row button');
+    assert.match(t.doc.querySelector('.fx-show-row')!.textContent!, /Next: S2 · E2/);
+    assert.deepEqual(calls.splice(0), ['mark','continued']);
+    await t.click('.fx-show-row button');
+    assert.equal(t.doc.querySelector('.fx-show-row button'), null);
+    assert.deepEqual(calls, ['mark','continued']);
+    assert.deepEqual(t.reads, {library:0, details:1, terms:1});
+  } finally { await t.close(); }
+});
+
+test('Home retains a plan through a failed refresh, ignores late replies and accepts a newer empty result', async () => {
+  const t = await setupConnectedWatchlist();
+  const ticket = plan({id: 'night', status: 'active', confirmed: true, selectedMovieId: 348,
+    films: [titles[0].raw], schedule: {at: '2099-12-23T00:00:00Z', dateOnly: true},
+    people: [{user: t.session.user, response: 'joined'}]});
+  const late = deferred<typeof ticket[]>();
+  let visits = 0;
+  Object.assign(t.session.api, {
+    plans: async () => {
+      visits++;
+      if (visits === 1) return [ticket];
+      if (visits === 2) return late.promise;
+      if (visits === 4) return [];
+      throw Error('Temporary outage');
+    },
+    title: async (id: number) => titles.find(item => item.id === id),
+    trendingMovies: async () => [titles[1]],
+  });
+  const home = async () => { await t.navigate('/app/watchlist'); await t.navigate('/app'); };
+  const heading = () => t.doc.querySelector('.fx-night-feature h2')?.textContent;
+  try {
+    await t.navigate('/app');
+    assert.equal(heading(), 'Alien');
+    await home();
+    assert.equal(heading(), 'Alien');
+    await home();
+    assert.equal(heading(), 'Alien');
+    await home();
+    assert.equal(heading(), 'The Odyssey');
+    await act(async () => late.resolve([ticket]));
+    await home();
+    assert.equal(heading(), 'The Odyssey');
+    assert.equal(visits, 5);
+  } finally { await t.close(); }
+});
+
+test('Home skips quick chart reads, refreshes in place after 15 minutes and isolates country and account changes', async context => {
+  const t = await setupConnectedWatchlist();
+  let now = Date.now();
+  context.mock.method(Date, 'now', () => now);
+  const updatedChart = deferred<Film[]>();
+  let charts = 0;
+  Object.assign(t.session.api, {
+    trendingMovies: async () => {
+      charts++;
+      if (charts === 1) return [titles[0]];
+      if (charts === 2) return updatedChart.promise;
+      return new Promise(() => {});
+    },
+    title: async (id: number) => titles.find(item => item.id === id),
+    diary: async () => [diaryEntry({id: 'private', movie: titles[3].raw})],
+  });
+  const heading = () => t.doc.querySelector('.fx-night-feature h2')?.textContent;
+  try {
+    await t.navigate('/app');
+    await t.navigate('/app/watchlist');
+    now += 15 * 60 * 1000 - 1;
+    await t.navigate('/app');
+    assert.equal(charts, 1);
+    assert.equal(heading(), 'Alien');
+    await t.navigate('/app/watchlist');
+    now += 1;
+    await t.navigate('/app');
+    assert.equal(charts, 2);
+    assert.equal(heading(), 'Alien');
+    assert.equal(t.doc.querySelector('main .fx-loading'), null);
+    await act(async () => updatedChart.resolve([titles[1]]));
+    assert.equal(heading(), 'The Odyssey');
+    t.session.user = {...t.session.user, country: 'IE'};
+    await t.render();
+    assert.equal(charts, 3);
+    assert.equal(heading(), undefined);
+    assert.match(t.doc.querySelector('.fx-diary-entry')!.textContent!, /Obsession/);
+    await t.navigate('/app/watchlist');
+    t.session.user = {...t.session.user, id: 'new-owner', externalId: 'new-uid'};
+    t.session.api.diary = () => new Promise(() => {});
+    await t.render();
+    await t.navigate('/app');
+    assert.equal(charts, 4);
+    assert.equal(t.doc.querySelector('.fx-diary-entry'), null);
+    assert.ok(t.doc.querySelector('.fx-loading-diary'));
+  } finally { await t.close(); }
+});
+
+test('a refreshed chart keeps the selected film if it is still trending', async context => {
+  const t = await setupConnectedWatchlist();
+  let now = Date.now();
+  context.mock.method(Date, 'now', () => now);
+  let chart = titles.slice(0, 2);
+  Object.assign(t.session.api, {
+    trendingMovies: async () => chart,
+    title: async (id: number) => titles.find(item => item.id === id),
+  });
+  try {
+    await t.navigate('/app');
+    await t.click('button[aria-label="Feature The Odyssey"]');
+    await t.navigate('/app/watchlist');
+    chart = [titles[3], titles[2], titles[1]];
+    now += 16 * 60 * 1000;
+    await t.navigate('/app');
+    assert.ok(t.doc.querySelector('button[aria-label="Feature Obsession"]'));
+    assert.equal(t.doc.querySelector('.fx-night-feature h2')?.textContent, 'The Odyssey');
+    assert.equal(t.doc.querySelector('button[aria-label="Feature The Odyssey"]')?.getAttribute('aria-pressed'), 'true');
+  } finally { await t.close(); }
+});
+
+test('Home retries an empty chart and drops a private section if access is refused', async () => {
+  const t = await setupConnectedWatchlist();
+  let charts = 0;
+  Object.assign(t.session.api, {
+    trendingMovies: async () => ++charts === 1 ? [] : [titles[0]],
+    title: async (id: number) => titles.find(item => item.id === id),
+    diary: async () => [diaryEntry({id: 'private', movie: titles[3].raw})],
+  });
+  try {
+    await t.navigate('/app');
+    assert.match(t.doc.querySelector('.fx-diary-entry')!.textContent!, /Obsession/);
+    assert.equal(t.doc.querySelector('.fx-spotlight-source')?.textContent, 'From your watchlist');
+    await t.navigate('/app/watchlist');
+    t.session.api.diary = async () => { throw new runtime.ApiError('Unavailable', 403); };
+    await t.navigate('/app');
+    assert.equal(t.doc.querySelector('.fx-spotlight-source')?.textContent, 'Trending this week');
+    assert.equal(t.doc.querySelector('.fx-diary-entry'), null);
+    assert.ok(t.doc.querySelector('.fx-home-evening [role="alert"]'));
+    await t.navigate('/app/watchlist');
+    t.session.api.diary = () => new Promise(() => {});
+    await t.navigate('/app');
+    assert.ok(t.doc.querySelector('.fx-loading-diary'));
+    assert.equal(t.doc.querySelector('.fx-diary-entry'), null);
+  } finally { await t.close(); }
+});
+
+test('a membership-only visit upgrades the library once when Home needs release dates', async () => {
+  const t = await setupConnectedWatchlist('/app/diary');
+  try {
+    assert.deepEqual(t.reads, {library: 1, details: 0, terms: 1});
+    await act(async () => t.doc.querySelector<HTMLAnchorElement>('.fx-main-links a[href="/app"]')!.click());
+    assert.equal(t.doc.querySelectorAll('.fx-home-watchlist-preview .fx-film').length, 6);
+    await act(async () => t.doc.querySelector<HTMLAnchorElement>('.fx-main-links a[href="/app/watchlist"]')!.click());
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 6);
+    assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1});
+  } finally { await t.close(); }
+});
+
+test('a failed detail read falls back to membership and retries without another basic request', async () => {
+  const t = await setupConnectedWatchlist('/app/watchlist', true);
+  try {
+    assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1});
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 6);
+    assert(t.doc.querySelector<HTMLFieldSetElement>('.fx-watchlist-filter-panel fieldset')!.disabled);
+    await t.click('.fx-watchlist-details-error button');
+    assert.equal(t.doc.querySelector('.fx-watchlist-details-error'), null);
+    assert.equal(t.doc.querySelector<HTMLFieldSetElement>('.fx-watchlist-filter-panel fieldset')!.disabled, false);
+    assert.deepEqual(t.reads, {library: 1, details: 2, terms: 1});
+  } finally { await t.close(); }
+});
 
 test('removing a saved show updates the connected grid and counts without reloading or replacing the remaining posters', async () => {
   const t = await setupConnectedWatchlist();
@@ -196,7 +493,7 @@ test('removing a saved show updates the connected grid and counts without reload
     assert.equal(t.doc.querySelector('.fx-main-links a[href="/app/watchlist"] .fx-count')!.textContent, '5');
     assert.equal(t.doc.querySelector('.fx-watchlist-filter-toggle')!.getAttribute('aria-expanded'), 'true');
     assert.equal(t.doc.querySelector<HTMLFieldSetElement>('.fx-watchlist-filter-panel fieldset')!.disabled, false);
-    assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1}, 'removal must not refetch the whole library, filter metadata or account terms');
+    assert.deepEqual(t.reads, {library: 0, details: 1, terms: 1}, 'removal must not refetch the whole library, filter metadata or account terms');
     await t.click('.fx-watchlist-results-summary button');
     assert.ok(t.doc.querySelector('a[href="/movies/348"]'), 'removing TV must not remove a film with the same ID');
   } finally { await t.close(); }
@@ -216,7 +513,7 @@ test('a failed removal leaves the title and filters usable and can be retried in
     await act(async () => t.pending[1].succeed());
     assert.ok(t.doc.querySelector('a[href="/shows/348"]')!.closest('.fx-film') === survivor, 'keep the remaining show card mounted');
     assert.match(t.doc.querySelector('.fx-watchlist-results-summary')!.textContent!, /1 of 5 titles/);
-    assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1});
+    assert.deepEqual(t.reads, {library: 0, details: 1, terms: 1});
   } finally { await t.close(); }
 });
 
@@ -231,7 +528,7 @@ test('two removals finishing out of order both stay removed without replacing ot
     assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 4);
     assert.ok(t.doc.querySelector('a[href="/movies/348"]')!.closest('.fx-film') === survivor, 'keep the remaining film card mounted');
     assert.equal(t.doc.querySelector('#watchlist-results a[href^="/shows/"]'), null);
-    assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1});
+    assert.deepEqual(t.reads, {library: 0, details: 1, terms: 1});
   } finally { await t.close(); }
 });
 
@@ -246,7 +543,7 @@ test('a late removal from the previous account cannot change the new account’s
     await act(async () => t.pending[0].succeed());
     assert.ok(t.doc.querySelector('a[href="/shows/203857"]')!.closest('.fx-film') === nextAccountCard, 'keep the new account card mounted');
     assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 1);
-    assert.deepEqual(t.reads, {library: 2, details: 2, terms: 2});
+    assert.deepEqual(t.reads, {library: 0, details: 2, terms: 2});
     assert.doesNotMatch(t.doc.body.textContent!, /Removed from your watchlist/);
   } finally { await t.close(); }
 });

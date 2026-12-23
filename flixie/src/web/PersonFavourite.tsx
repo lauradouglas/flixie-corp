@@ -8,7 +8,7 @@ import type { PageActions } from './pages';
 export default function PersonFavourite({ person, actions, revision, children }: { person: Talent; actions: PageActions; revision: number; children: (parts: { action: ReactNode; feedback: ReactNode }) => ReactNode }) {
   const { api, user } = useSession();
   const favourite = useLoad(`person-favourite:${user?.externalId}:${user?.id}:${person.id}:${revision}`,
-    signal => user ? api.favouritePeople(user.externalId, user.id, signal) : Promise.resolve([]));
+    signal => user ? api.favouritePeople(user.externalId, user.id, signal, person.id) : Promise.resolve([]));
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const active = useRef(true), lock = useRef(false);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
@@ -18,10 +18,10 @@ export default function PersonFavourite({ person, actions, revision, children }:
     if (lock.current || favourite.loading || favourite.error) return;
     lock.current = true; setBusy(true); setError('');
     try {
-      await api.setPersonFavourite(user.externalId, user.id, person.id, !enabled);
+      const updated = await api.setPersonFavourite(user.externalId, user.id, person.id, !enabled, favourite.data);
       if (!active.current) return;
+      favourite.updateData(() => updated);
       actions.toast(enabled ? 'Removed from your favourite people' : 'Added to your favourite people');
-      actions.refresh(); favourite.retry();
     } catch (error) {
       if (active.current) { setError(errorMessage(error)); favourite.retry(); }
     } finally {

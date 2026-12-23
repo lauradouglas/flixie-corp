@@ -1,6 +1,6 @@
 import './styles.css';
 import { StartupLoading } from "./Loading";
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type CSSProperties } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type CSSProperties } from "react";
 import {
   Compass,
   Plus,
@@ -40,6 +40,8 @@ import {
   type PageActions,
 } from "./pages";
 import { useLoad, errorMessage } from "./hooks";
+import { useWatchlistLibrary } from "./useWatchlistLibrary";
+import { createHomeCache, HomeCache } from "./useHomeFeed";
 import { text, type Film } from "./models";
 import { WatchPlanPreview } from './WatchPlans';
 import { appRouteTitle, navigate, safeNext, titlePath, useRoute } from "./routing";
@@ -52,6 +54,7 @@ import MobileAppPrompt from "./MobileAppPrompt";
 import DownloadPrompt from "./DownloadPrompt";
 import { renderHead } from "../seo";
 import { pageFromPath } from "../site";
+import { useInbox } from './useInbox';
 import NotificationsPage, { NotificationBell, NotificationPanel } from './Notifications';
 import MobileNavigation, { desktopNavigation, activeNavigation } from "./MobileNavigation";
 import PublicBrowseHeader from './PublicBrowseHeader';
@@ -83,7 +86,10 @@ export function ConnectedApp() {
   const session = useSession(),
     { user, identity, api } = session,
     route = useRoute();
-  const [revision, setRevision] = useState(0),
+  const [libraryRevision, setLibraryRevision] = useState(0),
+    [historyRevision, setHistoryRevision] = useState(0),
+    [friendsRevision, setFriendsRevision] = useState(0),
+    [plansRevision, setPlansRevision] = useState(0),
     [action, setAction] = useState<Action | null>(null),
     [toast, setToast] = useState(""),
     [query, setQuery] = useState(""),
@@ -91,7 +97,6 @@ export function ConnectedApp() {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [wideNotifications, setWideNotifications] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 641px)').matches);
   const [notificationOwner, setNotificationOwner] = useState<string | null>(null);
-  const [notificationRevision, setNotificationRevision] = useState(0);
   const notificationPath = window.location.pathname + window.location.search;
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
@@ -108,7 +113,7 @@ export function ConnectedApp() {
     }
   }, [wideNotifications, notificationOwner, user?.id]);
   const notificationsOpen = !!user && wideNotifications && (notificationOwner === user.id || route.page === 'notifications');
-  const refreshNotifications = () => setNotificationRevision(value => value + 1);
+  const inbox = useInbox(notificationsOpen || route.page === 'notifications');
   function closeNotifications() {
     setNotificationOwner(null);
     if (route.page === 'notifications') navigate('/app', true);
@@ -128,16 +133,17 @@ export function ConnectedApp() {
   const searchField = useRef<HTMLInputElement>(null), searchToggle = useRef<HTMLButtonElement>(null);
   const currentOwner = useRef(user?.id);
   currentOwner.current = user?.id;
-  const terms = useLoad(`terms:${user?.id ?? "guest"}:${revision}`, () =>
+  const terms = useLoad(`terms:${user?.externalId}:${user?.id ?? "guest"}`, () =>
     user ? api.terms() : Promise.resolve({ accepted: true }),
   );
-  const library = useLoad(`library:${user?.id ?? "guest"}:${revision}`, () =>
-    user ? api.watchlist(user.id) : Promise.resolve([]),
-  );
+  const library = useWatchlistLibrary(user, libraryRevision,
+    route.page === 'home' || route.page === 'watchlist' || (route.page === 'notifications' && wideNotifications));
+  const homeOwner = JSON.stringify([identity?.uid, user?.externalId, user?.id, user?.country]);
+  const homeCache = useMemo(createHomeCache, [homeOwner]);
   const { pending } = useSignupJourney();
   const saveLink = useSaveLink(route.page);
   usePendingSave(library, (film, alreadySaved) => {
-    refresh();
+    refreshLibrary();
     setAction(previous => previous?.type === 'login' ? null : previous);
     setToast(`${film.title} ${alreadySaved ? 'is already in' : 'saved to'} your Watchlist`);
   });
@@ -204,7 +210,15 @@ export function ConnectedApp() {
     try { await session.signOut(); navigate('/app'); }
     catch(error) { setToast(errorMessage(error)); }
   }
-  const refresh = () => setRevision((n) => n + 1);
+  const refreshLibrary = () => setLibraryRevision(n => n + 1);
+  const refreshPlans = () => setPlansRevision(n => n + 1);
+  function episodeChanged(showId: number) {
+    // A confirmed episode change makes the cached next-episode action unsafe.
+    // Retain the show and let the next Home read supply the new action.
+    const previous = homeCache.shows.snapshot;
+    if (previous?.data[0]?.showId === showId)
+      homeCache.shows.snapshot = {...previous, data: [{...previous.data[0], next: null}]};
+  }
   async function save(film: Film, enabled: boolean) {
     if (!user) {
       signupJourney().select(film, signupEntry(window.location.pathname), window.location.pathname==='/'?'/app/explore':window.location.pathname+window.location.search+window.location.hash);
@@ -221,9 +235,9 @@ export function ConnectedApp() {
       await api.save(owner, film, enabled);
       if (currentOwner.current !== owner) return;
       if (!enabled && library.data && !library.loading) {
-        library.updateData(items => items.filter(item => item.id !== film.id || item.kind !== film.kind));
+        library.remove(film);
       } else {
-        refresh();
+        refreshLibrary();
       }
       if (enabled) signupJourney().firstSaved(signupOwner(identity?.uid ?? user.externalId, owner));
       setToast(
@@ -248,7 +262,7 @@ export function ConnectedApp() {
         (item) => item.id === film.id && item.kind === film.kind,
       ),
     busyIds: pending?.phase==='saving' ? new Set([...busyIds, `${pending.film.kind}:${pending.film.id}`]) : busyIds,
-    refresh,
+    episodeChanged,
     toast: setToast,
   };
   const authPage = !user && (route.page === 'join' || route.page === 'sign-in');
@@ -265,7 +279,7 @@ export function ConnectedApp() {
       return saveLink.error ? <ErrorState message={saveLink.error} retry={saveLink.retry}/> : <StartupLoading/>;
     if(route.page==='home'&&session.loading&&!user)return <StartupLoading/>;
     if(route.page==='explore'&&(!identity||user)||route.page==='home'&&!user&&!identity)return <PublicHomePage actions={actions}/>;
-    if (route.page === "person") return <PersonPage key={route.id} id={route.id} actions={actions} revision={revision} />;
+    if (route.page === "person") return <PersonPage key={route.id} id={route.id} actions={actions} />;
     if (route.page === "title")
       return (
         <TitlePage
@@ -273,7 +287,7 @@ export function ConnectedApp() {
           kind={route.kind}
           watchlist={library}
           actions={actions}
-          revision={revision}
+          revision={historyRevision}
         />
       );
     if (route.page === "search")
@@ -288,34 +302,29 @@ export function ConnectedApp() {
   function memberContent() {
     switch (route.page) {
       case "watchlist":
-        return <WatchlistPage library={library} actions={actions} revision={revision} showWatched={route.view === 'watched'} />;
+        return <WatchlistPage library={library} actions={actions} revision={libraryRevision} historyRevision={historyRevision} showWatched={route.view === 'watched'} />;
       case "diary":
-        return <DiaryPage user={user} revision={revision} />;
+        return <DiaryPage user={user} revision={historyRevision} />;
       case "friends":
-        return <FriendsPage onPick={() => actions.open({type:"picker"})} user={user} revision={revision} onChanged={refresh}/>;
+        return <FriendsPage onPick={() => actions.open({type:"picker"})} user={user} revision={friendsRevision}
+          onChanged={() => { homeCache.friends.snapshot = undefined; setFriendsRevision(n => n + 1); }}/>;
       case "profile":
-        return <UserProfilePage key={`${user.id}:me`} revision={revision}/>;
+        return <UserProfilePage key={`${user.id}:me`} revision={libraryRevision + historyRevision}/>;
       case "user-profile":
-        return <UserProfilePage key={`${user.id}:${route.id}`} id={route.id} revision={revision}
+        return <UserProfilePage key={`${user.id}:${route.id}`} id={route.id} revision={friendsRevision}
           onPick={friendId => actions.open({type:'picker',friendId})}/>;
       case "notifications":
-        if (!wideNotifications) return <NotificationsPage key={user.id} revision={revision} onChanged={refreshNotifications}/>;
+        if (!wideNotifications) return <NotificationsPage key={user.id} first={inbox}/>;
         // A direct inbox link on a wide screen opens over Home.
-        return <HomePage user={user} library={library} actions={actions} revision={revision}/>;
+        break;
       case "plans":
         return (
-          <PlansPage library={library.data} owner={user.id} revision={revision} actions={actions} planId={route.page === "plans" ? route.planId : undefined} />
-        );
-      default:
-        return (
-          <HomePage
-            user={user}
-            library={library}
-            actions={actions}
-            revision={revision}
-          />
+          <PlansPage library={library.data} owner={user.id} revision={plansRevision} actions={actions} planId={route.page === "plans" ? route.planId : undefined} />
         );
     }
+    return <HomeCache.Provider key={homeOwner} value={homeCache}>
+      <HomePage user={user} library={library} actions={actions} revision={plansRevision} libraryRevision={libraryRevision}/>
+    </HomeCache.Provider>;
   }
   const activePage = activeNavigation(route, user?.id ?? '');
   const desktopPage = ['explore', 'title', 'person', 'search'].includes(route.page) ? 'explore' : activePage;
@@ -365,7 +374,7 @@ export function ConnectedApp() {
           <button className="fx-button fx-header-log" aria-label="Log a watch" onClick={() => navigate("/app/search")}>
             <Plus size={17} aria-hidden="true"/><span>Log a watch</span>
           </button>
-          <NotificationBell key={user.id} revision={revision + notificationRevision} current={route.page === "notifications"} expanded={notificationsOpen} onOpen={wideNotifications ? () => setNotificationOwner(user.id) : undefined}/>
+          <NotificationBell key={user.id} first={inbox} current={route.page === "notifications"} expanded={notificationsOpen} onOpen={wideNotifications ? () => setNotificationOwner(user.id) : undefined}/>
           <Link to="/app/profile" className="fx-header-profile" aria-label="Your profile" aria-current={activePage === "profile" ? "page" : undefined}><Avatar person={user}/></Link>
         </div>
       </header>}
@@ -405,14 +414,14 @@ export function ConnectedApp() {
         </div>
       </div>
       {!user && footer}
-      {notificationsOpen && <NotificationPanel key={user.id} revision={revision} onChanged={refreshNotifications} onClose={closeNotifications} onNavigate={() => setNotificationOwner(null)}/>}
+      {notificationsOpen && <NotificationPanel key={user.id} first={inbox} onClose={closeNotifications} onNavigate={() => setNotificationOwner(null)}/>}
       {action?.type === "terms" && user && (
         <TermsSheet
           version={action.version}
           onClose={() => setAction(null)}
           onAccepted={() => {
             setAction(null);
-            refresh();
+            terms.retry();
             setToast("Your terms acceptance has been saved");
           }}
         />
@@ -431,16 +440,17 @@ export function ConnectedApp() {
           onClose={() => setAction(null)}
           onSaved={(includedReview) => {
             setAction(null);
-            refresh();
+            setHistoryRevision(n => n + 1);
+            refreshLibrary();
             setToast(includedReview ? "Your watch and review have been saved" : "Your film night is in your diary");
             navigate("/app/diary");
           }}
         />
       )}
-      {action?.type === 'rate-show' && user && <ShowRating key={`${user.id}:${action.film.id}`} film={action.film} onClose={() => setAction(null)} onSaved={() => { action.onSaved?.(); setAction(null); refresh(); setToast('Your show rating has been saved'); }}/>}
+      {action?.type === 'rate-show' && user && <ShowRating key={`${user.id}:${action.film.id}`} film={action.film} onClose={() => setAction(null)} onSaved={() => { action.onSaved?.(); setAction(null); setHistoryRevision(n => n + 1); setToast('Your show rating has been saved'); }}/>}
       {action?.type === "plan-film" && user && (
         <WatchPlanComposer key={user.id} film={action.film} context={{viewer:{type:'solo'},place:'undecided'}}
-          fromTitle onBack={() => setAction(null)} onClose={() => setAction(null)} onSaved={refresh}
+          fromTitle onBack={() => setAction(null)} onClose={() => setAction(null)} onSaved={refreshPlans}
           onViewPlans={() => { setAction(null); navigate('/app/plans'); }}/>
       )}
       {action?.type === "picker" && user && (
@@ -448,7 +458,7 @@ export function ConnectedApp() {
           key={user.id}
           initialMood={action.mood}
           initialFriend={action.friendId}
-          onPlanSaved={refresh}
+          onPlanSaved={refreshPlans}
           onViewPlans={() => { setAction(null); navigate('/app/plans'); }}
           onClose={() => setAction(null)}
           onChoose={(film) => {
