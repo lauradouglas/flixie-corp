@@ -33,6 +33,7 @@ async function setup({ wide = true, path = '/app/watchlist', initial = [notice()
   const mutations: unknown[] = [];
   const me = account({ id: 'fictional-alex', externalId: 'fictional-alex-uid', username: 'fixture_alex', firstName: 'Alex', completedSetup: true, country: { abbreviation: 'GB' } }, 'fictional-alex-uid');
   const api = {
+    trendingMovies: async () => [],
     terms: async () => ({ accepted: true }), watchlist: async () => { libraryReads++; return []; }, watchlistDetails: async () => [], watchSoon: async () => [], diary: async () => [], continued: async () => [], friends: async () => [], plans: async () => [], profileFriends: async () => [], friendRequests: async () => [],
     inbox: async (_uid: string, _id: string, pageCursor?: string) => {
       if (failRead) throw Error('Inbox unavailable. Please try again.');

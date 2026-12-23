@@ -23,6 +23,7 @@ let notices=params.has('empty')?[]:labels.map(([title,message],index)=>({id:'fic
 let failRead=params.has('error'),failWrite=false,failPanel=params.has('inboxError'),inboxReads=0;
 window.notificationFixture={writes:[],failNextWrite(){failWrite=true},failNextRead(){failRead=true}};
 const api={terms:async()=>({accepted:true}),watchlist:async()=>titles,watchlistDetails:async()=>titles,watchSoon:async()=>[],diary:async()=>[],continued:async()=>[],friends:async()=>[],plans:async()=>[],profileFriends:async()=>people,friendRequests:async()=>[],
+ trendingMovies:async()=>[],
  inbox:async(_uid,_id,cursor)=>{inboxReads++;if(failRead||failPanel&&inboxReads===2){failRead=false;failPanel=false;throw Error('Your notifications could not be loaded. Please try again.')}return {items:notices.slice(cursor?4:0,cursor?undefined:4).map(item=>({...item})),unreadCount:notices.filter(n=>!n.read).length,nextCursor:!cursor&&notices.length>4?'fictional-page-2':null}},
  setNotificationRead:async(uid,id,read)=>{if(failWrite){failWrite=false;throw Error('Your read status could not be saved. Please try again.')}notices=notices.map(n=>n.id===id?{...n,read}:n);window.notificationFixture.writes.push({uid,id,read});return {id,read}},
  readAllNotifications:async(uid)=>{notices=notices.map(n=>({...n,read:true}));window.notificationFixture.writes.push({uid,all:true});return {success:true}},

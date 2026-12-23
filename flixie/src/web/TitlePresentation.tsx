@@ -9,7 +9,11 @@ import { imageUrl, movieMeta, text, type Film } from './models';
 export function backdropPath(film: Film) {
   return text(film.raw.backdropPath) || text(film.raw.backdropUrl) || text(film.raw.backdrop_path);
 }
-export function TitleArtwork({ film }: { film: Film }) {
+export function TitleArtwork({ film, onSettled, priority = 'high' }: {
+  film: Film;
+  onSettled?: () => void;
+  priority?: 'high' | 'low';
+}) {
   const path = backdropPath(film);
   const src = imageUrl(path, 'w1280');
   const [failed, setFailed] = useState(false);
@@ -17,7 +21,13 @@ export function TitleArtwork({ film }: { film: Film }) {
   if (!src || failed) return null;
   return <picture className="fx-title-artwork" aria-hidden="true">
     <source media="(max-width: 680px), (max-width: 960px) and (max-height: 500px) and (pointer: coarse)" srcSet={imageUrl(path,'w780')}/>
-    <img src={src} loading="eager" fetchPriority="high" alt="" width={1280} height={720} onError={() => setFailed(true)}/>
+    <img src={src} loading="eager" fetchPriority={priority} alt="" width={1280} height={720}
+      onLoad={onSettled && (event => {
+        const image = event.currentTarget;
+        if (image.decode) void image.decode().then(onSettled, onSettled);
+        else onSettled();
+      })}
+      onError={() => { setFailed(true); onSettled?.(); }}/>
   </picture>;
 }
 

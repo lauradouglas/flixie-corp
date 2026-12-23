@@ -291,6 +291,56 @@ test('without a plan the featured movie comes from trending, follows saves and k
   } finally { await t.close(); }
 });
 
+test('Home keeps the visible film and actions until the latest selection has decoded, including out-of-order loads', async () => {
+  const t = await setup();
+  const user = account({id:'alex',externalId:'local-alex',username:'alex'}, 'local-alex');
+  const films = ['Alien','Interstellar','Obsession'].map((title,index) =>
+    film({id:index+1,title,posterPath:'/' + title + '.jpg'}));
+  const reads: number[] = [];
+  const opened: number[] = [];
+  const api = {
+    trendingMovies: async()=>films, watchSoon:async()=>[], watchlistDetails:async()=>[],
+    diary:async()=>[], continued:async()=>[], friends:async()=>[], plans:async()=>[],
+    title:async(id:number)=>{
+      reads.push(id);
+      return film({...films[id-1].raw,backdropPath:'/scene-' + id + '.jpg'});
+    },
+  };
+  const click = (selector:string) => act(async()=>t.doc.querySelector<HTMLButtonElement>(selector)!.click());
+  const title = () => t.doc.querySelector('.fx-night-feature h2')?.textContent;
+  const scene = (id:number) => t.doc.querySelector<HTMLImageElement>('.fx-feature-art img[src$="/scene-' + id + '.jpg"]')!;
+  const loaded = (id:number) => act(async()=>{ scene(id).dispatchEvent(new t.dom.window.Event('load')); });
+  try {
+    await t.render(createElement(runtime.SessionContext.Provider,{value:{user,api}},createElement(runtime.HomePage,{
+      user,revision:0,library:{data:[],loading:false,error:'',retry(){}},
+      actions:{...actions,open:(action:{film:{id:number}})=>opened.push(action.film.id)},
+    })));
+    assert.deepEqual(reads,[1], 'load the leading film first');
+    await loaded(1);
+    assert.deepEqual(reads,[1,2,3]);
+    const first = scene(1);
+    await click('[aria-label="Feature Interstellar"]');
+    await click('[aria-label="Feature Obsession"]');
+    await loaded(2);
+    assert.equal(title(),'Alien');
+    assert.equal(first.closest('.fx-feature-art')?.hasAttribute('hidden'),false);
+    await click('.fx-night-actions button');
+    let decode!: () => void;
+    scene(3).decode = () => new Promise<void>(resolve=>{ decode=resolve; });
+    await loaded(3);
+    assert.equal(title(),'Alien');
+    await act(async()=>decode());
+    assert.equal(title(),'Obsession');
+    assert.equal(scene(3).closest('.fx-feature-art')?.hasAttribute('hidden'),false);
+    await click('.fx-night-actions button');
+    assert.deepEqual(opened,[1,3]);
+    await click('[aria-label="Feature Alien"]');
+    assert.equal(title(),'Alien');
+    assert.equal(scene(1),first);
+    assert.deepEqual(reads,[1,2,3], 'returning to a film reuses the mounted image and its metadata');
+  } finally { await t.close(); }
+});
+
 test('Home switches between a scheduled ticket and saved films with working film actions when the chart fails', async () => {
   const t = await setup();
   const user = account({id:'fictional-owner', externalId:'alex-uid', username:'alex'}, 'alex-uid');

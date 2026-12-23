@@ -1,23 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, BookmarkCheck, BookmarkPlus, Check, Clock3, MapPin, TrendingUp, Tv } from 'lucide-react';
 import { useSession } from './auth';
 import { AvatarLink, FilmMeta, Link, Poster } from './components';
 import { useLoad } from './hooks';
-import type { Film, Plan } from './models';
+import { imageUrl, object, type Film, type Plan } from './models';
 import type { PageActions } from './pages';
 import { titlePath } from './routing';
 import { backdropPath, TitleArtwork } from './TitlePresentation';
 import { planFilm, planPlace, planSchedule, planStatus } from './watchPlanPresentation';
 import './home-feature.css';
 
-// Compact library and invitation responses can omit landscape art.
-// Fetch only the featured title. Its actions stay usable during this read.
+// Compact charts, library entries and invitations can omit landscape art.
 function useFeaturedFilm(film: Film) {
   const { api } = useSession();
   const path = backdropPath(film);
   const detail = useLoad(`feature:${film.kind}:${film.id}:${path}`, async signal =>
     path ? null : api.title(film.id, film.kind, signal));
-  return detail.data?.id === film.id ? detail.data : film;
+  return {film: detail.data?.id === film.id ? detail.data : film, loading: !path && detail.loading};
 }
 
 function FeatureArt({film}: {film: Film}) {
@@ -49,7 +48,7 @@ export function PlanTicket({plan, owner, onOpen, home = false}: {
   plan: Plan; owner: string; onOpen: () => void; home?: boolean;
 }) {
   // Only scheduled plans with a selected film can be featured.
-  const film = useFeaturedFilm(planFilm(plan)!);
+  const {film} = useFeaturedFilm(planFilm(plan)!);
   const guests = plan.people.filter(person => person.response !== 'declined');
   const names = guests.slice(0, 3).map(person => person.id === owner ? 'You' : person.firstName || person.username);
   const status = planStatus(plan);
@@ -74,16 +73,47 @@ export function PlanTicket({plan, owner, onOpen, home = false}: {
   </article>;
 }
 
+// Keep each responsive picture mounted. A late load can only mark its own
+// picture ready, never change the selection after another poster was tapped.
+function SpotlightArt({item, selected, visible, show}: {
+  item: Film; selected: boolean; visible: boolean; show: (film: Film) => void;
+}) {
+  const {film, loading} = useFeaturedFilm(item);
+  const path = backdropPath(film);
+  const [settled, setSettled] = useState('');
+  const [timedOut, setTimedOut] = useState(false);
+  const ready = timedOut || (!loading && (!imageUrl(path) || settled === path));
+  useEffect(() => {
+    if (!selected) return;
+    if (ready) { show(film); return; }
+    // A stalled image or metadata request must not lock out film actions.
+    const fallback = window.setTimeout(() => setTimedOut(true), 5000);
+    return () => window.clearTimeout(fallback);
+  }, [selected, ready, film, show]);
+  return <div className="fx-feature-art" aria-hidden="true" hidden={!visible}>
+    {!timedOut && <TitleArtwork key={path} film={film} priority={selected ? 'high' : 'low'}
+      onSettled={() => setSettled(path)}/>}
+    {ready && <Poster film={film}/>}
+  </div>;
+}
+
 export function FilmSpotlight({films, actions, trending, canSave}: {
   films: Film[]; actions: PageActions; trending: boolean; canSave: boolean;
 }) {
   const [selection, select] = useState<number>();
-  const film = useFeaturedFilm(films.find(item => item.id === selection) ?? films[0]);
+  const [shown, show] = useState<Film>();
+  const requested = films.find(item => item.id === selection) ?? films[0];
+  const film = shown && films.some(item => item.id === shown.id) ? shown : films[0];
+  // Start the two remaining pictures only after the first one is ready.
+  const saveData = typeof navigator !== 'undefined' && 'connection' in navigator && object(navigator.connection).saveData === true;
+  const preload = shown && !saveData;
   const saved = actions.saved(film);
   const label = trending ? 'Trending this week' : 'From your watchlist';
   return <section className="fx-night-feature fx-soon" aria-label={label}>
     <div className="fx-night-body">
-      <FeatureArt film={film}/>
+      {films.map(item => (preload || item.id === film.id || item.id === requested.id) &&
+        <SpotlightArt key={item.id} item={item} selected={item.id === requested.id}
+          visible={item.id === film.id} show={show}/>)}
       <div className="fx-night-copy">
         <p className="fx-spotlight-source">
           {trending ? <TrendingUp size={17} aria-hidden="true"/> : <BookmarkCheck size={17} aria-hidden="true"/>}
@@ -109,7 +139,8 @@ export function FilmSpotlight({films, actions, trending, canSave}: {
       </div>
       {films.length > 1 && <div className="fx-night-choices" role="group" aria-label={trending ? 'Feature a trending film' : 'Feature a saved film'}>
         {films.map(item => <button key={item.id} aria-label={`Feature ${item.title}`}
-          aria-pressed={item.id === film.id} onClick={() => select(item.id)}><Poster film={item}/></button>)}
+          aria-pressed={item.id === film.id} aria-busy={item.id === requested.id && item.id !== film.id}
+          onClick={() => select(item.id)}><Poster film={item}/></button>)}
       </div>}
     </div>
   </section>;

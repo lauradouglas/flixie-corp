@@ -136,6 +136,7 @@
   background: transparent; border: 0; opacity: .78;
 }
 .flixie-web .fx-night-choices button[aria-pressed=true] { outline: 2px solid white; outline-offset: 3px; opacity: 1; }
+.flixie-web .fx-night-choices button[aria-busy=true] { outline: 2px dashed #e0d7ff; outline-offset: 3px; }
 .flixie-web .fx-night-choices button:focus-visible { outline: 3px solid #ffc857; outline-offset: 3px; }
 .flixie-web .fx-night-choices .fx-poster { width: 100%; height: auto; aspect-ratio: 2/3; object-fit: contain; }
 .flixie-web .fx-ticket-date {
