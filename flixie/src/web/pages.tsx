@@ -65,7 +65,7 @@ import { useCatalogSnapshot } from './useCatalogSnapshot';
 import type { CatalogCard } from '../catalogCards';
 import DownloadPrompt from "./DownloadPrompt";
 import type { Action } from "./actions";
-import { PlanTicket, SavedSpotlight } from './HomeFeature';
+import { FilmSpotlight, PlanTicket } from './HomeFeature';
 import { homePlan } from './planSelection';
 import { sharedMediaOpenLink, sharedMediaStore } from "../mediaShare";
 type Resource<T> = {
@@ -237,14 +237,18 @@ export function HomePage({
   const shows = useLoad(`home-shows:${key}`, () => api.continued(user.id));
   const friends = useLoad(`home-friends:${key}`, () => api.friends(user.id));
   const planFeed = useLoad(`home-plans:${key}`, () => api.plans());
+  // Keep the selected chart entry stable across library refreshes.
+  const trending = useLoad(`home-trending:${user.id}`, signal => api.trendingMovies(signal));
   const savedTitles = mergeWatchlistDetails(library.data ?? [], details.data ?? []);
   const next = homePlan(planFeed.data ?? [], user.id);
   const savedMovies = new Map(savedTitles.filter(f => f.kind === 'movie').map(f => [f.id, f]));
   const marked = (soon.data ?? []).filter(f => f.kind === 'movie' && savedMovies.has(f.id))
     .map(f => savedMovies.get(f.id)!);
   const savedPreview = homeSavedFilms(marked, savedTitles);
-  const spotlight = savedPreview.map(entry => entry.film);
-  const more = next ? savedPreview : homeSavedFilms([], savedTitles.filter(f => !spotlight.includes(f)));
+  const chart = trending.data ?? [];
+  const savedFallback = !next && !trending.loading && !chart.length;
+  const spotlight = savedFallback ? savedPreview.map(entry => entry.film) : chart;
+  const more = savedFallback ? homeSavedFilms([], savedTitles.filter(f => !spotlight.includes(f))) : savedPreview;
   // A partial list has the wrong order. Inserting releases at the front of
   // an existing scroller also makes browsers anchor it to the wrong film.
   const ordering = library.loading || (savedTitles.length > 0 && (soon.loading || details.loading));
@@ -272,20 +276,29 @@ export function HomePage({
     <>
       <div className="fx-welcome">
         <h1>Hello, {user.firstName || user.username}.</h1>
-        <button className="fx-button fx-primary" onClick={() => actions.open({type:'picker'})}>
-          <Shuffle size={18} aria-hidden="true"/>Pick for us tonight
-        </button>
       </div>
       <div className="fx-home-columns">
         <div className="fx-primary-column">
-          {next ? <PlanTicket key={next.id} plan={next} owner={user.id} home
-            onOpen={() => actions.open({type:'plan',plan:next})}/> :
-            spotlight.length ? <SavedSpotlight key={user.id} films={spotlight} actions={actions}/> :
-            library.loading || planFeed.loading ? <Loading layout="saved" label="Loading your saved films…"/> :
-            library.error ? <ErrorState message={library.error} retry={library.retry}/> :
-            <Empty title="A good film night starts with a save">
-              <Link className="fx-text-button" to="/app/explore">Explore films &amp; TV <ArrowRight size={17}/></Link>
-            </Empty>}
+          <div className="fx-home-tonight">
+            {next ? <PlanTicket key={next.id} plan={next} owner={user.id} home
+              onOpen={() => actions.open({type:'plan',plan:next})}/> :
+              spotlight.length ? <FilmSpotlight key={user.id} films={spotlight} actions={actions}
+                trending={!savedFallback} canSave={!library.loading && !library.error}/> :
+              trending.loading || library.loading || planFeed.loading ? <Loading layout="saved" label="Loading films…"/> :
+              <Empty title="Find your next film">
+                <Link className="fx-text-button" to="/app/explore">Explore films &amp; TV <ArrowRight size={17}/></Link>
+              </Empty>}
+            <button type="button" className="fx-home-pick" aria-labelledby="home-pick-title"
+              aria-describedby="home-pick-description" onClick={() => actions.open({type:'picker'})}>
+              <img src="/web/pip-hoodie.png" width="56" height="59" alt=""/>
+              <span>
+                <strong id="home-pick-title">Pick for us tonight</strong>
+                <span id="home-pick-description">Choose a mood and who’s watching.</span>
+              </span>
+              <ArrowRight size={21} aria-hidden="true"/>
+            </button>
+          </div>
+          {library.error && <ErrorState message={library.error} retry={library.retry}/>}
           {planFeed.error ? <ErrorState message="Watch Plans could not be loaded." retry={planFeed.retry}/> :
             planFeed.data?.length === 0 && <span className="fx-visually-hidden">No film nights planned yet.</span>}
           {(ordering || shown.length > 0) && (
@@ -313,7 +326,7 @@ export function HomePage({
             </section>
           )}
           {more.length > 0 && <section>
-            <SectionHeading to="/app/watchlist" label="Watchlist">{next ? 'Saved for another night' : 'More from your watchlist'}</SectionHeading>
+            <SectionHeading to="/app/watchlist" label="Watchlist">{savedFallback ? 'More from your watchlist' : 'Saved for another night'}</SectionHeading>
             <div className="fx-saved-preview">
               {more.map(({film,watchSoon}) => <article className="fx-soon" key={film.id}>
                 <Link className="fx-poster-button" to={titlePath(film.id)}><Poster film={film}/></Link>

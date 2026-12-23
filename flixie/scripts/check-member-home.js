@@ -10,9 +10,36 @@ async page => {
   };
   const click = label => page.getByRole('button', {name: label, exact:true}).click();
   const fit = async () => {
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (overflow > 1) throw Error(`Page overflow ${overflow}px on ${page.url()}`);
   };
+  const checkMobileViolet = async feature => {
+    const violet = await feature.evaluate(card => {
+      const body = card.querySelector('.fx-night-body');
+      const date = card.querySelector('.fx-ticket-date');
+      return getComputedStyle(card).backgroundColor === 'rgb(39, 31, 72)' &&
+        getComputedStyle(body).backgroundImage.includes('rgb(61, 48, 111)') &&
+        (!date || getComputedStyle(date).backgroundColor === 'rgb(57, 45, 100)');
+    });
+    if (!violet) throw Error(`Missing Violet feature on ${page.url()}`);
+  };
+  // Upcoming releases put accessible date labels on posters beyond the viewport.
+  // Only the shelf should move horizontally, including on a cold mobile load.
+  for (const plan of ['&noPlan', '']) {
+    await page.setViewportSize({width:402, height:874});
+    await go('/app?priority&artwork&guides' + plan);
+    const shelf = page.getByRole('group', {name:'Your saved films and TV'});
+    await shelf.locator('time').nth(2).waitFor({state:'attached'});
+    await fit();
+    const scroll = await shelf.evaluate(row => {
+      window.scrollTo({left:200, behavior:'instant'});
+      row.scrollTo({left:row.clientWidth, behavior:'instant'});
+      return {page:window.scrollX, shelf:row.scrollLeft};
+    });
+    if (scroll.page !== 0 || scroll.shelf <= 0)
+      throw Error(`Expected only the watchlist to scroll: ${JSON.stringify(scroll)}`);
+    await fit();
+  }
   await go('/app?guides&artwork');
   const section = page.locator('.fx-picks-home');
   const cards = section.locator('.fx-guide-link');
@@ -36,11 +63,28 @@ async page => {
     const rail = document.querySelector('.fx-picks-carousel');
     return Math.abs(rail.children[1].getBoundingClientRect().left - rail.getBoundingClientRect().left) < 1;
   });
+  const ticket = page.getByRole('article', {name:'Your next Watch Plan'});
+  await checkMobileViolet(ticket);
   await click('View Watch Plan');
   await page.getByRole('heading',{name:'Your Watch Plan'}).waitFor();
+  await go('/app/plans?artwork');
+  await ticket.locator('.fx-ticket-date').waitFor();
+  await checkMobileViolet(ticket);
+  await fit();
   await go('/app?noPlan&artwork');
+  const chart = page.getByRole('region',{name:'Trending this week'});
+  await chart.waitFor();
   await click('Feature Alien');
-  await page.locator('.fx-night-feature h2').getByText('Alien').waitFor();
+  await chart.locator('h2').getByText('Alien').waitFor();
+  await checkMobileViolet(chart);
+  await chart.getByRole('button',{name:'Remove Alien from watchlist'}).click();
+  await chart.getByRole('button',{name:'Save Alien to watchlist'}).click();
+  await chart.getByRole('button',{name:'Remove Alien from watchlist'}).waitFor();
+  await click('Pick for us tonight');
+  await page.getByRole('heading',{name:'What do you fancy?'}).waitFor();
+  await go('/app?noPlan&artwork&noTrends');
+  await page.getByRole('region',{name:'From your watchlist'}).waitFor();
+  await fit();
   await go('/app/explore');
   await page.locator('.fx-explore-guide').waitFor();
   await fit();
@@ -80,5 +124,5 @@ async page => {
   await click('Make a Watch Plan');
   await page.locator('.fx-plan-compose-film h3').getByText('The Odyssey').waitFor();
   if (await page.locator('.fx-plan-friend-choices input:checked').count() !== 1) throw Error('Invitee missing');
-  return 'Complete guide cards, next guide, ticket, spotlight, Explore, diary, friends, badge preview and picker through plan composer passed';
+  return 'Watchlist scroll, complete guides, ticket, weekly chart, saved fallback, picker, Explore, diary, friends, badges and plan composer passed';
 }

@@ -25,7 +25,8 @@
 .fx-pick-pagination{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.fx-pick-pagination button:disabled{opacity:.45;cursor:default}
 
 /* Compact Home previews preserve full artwork instead of stretching four cards. */
-.flixie-web .fx-home-watchlist-preview .fx-film-shelf{display:flex;gap:16px;overflow-x:auto;align-items:flex-start;scroll-snap-type:x proximity;padding-bottom:12px;scrollbar-color:var(--fx-purple) var(--fx-lift)}
+/* Keep absolutely positioned release labels inside the scrolling shelf. */
+.flixie-web .fx-home-watchlist-preview .fx-film-shelf{position:relative;display:flex;gap:16px;overflow-x:auto;align-items:flex-start;scroll-snap-type:x proximity;padding-bottom:12px;scrollbar-color:var(--fx-purple) var(--fx-lift)}
 .flixie-web .fx-home-watchlist-preview .fx-film-shelf>*{flex:0 0 clamp(112px,12vw,152px);min-width:0;max-width:152px;scroll-snap-align:start}
 .flixie-web .fx-home-watchlist-preview .fx-film-shelf:focus-visible{outline:2px solid var(--fx-purple);outline-offset:4px}
 .flixie-web .fx-home-watchlist-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-4px 0 14px}

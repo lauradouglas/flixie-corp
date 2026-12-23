@@ -74,6 +74,7 @@ function requireFixtureOwner(uid,owner){if(uid!==me.externalId||owner!==me.id)th
 
 const apiData={
  terms:()=>({accepted:true}),watchlist:()=>localLibrary,watchlistDetails:()=>localLibrary,watchSoon:()=>movies.slice(0,2),diary:()=>diary,
+ trendingMovies:()=>movies.slice(0,3),
  continued:()=>shows.map(f=>({showId:f.id,title:f.title,posterPath:f.posterPath,watched:3,total:12,last:{season:1,episode:3,title:'The third episode'}})),
  showProgress:()=>({seasons:season(1)}),friends:()=>activities,plans:()=>plans,watchPlan:(_,id)=>plans.find(p=>p.id===id),
  profileFriends:()=>people,friendRequests:()=>[{id:'fictional-request',from:people[1],to:me,status:'PENDING',createdAt:dates(-1)}],searchPeople:()=>people,

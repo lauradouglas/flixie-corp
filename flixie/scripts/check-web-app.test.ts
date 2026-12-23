@@ -19,6 +19,26 @@ const reply = (value: unknown, status = 200) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
+test('member Home reads the verified weekly movie chart in order and keeps three usable posters', async () => {
+  const api = new FlixieApi(local, () => identity, async (url, init) => {
+    assert.equal(String(url), local + '/trending/movie/week');
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer current');
+    return reply([
+      {id:1,name:'TV',mediaType:'SHOW',poster:'/tv.jpg'},
+      {id:2,name:'Bad poster',poster:'https://example.invalid/file.jpg'},
+      {id:348,name:'Alien',mediaType:'MOVIE',poster:'/alien.jpg',releaseDate:'Fri May 25 1979',overview:'A crew in deep space.'},
+      {id:348,name:'Duplicate',poster:'/duplicate.jpg'},
+      {id:157336,title:'Interstellar',posterPath:'/space.jpg',releaseDate:'2014-11-07'},
+      {id:3,name:'Obsession',poster:'/obsession.jpg'}, {id:4,name:'Fourth',poster:'/fourth.jpg'},
+    ]);
+  });
+  const films = await api.trendingMovies(new AbortController().signal);
+  assert.deepEqual(films.map(item => [item.kind,item.title]), [['movie','Alien'],['movie','Interstellar'],['movie','Obsession']]);
+  assert.equal(films[0].releaseDate,'1979');
+  assert.equal(films[1].releaseDate,'2014-11-07');
+  assert.equal(films[0].overview,'A crew in deep space.');
+});
+
 test('website registration overrides supplied platform and never depends on analytics', async () => {
   let creates = 0;
   const api = new FlixieApi(local, () => identity, async (url, init) => {

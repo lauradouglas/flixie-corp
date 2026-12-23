@@ -161,7 +161,7 @@ test('app navigation gives each screen a readable tab label without copying priv
 
 test('restoring a saved sign-in never flashes guest Home before the member Home',async()=>{
  const t=await setup('/app');
- const api={...apiDefaults,watchlist:async()=>[],watchlistDetails:async()=>[],watchSoon:async()=>[],diary:async()=>[],continued:async()=>[],friends:async()=>[],plans:async()=>[],inbox:async()=>({items:[],unreadCount:0,nextCursor:null})};
+ const api={...apiDefaults,trendingMovies:async()=>[],watchlist:async()=>[],watchlistDetails:async()=>[],watchSoon:async()=>[],diary:async()=>[],continued:async()=>[],friends:async()=>[],plans:async()=>[],inbox:async()=>({items:[],unreadCount:0,nextCursor:null})};
  const base=session(api);
  const render=(extra:Record<string,unknown>)=>t.render(createElement(runtime.SessionContext.Provider,{value:{...base,...extra}},createElement(runtime.ConnectedApp)));
  try{

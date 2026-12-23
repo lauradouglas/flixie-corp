@@ -31,7 +31,7 @@ test('Home renders twelve prioritised saved titles, removes in place and retries
   const details=Array.from({length:14},(_,index)=>film({id:index+1,title:`Saved ${index+1}`,releaseDate:index===13?future(2):index===12?future(7):'2000-01-01'}));
   let items=details.map(item=>film({id:item.id,title:item.title})),revision=0,fail=false,detailReads=0,otherReads=0;
   const user=account({id:'fictional-home',externalId:'fictional-home-uid',username:'home'},'fictional-home-uid');
-  const api={watchSoon:async()=>{otherReads++;return [details[11]];},watchlistDetails:async()=>{detailReads++;if(fail)throw Error('Fictional metadata failure');return details;},diary:async()=>{otherReads++;return [];},continued:async()=>[],friends:async()=>[],plans:async()=>[]};
+  const api={trendingMovies:async()=>[],watchSoon:async()=>{otherReads++;return [details[11]];},watchlistDetails:async()=>{detailReads++;if(fail)throw Error('Fictional metadata failure');return details;},diary:async()=>{otherReads++;return [];},continued:async()=>[],friends:async()=>[],plans:async()=>[]};
   const titles=()=>[...t.doc.querySelectorAll('.fx-home-watchlist-preview .fx-film-title')].map(node=>node.textContent);
   const render=()=>t.render(createElement(runtime.SessionContext.Provider,{value:{api,user}},createElement(runtime.HomePage,{user,library:{data:items,loading:false,error:'',retry(){}},revision,actions:{...actions,saved:()=>true,save:async(item:ReturnType<typeof film>,enabled:boolean)=>{assert.equal(enabled,false);items=items.filter(saved=>saved.id!==item.id);await render();}}})));
   try{
@@ -68,7 +68,7 @@ test('Home reveals independent sections, retries only a failed feed, and discard
   const pending=new Map<string,{resolve:(value:unknown)=>void;reject:(error:Error)=>void}>();
   const calls:Record<string,number>={};
   const request=(key:string)=>{calls[key]=(calls[key]??0)+1;return new Promise((resolve,reject)=>pending.set(key,{resolve,reject}));};
-  const api={watchSoon:()=>request('soon'),watchlistDetails:()=>request('details'),diary:(id:string)=>request('diary:'+id),continued:(id:string)=>request('shows:'+id),friends:(id:string)=>request('friends:'+id),plans:()=>request('plans')};
+  const api={trendingMovies:()=>request('trends'),watchSoon:()=>request('soon'),watchlistDetails:()=>request('details'),diary:(id:string)=>request('diary:'+id),continued:(id:string)=>request('shows:'+id),friends:(id:string)=>request('friends:'+id),plans:()=>request('plans')};
   const library={data:[film({id:348,title:'Alien'})],loading:false,error:'',retry(){}};
   const render=(id:string)=>t.render(createElement(runtime.SessionContext.Provider,{value:{api}},createElement(runtime.HomePage,{user:account({id,externalId:id,username:id},id),library,actions,revision:0})));
   try{
@@ -85,7 +85,9 @@ test('Home reveals independent sections, retries only a failed feed, and discard
     assert(!t.doc.body.textContent!.includes('Friends’ activity could not be loaded.'));
     await act(async()=>pending.get('diary:alex')!.reject(Error('Unavailable')));
     assert(t.doc.body.textContent!.includes('Your recent film night could not be loaded.'));
-    const stale=pending.get('shows:alex')!,oldDetails=pending.get('details')!;await render('jamie');
+    const stale=pending.get('shows:alex')!,oldDetails=pending.get('details')!,oldTrends=pending.get('trends')!;await render('jamie');
+    await act(async()=>oldTrends.resolve([film({id:3,title:'Previous country chart'})]));
+    assert(!t.doc.body.textContent!.includes('Previous country chart'));
     await act(async()=>stale.resolve([{id:1,title:'Previous account show',watched:1,total:2}]));
     await act(async()=>oldDetails.resolve([film({id:348,title:'Previous account saved title',releaseDate:'2099-01-01'})]));
     assert(!t.doc.body.textContent!.includes('Previous account show'));
@@ -100,6 +102,7 @@ test('Home reserves the watchlist on refresh and reveals posters once in watch-s
   const saved = [film({id:348,title:'Alien'}), film({id:2,title:'Upcoming'}), film({id:3,title:'Watch first'})];
   let finishDates!: (items:typeof saved) => void, finishSoon!: (items:typeof saved) => void;
   const api = {
+    trendingMovies: async()=>[],
     watchlistDetails: () => new Promise(resolve => { finishDates = resolve; }),
     watchSoon: () => new Promise(resolve => { finishSoon = resolve; }),
     diary: async()=>[], continued: async()=>[], friends: async()=>[], plans: async()=>[],
@@ -246,7 +249,99 @@ test('first-paint typography has one shared Manrope face with no late replacemen
   assert((await readFile(resolve('src/index.css'),'utf8')).includes('@import "./theme.css"'),'the shared face must be in the initial stylesheet');
 });
 
-test('Home switches between a scheduled ticket and saved films with working film actions', async () => {
+test('without a plan the featured movie comes from trending, follows saves and keeps the picker separate', async () => {
+  const t = await setup();
+  const user = account({id:'alex',externalId:'local-alex',username:'alex'}, 'local-alex');
+  const movies = [film({id:348,title:'Alien'}),film({id:157336,title:'Interstellar'})];
+  const opened: {type:string; film?:typeof movies[number]}[] = [];
+  const saves: [number,boolean][] = [];
+  let reads = 0;
+  const api = {
+    trendingMovies: async()=>{reads++; return movies;},
+    watchSoon:async()=>[], watchlistDetails:async()=>[], diary:async()=>[], continued:async()=>[],
+    friends:async()=>[], plans:async()=>[], title:async(id:number)=>movies.find(item=>item.id===id),
+  };
+  const render = (revision:number, saved:typeof movies) => t.render(createElement(runtime.SessionContext.Provider,
+    {value:{user,api}},createElement(runtime.HomePage,{user,revision,
+      library:{data:saved,loading:false,error:'',retry(){}},actions:{...actions,
+        open:(action:typeof opened[number])=>opened.push(action),
+        saved:(movie:typeof movies[number])=>saved.some(item=>item.id===movie.id),
+        save:async(movie:typeof movies[number],enabled:boolean)=>{saves.push([movie.id,enabled]);},
+      }})));
+  const click = (selector:string) => act(async()=>t.doc.querySelector<HTMLButtonElement>(selector)!.click());
+  try {
+    await render(0,[]);
+    assert.equal(t.doc.querySelector('.fx-spotlight-source')?.textContent,'Trending this week');
+    assert.equal(t.doc.querySelector('.fx-night-feature h2')?.textContent,'Alien');
+    assert.equal(t.doc.querySelector('.fx-spotlight-save')?.getAttribute('aria-pressed'),'false');
+    await click('button[aria-label="Feature Interstellar"]');
+    await click('.fx-spotlight-save');
+    await render(1,[movies[1]]);
+    assert.equal(reads,1);
+    assert.equal(t.doc.querySelector('.fx-night-feature h2 a')?.getAttribute('href'),'/movies/157336');
+    assert.equal(t.doc.querySelector('.fx-spotlight-save')?.getAttribute('aria-pressed'),'true');
+    await click('.fx-spotlight-save');
+    assert.deepEqual(saves,[[157336,true],[157336,false]]);
+    await click('.fx-night-actions button');
+    await click('.fx-night-actions button + button');
+    assert.deepEqual(opened.map(item=>[item.type,item.film?.id]),[['options',157336],['log',157336]]);
+    assert.equal(t.doc.querySelector('.fx-welcome button'),null);
+    await click('.fx-home-tonight .fx-home-pick');
+    assert.equal(opened.at(-1)?.type,'picker');
+  } finally { await t.close(); }
+});
+
+test('Home keeps the visible film and actions until the latest selection has decoded, including out-of-order loads', async () => {
+  const t = await setup();
+  const user = account({id:'alex',externalId:'local-alex',username:'alex'}, 'local-alex');
+  const films = ['Alien','Interstellar','Obsession'].map((title,index) =>
+    film({id:index+1,title,posterPath:'/' + title + '.jpg'}));
+  const reads: number[] = [];
+  const opened: number[] = [];
+  const api = {
+    trendingMovies: async()=>films, watchSoon:async()=>[], watchlistDetails:async()=>[],
+    diary:async()=>[], continued:async()=>[], friends:async()=>[], plans:async()=>[],
+    title:async(id:number)=>{
+      reads.push(id);
+      return film({...films[id-1].raw,backdropPath:'/scene-' + id + '.jpg'});
+    },
+  };
+  const click = (selector:string) => act(async()=>t.doc.querySelector<HTMLButtonElement>(selector)!.click());
+  const title = () => t.doc.querySelector('.fx-night-feature h2')?.textContent;
+  const scene = (id:number) => t.doc.querySelector<HTMLImageElement>('.fx-feature-art img[src$="/scene-' + id + '.jpg"]')!;
+  const loaded = (id:number) => act(async()=>{ scene(id).dispatchEvent(new t.dom.window.Event('load')); });
+  try {
+    await t.render(createElement(runtime.SessionContext.Provider,{value:{user,api}},createElement(runtime.HomePage,{
+      user,revision:0,library:{data:[],loading:false,error:'',retry(){}},
+      actions:{...actions,open:(action:{film:{id:number}})=>opened.push(action.film.id)},
+    })));
+    assert.deepEqual(reads,[1], 'load the leading film first');
+    await loaded(1);
+    assert.deepEqual(reads,[1,2,3]);
+    const first = scene(1);
+    await click('[aria-label="Feature Interstellar"]');
+    await click('[aria-label="Feature Obsession"]');
+    await loaded(2);
+    assert.equal(title(),'Alien');
+    assert.equal(first.closest('.fx-feature-art')?.hasAttribute('hidden'),false);
+    await click('.fx-night-actions button');
+    let decode!: () => void;
+    scene(3).decode = () => new Promise<void>(resolve=>{ decode=resolve; });
+    await loaded(3);
+    assert.equal(title(),'Alien');
+    await act(async()=>decode());
+    assert.equal(title(),'Obsession');
+    assert.equal(scene(3).closest('.fx-feature-art')?.hasAttribute('hidden'),false);
+    await click('.fx-night-actions button');
+    assert.deepEqual(opened,[1,3]);
+    await click('[aria-label="Feature Alien"]');
+    assert.equal(title(),'Alien');
+    assert.equal(scene(1),first);
+    assert.deepEqual(reads,[1,2,3], 'returning to a film reuses the mounted image and its metadata');
+  } finally { await t.close(); }
+});
+
+test('Home switches between a scheduled ticket and saved films with working film actions when the chart fails', async () => {
   const t = await setup();
   const user = account({id:'fictional-owner', externalId:'alex-uid', username:'alex'}, 'alex-uid');
   const movies = [film({id:348,title:'Alien'}), film({id:157336,title:'Interstellar'})];
@@ -254,7 +349,8 @@ test('Home switches between a scheduled ticket and saved films with working film
     schedule:{at:'2099-12-23T00:00:00Z',dateOnly:true},
     people:[{user,response:'joined'}, {user:{id:'maya',username:'Maya',profileBadges:['OG_USER','FRAME:OG_USER']},response:'pending'}]});
   const opened: {type:string; film?:typeof movies[number]; plan?:typeof ticket}[] = [];
-  const api = {watchSoon:async()=>[film({id:1,title:'Removed'})],watchlistDetails:async()=>movies,
+  const api = {trendingMovies:async()=>{throw Error('Chart unavailable');},
+    watchSoon:async()=>[film({id:1,title:'Removed'})],watchlistDetails:async()=>movies,
     diary:async()=>[], continued:async()=>[], friends:async()=>[], title:async(id:number)=>movies.find(item=>item.id===id)};
   const render = (revision:number) => t.render(createElement(runtime.SessionContext.Provider,
     {value:{user,api:{...api,plans:async()=>revision===1?[ticket]:[]}}},
@@ -270,6 +366,7 @@ test('Home switches between a scheduled ticket and saved films with working film
     assert.equal(opened.at(-1)?.plan?.id,ticket.id);
     await render(2);
     assert.equal(t.doc.querySelector('.fx-plan-featured'),null);
+    assert.equal(t.doc.querySelector('.fx-spotlight-source')?.textContent,'From your watchlist');
     assert.equal(t.doc.querySelector('.fx-night-feature h2')?.textContent,'Alien');
     await click('button[aria-label="Feature Interstellar"]');
     assert.equal(t.doc.querySelector('.fx-night-feature h2')?.textContent,'Interstellar');
