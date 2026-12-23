@@ -37,6 +37,7 @@ if(params.has('artwork')){
 }
 const shows=catalogue.titles.filter(f=>f.kind==='show').map(f=>film(f,'show'));
 const titles=[...movies,...shows];
+const searchable=[...catalogue.titles.map(item=>film(item,item.kind)),...catalogPeople.map(({person})=>({...person,kind:'person',knownFor:[]}))];
 // Only this explicit fictional scenario substitutes catalogue dates.
 const futureDate=days=>{const date=new Date();date.setDate(date.getDate()+days);return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');};
 const homeTitles=params.has('priority')?titles.map((item,index)=>({...item,releaseDate:index===12?futureDate(7):index===13?futureDate(2):index===14?futureDate(30):'2000-01-01'})):titles;
@@ -55,6 +56,14 @@ const notices=people.map((sender,index)=>({id:'private-invite:fictional-inbox-'+
 let favouritePeople=[];
 let watchedEpisodes=3;
 const apiData={
+ log:(owner,input,draftId)=>{
+   const movie=searchable.find(item=>item.kind==='movie'&&item.id===input.movieId);
+   if(guest||owner!==me.id||!movie)throw Error('Unknown fixture watch');
+   const id='fictional-'+draftId;
+   diary.unshift(diaryEntry({...input,id,userId:me.id,movie:movie.raw}));
+   window.responsiveFixture.mutations++;
+   return {id};
+ },
  terms:()=>({accepted:true}),watchlist:()=>empty?[]:params.has('priority')?fixtureSaved.map(item=>({...item,releaseDate:''})):fixtureSaved,
  watchlistDetails:()=>{if(params.has('dateError')&&detailReads++===0)throw Error('Fictional release metadata unavailable');return empty?[]:fixtureSaved;},
  watchSoon:()=>empty?[]:params.has('priority')?[homeTitles[7],homeTitles[2]]:movies.slice(0,2),
@@ -90,12 +99,19 @@ const apiData={
  images:()=>movies.slice(0,4).map(f=>({id:String(f.id),path:f.posterPath,kind:'poster',width:1000,height:1500})),
  options:(film,country)=>{if(params.has('optionError'))throw Error('Viewing options could not be loaded. Please try again.');const link=provider=>({...provider,watchUrl:'https://www.themoviedb.org/'+(film.kind==='show'?'tv':'movie')+'/'+film.id+'/watch?locale='+country});return empty?{stream:[],rent:[],buy:[]}:{stream:providers.map(link),rent:paidProviders.map(link),buy:paidProviders.map(link)};},cinemaStatus:()=>null,movieRating:()=>8,showRating:()=>({rating:8,recommendation:'recommend'}),
  seasons:id=>season(id),person:id=>catalogPeople.find(p=>p.person.id===id)?.person??catalogPeople[0].person,personCredits:id=>catalogPeople.find(p=>p.person.id===id)?.credits??catalogPeople[0].credits,
- search:()=>titles,searchCatalogue:()=>({items:[...titles,...catalogPeople.map(({person:p})=>({...p,kind:'person',knownFor:[]}))],page:1,totalPages:1}),
+ search:()=>titles,searchCatalogue:(term,scope='all',page=1)=>{
+   const matches=searchable.filter(item=>(scope==='all'||item.kind===(scope==='tv'?'show':scope))
+     &&(item.kind==='person'?item.name:item.title).toLowerCase().includes(term.toLowerCase()));
+   return {items:matches.slice((page-1)*20,page*20),page,totalPages:Math.max(1,Math.ceil(matches.length/20))};
+ },
  detectedCountry:()=>'GB',discovery:kind=>kind==='show'?shows:movies,cinemaDiscovery:()=>movies.slice(0,4),
  pickForUs:()=>({choices:movies.slice(0,3).map(film=>({film,reasons:['Fits your saved film taste','Available on a service in this fictional fixture'],offers:['Netflix · GB · Subscription']})),message:'',outcome:'complete',incomplete:false}),
 };
 window.responsiveFixture={missing:[],calls:[],mutations:0};
-const api=new Proxy({}, {get:(_,key)=>async(...args)=>{window.responsiveFixture.calls.push(String(key));if(apiData[key])return apiData[key](...args);window.responsiveFixture.missing.push(String(key));throw Error('Missing local fixture method: '+String(key));}});
+const api=new Proxy({}, {get:(_,key)=>{
+ if(key==='assertIdentity')return uid=>{if(guest||uid!==me.externalId)throw Error('Unknown fixture identity');};
+ return async(...args)=>{window.responsiveFixture.calls.push(String(key));if(apiData[key])return apiData[key](...args);window.responsiveFixture.missing.push(String(key));throw Error('Missing local fixture method: '+String(key));};
+}});
 window.responsiveSession={api,user:guest?null:me,identity:guest?null:{uid:me.externalId},loading:false,error:'',local:false,signIn:async()=>{},join:async()=>{},provider:async()=>{},signOut:async()=>{},reset:async()=>{},reloadProfile:async()=>{}};
 // Exercise inter-guide spacing even with a single published post in the local snapshot.
 const fixturePicks = params.has('guides') && published.posts.length === 1

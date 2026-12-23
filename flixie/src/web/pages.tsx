@@ -26,6 +26,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Plus,
   Shuffle,
   Share2,
   Star,
@@ -391,16 +392,22 @@ export {default as WatchlistPage} from './Watchlist';
 export function DiaryPage({
   user,
   revision,
+  onLog,
 }: {
   user: Account;
   revision: number;
+  onLog: () => void;
 }) {
   const { api } = useSession();
   const cache = useContext(MemberCache);
   const result = useMemberFeed(cache?.entries, user.id, signal => api.diary(user.id, false, signal), revision);
   return (
     <>
-      <div className="fx-welcome fx-diary-heading"><h1>Film diary</h1></div>
+      <div className="fx-welcome fx-diary-heading"><h1>Film diary</h1>
+        <button type="button" className="fx-button fx-diary-log" aria-haspopup="dialog" onClick={onLog}>
+          <Plus size={17} aria-hidden="true" />Log a watch
+        </button>
+      </div>
       {result.loading ? (
         <Loading layout="diary" label="Loading your diary…" />
       ) : result.error ? (
@@ -409,7 +416,7 @@ export function DiaryPage({
         <DiaryViews entries={result.data} />
       ) : (
         <Empty title="Your first film night belongs here">
-          Open a film and choose Log watch to start your diary.
+          Choose Log a watch and find the film you watched to start your diary.
         </Empty>
       )}
     </>

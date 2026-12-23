@@ -1,10 +1,10 @@
-/* The watch/review task stays centred, including when a phone keyboard is open. */
-.flixie-web dialog.fx-watch-modal.fx-watch-editor.fx-mobile-task {
+/* Both steps stay centred in the visible area above a phone keyboard. */
+.flixie-web dialog.fx-watch-modal:is(.fx-watch-editor, .fx-watch-picker).fx-mobile-task {
   inset: auto 0 auto;
   top: calc(var(--fx-task-top, 0px) + var(--fx-task-height, 100dvh) / 2);
   transform: translateY(-50%);
   margin: 0 auto;
-  width: min(56rem, calc(100% - 32px));
+  width: min(var(--fx-watch-width, 56rem), calc(100% - 32px));
   height: auto;
   max-height: calc(var(--fx-task-height, 100dvh) - 32px);
   min-height: 0;
@@ -80,7 +80,7 @@
   .flixie-web .fx-watch-editor .fx-watch-review { padding: 24px 0 0; border-inline-start: 0; border-top: 1px solid var(--fx-line); }
 }
 @media (max-width: 680px) {
-  .flixie-web dialog.fx-watch-modal.fx-watch-editor.fx-mobile-task { width: calc(100% - 24px); max-height: calc(var(--fx-task-height, 100dvh) - 24px); border-radius: 16px; }
+  .flixie-web dialog.fx-watch-modal:is(.fx-watch-editor, .fx-watch-picker).fx-mobile-task { width: min(var(--fx-watch-width, 56rem), calc(100% - 24px)); max-height: calc(var(--fx-task-height, 100dvh) - 24px); border-radius: 16px; }
   .flixie-web .fx-watch-editor > .fx-watch-heading { gap: 12px; padding: 18px; }
   .flixie-web .fx-watch-editor .fx-watch-cover { width: 44px; }
   .flixie-web .fx-watch-editor .fx-watch-content { padding: 20px 18px; }

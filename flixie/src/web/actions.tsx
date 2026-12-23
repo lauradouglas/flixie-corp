@@ -16,6 +16,7 @@ import {
 } from "./models";
 export type Action =
   | { type: "login"; save?: Film }
+  | { type: "choose-watch" }
   | { type: "log"; film: Film }
   | { type: 'rate-show'; film: Film; onSaved?: () => void }
   | { type: "options"; film: Film }

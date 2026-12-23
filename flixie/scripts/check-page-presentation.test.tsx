@@ -31,6 +31,9 @@ await writeFile(output,compiled.outputFiles[0].contents);const runtime=await imp
 async function setup(path='/movies/348'){
  const dom=new JSDOM('<!doctype html><head></head><body><div id="root"></div></body>',{url:'https://www.flixie.co.uk'+path});
  dom.window.scrollTo=()=>{};dom.window.HTMLElement.prototype.scrollTo=()=>{};
+ dom.window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
+ dom.window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
+ dom.window.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}}) as unknown as MediaQueryList;
  Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,Element:dom.window.Element,history:dom.window.history,PopStateEvent:dom.window.PopStateEvent,ResizeObserver:class{observe(){}disconnect(){}},IS_REACT_ACT_ENVIRONMENT:true});
  const {createRoot}=await import('react-dom/client');const root=createRoot(document.getElementById('root')!);
  return {dom,doc:dom.window.document,render:async(node:React.ReactNode)=>act(async()=>root.render(node)),close:async()=>{await act(async()=>root.unmount());dom.window.close();}};
@@ -367,6 +370,93 @@ test('short biographies need no disclosure and the generic title fallback is a n
 });
 
 
+async function enterSearch(t: Awaited<ReturnType<typeof setup>>, selector: string, value: string) {
+  const input = t.doc.querySelector<HTMLInputElement>(selector)!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(t.dom.window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new t.dom.window.Event('input', {bubbles: true}));
+  });
+  await act(async () => input.form!.querySelector<HTMLButtonElement>('button[type=submit]')!.click());
+}
+
+test('in-page search keeps the selected filter when submitting a new title and resets pagination', async () => {
+  const t = await setup('/app/search');
+  const reads: unknown[][] = [];
+  const api = {...apiDefaults, searchCatalogue: async (term: string, scope: string, page: number) => {
+    reads.push([term, scope, page]);
+    return {items: [film({id: 348, title: term})], page, totalPages: 2};
+  }};
+  try {
+    await t.render(createElement(runtime.SessionContext.Provider, {value: session(api)}, createElement(runtime.ConnectedApp)));
+    assert.equal(t.doc.querySelectorAll('main a[href="/app/search?advanced=1"]').length, 1);
+    const filters = [...t.doc.querySelectorAll<HTMLButtonElement>('.fx-search-filters button')];
+    const films = filters.find(button => button.textContent === 'Films')!;
+    await act(async () => films.click());
+    assert.deepEqual(reads, []);
+    await enterSearch(t, 'main input[type=search]', ' Alien ');
+    assert.equal(t.dom.window.location.search, '?q=Alien');
+    assert.equal(films.getAttribute('aria-pressed'), 'true');
+    assert.ok(t.doc.querySelector('main a[href="/movies/348"]'));
+    await act(async () => t.doc.querySelector<HTMLButtonElement>('.fx-search-pagination button:last-child')!.click());
+    await enterSearch(t, 'main input[type=search]', 'A & B');
+    assert.equal(t.dom.window.location.search, '?q=A%20%26%20B');
+    assert.deepEqual(reads, [['Alien','movie',1], ['Alien','movie',2], ['A & B','movie',1]]);
+  } finally { await t.close(); }
+});
+
+test('Log a watch opens a focused film picker in place and saves only the selected film to the diary', async () => {
+  const t = await setup('/app/watchlist');
+  const alien = film({id: 348, title: 'Alien', releaseDate: '1979-05-25'});
+  const show = film({id: 123, title: 'Alien show'}, 'show');
+  const saved = [show, film({id: 123, title: 'The Odyssey'})];
+  const searches: unknown[][] = [], writes: unknown[][] = [];
+  const api = {...apiDefaults, watchlistDetails: async () => saved, watchlist: async () => saved,
+    inbox: async () => ({items: [], unreadCount: 0, nextCursor: null}),
+    searchCatalogue: async (term: string, scope: string, page: number) => {
+      searches.push([term, scope, page]);
+      return {items: [show, alien], page, totalPages: 1};
+    },
+    assertIdentity: (uid: string) => assert.equal(uid, 'fictional-alex-uid'),
+    log: async (owner: string, input: {movieId: number}) => {
+      writes.push([owner, input.movieId]);
+      return {id: 'fictional-entry'};
+    },
+    diary: async () => writes.map(() => ({id: 'fictional-entry', movie: alien, watchedAt: new Date().toISOString(),
+      notes: '', rating: null, watchedAtCinema: false, review: null})),
+  };
+  const member = {...session(api), user: {id:'fictional-alex',externalId:'fictional-alex-uid',username:'fictional_alex',
+    firstName:'Alex',country:'GB',avatar:{},profileBadges:[],completedSetup:true}, identity:{uid:'fictional-alex-uid'}};
+  const click = async (selector: string) => act(async () => t.doc.querySelector<HTMLButtonElement>(selector)!.click());
+  try {
+    await t.render(createElement(runtime.SessionContext.Provider, {value: member}, createElement(runtime.ConnectedApp)));
+    await click('.fx-header-log');
+    assert.equal(t.dom.window.location.pathname, '/app/watchlist');
+    assert.equal(t.doc.activeElement, t.doc.querySelector('dialog[open] input[type=search]'));
+    assert.equal(t.doc.querySelectorAll('.fx-watch-choices button').length, 1);
+    assert.equal(t.doc.querySelector('.fx-watch-choices strong')?.textContent, 'The Odyssey');
+    assert.deepEqual(searches, []);
+    await click('.fx-watch-choices button');
+    assert.equal(t.doc.querySelector('dialog h2')?.textContent, 'Your take on The Odyssey');
+    await click('.fx-watch-footer .fx-text-button');
+    assert.equal(t.doc.querySelector('dialog'), null);
+    assert.equal(t.dom.window.location.pathname, '/app/watchlist');
+    await click('.fx-header-log');
+    await enterSearch(t, 'dialog input[type=search]', 'Alien');
+    assert.deepEqual(searches, [['Alien', 'movie', 1]]);
+    assert.equal(t.doc.querySelectorAll('.fx-watch-choices button').length, 1);
+    assert.equal(t.doc.querySelector('.fx-watch-choices small')?.textContent, '1979');
+    await click('.fx-watch-choices button');
+    assert.equal(t.doc.querySelector('dialog h2')?.textContent, 'Your take on Alien');
+    assert.deepEqual(writes, []);
+    await click('.fx-watch-footer button[type=submit]');
+    assert.deepEqual(writes, [['fictional-alex', 348]]);
+    assert.equal(t.dom.window.location.pathname, '/app/diary');
+    assert.match(t.doc.querySelector('.fx-diary-list')?.textContent ?? '', /Alien/);
+    await click('.fx-diary-log');
+    assert.equal(t.doc.querySelector('dialog h2')?.textContent, 'Log a watch');
+  } finally { await t.close(); }
+});
+
 test('member navigation keeps the header and one complete footer available while changing the main page',async()=>{
  const t=await setup('/app/search?q=Alien');
  const member={...session({...apiDefaults,searchCatalogue:async()=>({items:[],page:1,totalPages:1}),watchlist:async()=>[],inbox:async()=>({items:[],unreadCount:0,nextCursor:null})}),user:{id:'fictional-alex',externalId:'fictional-alex-uid',username:'fictional_alex',firstName:'Alex',country:'GB',avatar:{},profileBadges:[],completedSetup:true},identity:{uid:'fictional-alex-uid'}};
@@ -387,6 +477,13 @@ test('member navigation keeps the header and one complete footer available while
   const log=[...t.doc.querySelectorAll('button')].find(button=>button.textContent?.trim()==='Log a watch')!;
   await act(async()=>log.click());
   assert.equal(t.dom.window.location.pathname,'/app/search');
+  assert.equal(t.dom.window.location.search,'?q=Alien');
+  assert.equal(t.doc.querySelector('dialog[open] h2')?.textContent,'Log a watch');
+  assert.equal(t.doc.querySelector('.fx-watch-choices'),null);
+  await enterSearch(t, 'dialog input[type=search]', 'Missing film');
+  assert.match(t.doc.querySelector('dialog')?.textContent??'', /No films found/);
+  await act(async()=>t.doc.querySelector<HTMLButtonElement>('dialog button[aria-label="Close"]')!.click());
+  assert.equal(t.doc.querySelector<HTMLInputElement>('main input[type=search]')?.value, 'Alien');
   assert.match(t.doc.querySelector('main h1')?.textContent??'',/Search films, shows & people/);
   assert.equal(t.doc.querySelector('nav[aria-label="Main navigation"]'),navigation);
   assert.equal(t.doc.querySelector('.fx-member-top'),header);
