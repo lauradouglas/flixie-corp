@@ -100,6 +100,8 @@ interface RequestOptions {
   signal?: AbortSignal;
   timeout?: number;
 }
+export const trendingMovieLimit = 12;
+
 export class FlixieApi {
   private readonly publicReads = new PublicReads();
   clearPublicReads() { this.publicReads.clear(); }
@@ -119,7 +121,7 @@ export class FlixieApi {
     });
     const rows = list(raw).slice(0, 100).map(object).filter(row =>
       text(row.mediaType ?? row.media_type, 'movie').toLowerCase() === 'movie');
-    return discoveryFilms(rows, 'movie').filter(item => item.posterPath).slice(0, 3).map(item => {
+    return discoveryFilms(rows, 'movie', rows.length).filter(item => item.posterPath).slice(0, trendingMovieLimit).map(item => {
       // The cached weekly feed can supply a weekday-first date.
       const releaseDate = /^\d{4}-/.test(item.releaseDate) ? item.releaseDate : discoveryYear(item.releaseDate);
       return film({...item.raw, releaseDate, overview: text(rows.find(row => row.id === item.id)?.overview)});
