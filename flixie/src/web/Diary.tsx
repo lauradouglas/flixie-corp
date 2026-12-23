@@ -9,7 +9,8 @@ import {
   MessageSquare,
   Search,
 } from "lucide-react";
-import { Empty, Link, Poster, Sheet } from "./components";
+import { Empty, ErrorState, Link, Loading, Poster, Sheet } from "./components";
+import { useDiaryControls, type useDiaryPage } from './useDiaryPage';
 import type { DiaryEntry } from "./models";
 import { titlePath } from "./routing";
 import {
@@ -179,24 +180,53 @@ function DiaryEntries(props: { rows: DatedEntry[] } | { months: Map<string, Date
   </>;
 }
 
+type RemoteDiary = ReturnType<typeof useDiaryPage>;
+
 export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
-  const [view, setView] = useState<"list" | "calendar">("list");
-  const [query, setQuery] = useState("");
-  const today = new Date();
-  const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
-  const [month, setMonth] = useState(currentMonth),
-    [selected, setSelected] = useState<string | null>(null);
+  const controls = useDiaryControls();
+  return <DiaryContent entries={entries} controls={controls} />;
+}
+
+export function PagedDiary({ result }: { result: RemoteDiary }) {
+  return <DiaryContent entries={result.page?.items ?? []} controls={result.controls} remote={result} />;
+}
+
+function DiaryContent({ entries, controls, remote }: {
+  entries: DiaryEntry[]; controls: ReturnType<typeof useDiaryControls>; remote?: RemoteDiary;
+}) {
+  const {view, setView, query, setQuery, currentMonth, month, setMonth, selected, setSelected} = controls;
+  const resultsId = useId();
   const dated = useMemo(() => entries.map(entry => ({entry, date: diaryDateKey(entry.watchedAt)}))
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")), [entries]);
-  const { count, months, days } = useMemo(() => indexDiary(dated, query), [dated, query]);
+  const localQuery = remote ? '' : query;
+  const { count: localCount, months, days } = useMemo(() => indexDiary(dated, localQuery), [dated, localQuery]);
+  const count = remote?.page?.total ?? localCount;
   const selectedEntries = (selected ? days.get(selected) : months.get(month)) ?? [];
   const undated = months.get("undated");
+  const more = remote?.moreError ? <ErrorState message={remote.moreError} retry={remote.loadMore}/>
+    : remote && <ShowMore label="Show more watches" controls={resultsId} limit={entries.length} total={count}
+        busy={remote.loadingMore} hasMore={!!remote.page?.nextCursor} onMore={remote.loadMore} />;
+  const status = remote?.error ? <ErrorState message={remote.error} retry={remote.retry} />
+    : remote?.loading ? <Loading layout="diary" label="Loading your diary…" /> : null;
+  function listResults() {
+    if (status) return status;
+    if (!count) return <Empty title="No diary entries match">Try another title or note.</Empty>;
+    if (!remote) return <DiaryEntries key={query} months={months} count={count} />;
+    return <>{diarySections(months, entries.length)}{more}</>;
+  }
+  function calendarResults() {
+    if (status) return status;
+    if (remote && entries.length) return <>{diaryRows(dated, entries.length)}{more}</>;
+    if (selectedEntries.length) return <DiaryEntries key={`${selected ?? month}:${query}`} rows={selectedEntries}/>;
+    return <p className="fx-muted">{selected === 'undated' ? 'No undated watches match.' : selected
+      ? "No watches logged on this date." : "No watches logged this month."}</p>;
+  }
   function moveMonth(by: number) {
     setMonth(shiftDiaryMonth(month, by));
     setSelected(null);
   }
   const calendar = (
-    <section className="fx-diary-calendar" aria-label="Watch calendar">
+    <section className="fx-diary-calendar" aria-label="Watch calendar" aria-busy={remote?.calendar.loading}>
       <div className="fx-calendar-heading">
         <button
           className="fx-icon-button"
@@ -225,6 +255,7 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
           This month
         </button>
       </div>
+      {remote?.calendar.error && !remote.error && <ErrorState message={remote.calendar.error} retry={remote.calendar.retry} />}
       <div className="fx-calendar-weekdays" aria-hidden="true">
         {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((day) => (
           <span key={day}>{day}</span>
@@ -232,25 +263,27 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
       </div>
       <div className="fx-calendar-days">
         {diaryCalendarDays(month).map((key, index) => {
-          const watches = key ? days.get(key) ?? [] : [];
+          const summary = key && !remote?.error && !remote?.loading ? remote?.calendar.data?.get(key) : undefined;
+          const posters = summary?.posters ?? (key && !remote ? (days.get(key) ?? []).slice(0, 3).map(row => row.entry.movie) : []);
+          const watches = summary?.count ?? (key && !remote ? days.get(key)?.length ?? 0 : 0);
           return key ? (
             <button
               key={key}
               type="button"
-              className={`fx-calendar-day ${watches.length ? "fx-has-watches" : ""}`}
+              className={`fx-calendar-day ${watches ? "fx-has-watches" : ""}`}
               aria-pressed={view === 'calendar' && selected === key}
-              aria-label={`${diaryDateLabel(key)}, ${watches.length} ${watches.length === 1 ? "watch" : "watches"}`}
+              aria-label={`${diaryDateLabel(key)}, ${watches} ${watches === 1 ? "watch" : "watches"}`}
               onClick={() => {
                 setSelected(view === 'list' || selected !== key ? key : null);
                 setView('calendar');
               }}
             >
               <span>{Number(key.slice(8))}</span>
-              {watches.length > 0 && <span className="fx-calendar-artwork" data-count={Math.min(watches.length, 3)}>
-                <span className="fx-calendar-posters" data-count={Math.min(watches.length, 3)} aria-hidden="true">
-                  {watches.slice(0, 3).map(({entry}) => <Poster key={entry.id} film={entry.movie} />)}
+              {watches > 0 && <span className="fx-calendar-artwork" data-count={posters.length}>
+                <span className="fx-calendar-posters" data-count={posters.length} aria-hidden="true">
+                  {posters.map((film, i) => <Poster key={i} film={film} />)}
                 </span>
-                <small>{watches.length > 1 ? `×${watches.length}` : ""}</small>
+                <small>{watches > 1 ? `×${watches}` : ""}</small>
               </span>}
             </button>
           ) : (
@@ -289,34 +322,29 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
           <span className="fx-sr-only">Search your diary</span>
           <input
             type="search"
+            maxLength={500}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search your diary"
           />
         </label>
         <span className="fx-small fx-muted" role="status">
-          {count} {count === 1 ? "entry" : "entries"}
+          {remote?.loading ? 'Loading…' : !remote?.error && `${count} ${count === 1 ? 'entry' : 'entries'}`}
         </span>
       </div>
       {view === "list" ? (
         <div className="fx-diary-overview">
-        <div className="fx-diary-list">
-          {count ? <DiaryEntries key={query} months={months} count={count} /> : (
-            <Empty title="No diary entries match">
-              Try another title or note.
-            </Empty>
-          )}
-        </div>
-        {calendar}
+          <div className="fx-diary-list" id={resultsId}>{listResults()}</div>
+          {calendar}
         </div>
       ) : (
         <>
           <div className="fx-diary-calendar-layout">
             {calendar}
-            <section className="fx-calendar-selection">
+            <section className="fx-calendar-selection" id={resultsId}>
               <div className="fx-section-head">
                 <h2>
-                  {selected
+                  {selected === 'undated' ? 'Undated watches' : selected
                     ? diaryDateLabel(selected, {
                         day: "numeric",
                         month: "long",
@@ -332,18 +360,13 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
                   </button>
                 )}
               </div>
-              {selectedEntries.length ? (
-                <DiaryEntries key={`${selected ?? month}:${query}`} rows={selectedEntries}/>
-              ) : (
-                <p className="fx-muted">
-                  {selected
-                    ? "No watches logged on this date."
-                    : "No watches logged this month."}
-                </p>
-              )}
+              {calendarResults()}
             </section>
           </div>
-          {undated && (
+          {remote?.hasUndated && selected !== 'undated' && (
+            <button className="fx-button fx-diary-undated" type="button" onClick={() => setSelected('undated')}>Show undated watches</button>
+          )}
+          {!remote && undated && (
             <section className="fx-diary-undated">
               <h2>Undated watches</h2>
               <p className="fx-small fx-muted">
