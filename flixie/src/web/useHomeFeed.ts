@@ -9,7 +9,9 @@ interface HomeFeed<T> {
 }
 
 const feed = <T>(freshFor = 0): HomeFeed<T> => ({freshFor});
-const week = 7 * 24 * 60 * 60 * 1000;
+// The weekly chart can change at any time. Skip repeat reads on quick
+// returns, then recheck on the next visit while the last result is visible.
+const featuredFreshMs = 15 * 60 * 1000;
 
 // The signed-in app owns one result per section across route changes.
 export function createHomeCache() {
@@ -20,10 +22,10 @@ export function createHomeCache() {
     progress: feed<JsonObject>(),
     friends: feed<Activity[]>(),
     plans: feed<Plan[]>(),
-    trending: feed<Film[]>(week),
+    trending: feed<Film[]>(featuredFreshMs),
     selected: undefined as Film | undefined,
-    ticket: feed<Film | null>(week),
-    artwork: Array.from({length: 3}, () => feed<Film | null>(week)),
+    ticket: feed<Film | null>(featuredFreshMs),
+    artwork: Array.from({length: 3}, () => feed<Film | null>(featuredFreshMs)),
   };
 }
 
@@ -37,10 +39,12 @@ export function useHomeFeed<T>(
 ) {
   const previous = slot?.snapshot?.key === key ? slot.snapshot : undefined;
   const result = useLoad(`${key}:${revision}`, async signal => {
-    // An empty chart can show the saved-film fallback immediately, but
-    // should be retried on the next visit instead of staying empty for a week.
-    if (slot && previous && slot.freshFor > 0 && Date.now() - previous.savedAt < slot.freshFor &&
-      !(Array.isArray(previous.data) && !previous.data.length)) return previous.data;
+    // Retry an empty chart on the next visit while showing the saved-film fallback.
+    if (slot && previous && slot.freshFor > 0) {
+      const age = Date.now() - previous.savedAt;
+      if (age >= 0 && age < slot.freshFor &&
+        !(Array.isArray(previous.data) && !previous.data.length)) return previous.data;
+    }
     try {
       const data = await load(signal);
       // An abandoned visit must never overwrite a newer visit's response.

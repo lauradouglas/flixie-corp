@@ -290,17 +290,17 @@ test('Home retains a plan through a failed refresh, ignores late replies and acc
   } finally { await t.close(); }
 });
 
-test('Home refreshes an expired chart in place and never restores another country or account’s results', async context => {
+test('Home skips quick chart reads, refreshes in place after 15 minutes and isolates country and account changes', async context => {
   const t = await setupConnectedWatchlist();
   let now = Date.now();
   context.mock.method(Date, 'now', () => now);
-  const nextWeek = deferred<Film[]>();
+  const updatedChart = deferred<Film[]>();
   let charts = 0;
   Object.assign(t.session.api, {
     trendingMovies: async () => {
       charts++;
       if (charts === 1) return [titles[0]];
-      if (charts === 2) return nextWeek.promise;
+      if (charts === 2) return updatedChart.promise;
       return new Promise(() => {});
     },
     title: async (id: number) => titles.find(item => item.id === id),
@@ -310,11 +310,17 @@ test('Home refreshes an expired chart in place and never restores another countr
   try {
     await t.navigate('/app');
     await t.navigate('/app/watchlist');
-    now += 7 * 24 * 60 * 60 * 1000;
+    now += 15 * 60 * 1000 - 1;
+    await t.navigate('/app');
+    assert.equal(charts, 1);
+    assert.equal(heading(), 'Alien');
+    await t.navigate('/app/watchlist');
+    now += 1;
     await t.navigate('/app');
     assert.equal(charts, 2);
     assert.equal(heading(), 'Alien');
-    await act(async () => nextWeek.resolve([titles[1]]));
+    assert.equal(t.doc.querySelector('main .fx-loading'), null);
+    await act(async () => updatedChart.resolve([titles[1]]));
     assert.equal(heading(), 'The Odyssey');
     t.session.user = {...t.session.user, country: 'IE'};
     await t.render();
@@ -329,6 +335,28 @@ test('Home refreshes an expired chart in place and never restores another countr
     assert.equal(charts, 4);
     assert.equal(t.doc.querySelector('.fx-diary-entry'), null);
     assert.ok(t.doc.querySelector('.fx-loading-diary'));
+  } finally { await t.close(); }
+});
+
+test('a refreshed chart keeps the selected film if it is still trending', async context => {
+  const t = await setupConnectedWatchlist();
+  let now = Date.now();
+  context.mock.method(Date, 'now', () => now);
+  let chart = titles.slice(0, 2);
+  Object.assign(t.session.api, {
+    trendingMovies: async () => chart,
+    title: async (id: number) => titles.find(item => item.id === id),
+  });
+  try {
+    await t.navigate('/app');
+    await t.click('button[aria-label="Feature The Odyssey"]');
+    await t.navigate('/app/watchlist');
+    chart = [titles[3], titles[2], titles[1]];
+    now += 16 * 60 * 1000;
+    await t.navigate('/app');
+    assert.ok(t.doc.querySelector('button[aria-label="Feature Obsession"]'));
+    assert.equal(t.doc.querySelector('.fx-night-feature h2')?.textContent, 'The Odyssey');
+    assert.equal(t.doc.querySelector('button[aria-label="Feature The Odyssey"]')?.getAttribute('aria-pressed'), 'true');
   } finally { await t.close(); }
 });
 
