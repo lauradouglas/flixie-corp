@@ -88,7 +88,7 @@ test('hidden Watched history defers multiple updates until the viewer returns', 
   let reads = 0;
   Object.assign(globalThis, {history:t.dom.window.history, PopStateEvent:t.dom.window.PopStateEvent});
   t.dom.window.scrollTo = () => {};
-  Object.assign(t.api, {watchedLibrary: async () => { reads++; return []; }});
+  Object.assign(t.api, {watchedLibrary: async () => { reads++; return {items: [], total: 0, nextCursor: null, paged: true}; }});
   try {
     await t.click('.fx-library-switch button:last-child');
     assert.equal(reads, 1);
@@ -673,7 +673,7 @@ test('mobile tabs paint full results on return, then replace them without confus
     films: [titles[0].raw], schedule: {at: '2099-12-23T00:00:00Z', dateOnly: true},
     people: [{user: t.session.user, response: 'joined'}]});
   const entry = diaryEntry({id: 'night', movie: titles[3].raw, watchedAt: '2026-11-21'});
-  const show = {film: titles[1], entries: [], rating: null, date: null};
+  const show = {film: titles[1], watchCount: 1, reviewed: false, rating: null, date: null};
   const calls: string[] = [];
   async function load<T>(key: string, items: T[]) {
     calls.push(key);
@@ -690,7 +690,10 @@ test('mobile tabs paint full results on return, then replace them without confus
     profileFriends: () => load('people', [member]),
     friendRequests: () => load('requests', [{id:'req', from:member, to:t.session.user, status:'PENDING'}]),
     plans: () => load('plans', [ticket]),
-    watchedLibrary: () => load('history', [show]),
+    watchedLibrary: async () => {
+      const items = await load('history', [show]);
+      return {items, total: items.length, nextCursor: null, paged: true};
+    },
     title: async () => titles[0],
   });
   const visit = async (tab: string) => {

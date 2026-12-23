@@ -3,7 +3,7 @@ import {ApiError, SessionChanged} from './api';
 import {useLoad} from './hooks';
 import type {Activity, ContinuedShow, DiaryEntry, Film, Person, Plan} from './models';
 import type {FriendRequest} from './social';
-import type {WatchedTitle} from './watchedLibrary';
+import type {WatchedPage} from './watchedLibrary';
 import type {WatchlistPosition} from './watchlistPosition';
 
 interface MemberFeed<T> {
@@ -23,7 +23,7 @@ export function createMemberCache() {
     entries: feed<DiaryEntry[]>(),
     activity: feed<Activity[]>(),
     connections: feed<{friends: Person[]; requests: FriendRequest[]}>(),
-    watched: feed<WatchedTitle[]>(),
+    watched: feed<WatchedPage>(),
     watchlistPositions: new Map<string, WatchlistPosition>(),
     soon: feed<Film[]>(),
     diary: feed<DiaryEntry[]>(),

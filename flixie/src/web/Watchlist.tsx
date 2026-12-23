@@ -23,15 +23,22 @@ export default function WatchlistPage(props: Props) {
 }
 function WatchlistContent(props: Props) {
   const [watched, setWatched] = useState(props.showWatched ?? new URLSearchParams(window.location.search).get('view') === 'watched');
+  // A direct Watched link does not need the saved grid or its filter data.
+  // Once visited, keep each tab mounted to preserve its filters and position.
+  const [savedMounted, setSavedMounted] = useState(!watched);
   const [historyMounted, setHistoryMounted] = useState(watched);
   // Keep the user's filters mounted, but defer any invalidation until they return.
   const historyRevision = props.historyRevision ?? props.revision ?? 0;
   const [lastVisible, setLastVisible] = useState(historyRevision);
-  useEffect(() => { if (watched) setLastVisible(historyRevision); }, [watched, historyRevision]);
+  useEffect(() => {
+    if (watched) {
+      setHistoryMounted(true);
+      setLastVisible(historyRevision);
+    } else setSavedMounted(true);
+  }, [watched, historyRevision]);
   useEffect(() => {if (props.showWatched !== undefined) setWatched(props.showWatched);}, [props.showWatched]);
   function changeView(value: boolean) {
     setWatched(value);
-    if (value) setHistoryMounted(true);
     const url = new URL(window.location.href);
     if (value) url.searchParams.set('view', 'watched'); else url.searchParams.delete('view');
     navigate(url.pathname + url.search, true);
@@ -44,7 +51,7 @@ function WatchlistContent(props: Props) {
         <Shuffle size={17} aria-hidden="true"/>Pick for us tonight
       </button>}
     </div>
-    <div className="fx-library-view" hidden={watched}><SavedWatchlist {...props}/></div>
+    {(savedMounted || !watched) && <div className="fx-library-view" hidden={watched}><SavedWatchlist {...props}/></div>}
     {(historyMounted || watched) && <div className="fx-library-view" hidden={!watched}><WatchedPage actions={props.actions} revision={watched ? historyRevision : lastVisible}/></div>}
   </section>;
 }

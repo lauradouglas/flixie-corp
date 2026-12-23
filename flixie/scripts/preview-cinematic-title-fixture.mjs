@@ -80,7 +80,8 @@ function requireFixtureOwner(uid,owner){if(uid!==me.externalId||owner!==me.id)th
 
 const apiData={
  terms:()=>({accepted:true}),watchlist:()=>localLibrary,watchlistDetails:()=>localLibrary,watchSoon:()=>movies.slice(0,2),diary:()=>diary,
- watchedLibrary:()=>diary.map(entry=>({film:entry.movie,rating:entry.rating,date:entry.watchedAt,entries:[entry]})),
+ watchedLibrary:(_uid,_owner,{kind})=>({items:kind==='show'?[]:diary.map(entry=>({film:entry.movie,rating:entry.rating,date:entry.watchedAt,watchCount:1,reviewed:!!entry.review})),total:kind==='show'?0:diary.length,nextCursor:null,paged:false}),
+ movieWatchHistory:(_uid,_owner,id)=>diary.filter(entry=>entry.movie.id===id),
  trailers:(id,kind)=>kind==='show'?actualTitles[id]?.trailers??[]:[],
  trendingMovies:()=>movies.slice(0,3),
  continued:()=>watchedEpisodes>=12?[]:shows.slice(0,1).map(f=>({showId:f.id,title:f.title,posterPath:f.posterPath,watched:watchedEpisodes,total:12,

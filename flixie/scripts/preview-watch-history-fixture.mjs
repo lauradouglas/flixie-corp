@@ -11,7 +11,7 @@ import {ConnectedApp} from './src/web/WebApp';
 import {SessionContext} from './src/web/auth';
 import {FlixieApi} from './src/web/api';
 import {account} from './src/web/models';
-import {historyFixture} from './scripts/fixtures/watch-history';
+import {historyFixture, historyResponse} from './scripts/fixtures/watch-history';
 import './src/theme.css';
 import './src/web/styles.css';
 const data=historyFixture(),parameters=new URLSearchParams(location.search);
@@ -19,16 +19,17 @@ for(const title of data.movies){title.movie.posterPath=title.movie.id===348?loca
 for(const entry of data.watches)entry.movie.posterPath=data.movies.find(title=>title.movie.id===entry.movie.id)?.movie.posterPath??'';
 const user=account({id:'fixture-casey',externalId:'fictional-casey-uid',username:'fictional_casey',firstName:'Casey',completedSetup:true,profileBadges:['OG_USER','FRAME:OG_USER']},'fictional-casey-uid');
 let fail=parameters.get('fixture')==='error';
-window.historyFixture={writes:0};
+window.historyFixture={writes:0, reads:[]};
 window.fetch=async()=>{throw Error('Live service calls are disabled in this isolated preview.');};
 const api=new FlixieApi('https://fictional.invalid',()=>({uid:user.externalId,token:async()=>'fictional-token'}),async(url,init)=>{
  if(init?.method&&init.method!=='GET'){window.historyFixture.writes++;throw Error('Writes are disabled in this isolated preview.');}
  const path=new URL(String(url)).pathname;let value;
  if(path.endsWith('/watchlists'))value=data.library;
  else if(path==='/profiles/me')value=data.profile;
- else if(path.endsWith('/movies/watched')||path.endsWith('/shows/watched')||path.endsWith('/movie/watches')){
+ else if(path.endsWith('/movies/watched')||path.endsWith('/shows/watched')||path.endsWith('/watches')){
+  window.historyFixture.reads.push(String(url));
   if(fail){fail=false;return new Response(JSON.stringify({error:'History is temporarily unavailable. Please try again.'}),{status:503});}
-  value=parameters.get('fixture')==='empty'?[]:path.endsWith('/movies/watched')?data.movies:path.endsWith('/shows/watched')?data.shows:data.watches;
+  value=parameters.get('fixture')==='empty'?{items:[],total:0,nextCursor:null}:historyResponse(data,new URL(String(url)),parameters.get('fixture')==='paged'?2:40);
  }else if(path.includes('/profiles/'))value=data.profile;
  else throw Error('No local fixture for '+path);
  return new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
@@ -46,7 +47,7 @@ for (const [asset, filename] of [['assets/images/why-flixie-alien.jpg', 'alien.j
   try {await copyFile(resolve(appRoot, asset), resolve(directory, filename));}
   catch {console.log(`Optional ${filename} artwork unavailable; the preview will use the poster fallback.`);}
 }
-await writeFile(resolve(directory, 'index.html'), '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Flixie local watch history preview</title><link rel="stylesheet" href="/__history_fixture/base.css"><link rel="stylesheet" href="/__history_fixture/fixture.css"><style>html:root{color-scheme:dark}body{margin:0;background:var(--fx-bg)}html:has(body[data-fixture-light]),body[data-fixture-light] .flixie-web{color-scheme:light}</style></head><body><div id="root"></div><script>const p=new URLSearchParams(location.search);if(p.has("light"))document.body.dataset.fixtureLight="";if(p.has("large"))document.documentElement.style.fontSize="200%";</script><script type="module" src="/__history_fixture/fixture.js"></script></body></html>');
+await writeFile(resolve(directory, 'index.html'), '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Flixie local watch history preview</title><link rel="icon" href="/favicon-48.png"><link rel="stylesheet" href="/__history_fixture/base.css"><link rel="stylesheet" href="/__history_fixture/fixture.css"><style>html:root{color-scheme:dark}body{margin:0;background:var(--fx-bg)}html:has(body[data-fixture-light]),body[data-fixture-light] .flixie-web{color-scheme:light}</style></head><body><div id="root"></div><script>const p=new URLSearchParams(location.search);if(p.has("light"))document.body.dataset.fixtureLight="";if(p.has("large"))document.documentElement.style.fontSize="200%";</script><script type="module" src="/__history_fixture/fixture.js"></script></body></html>');
 if (process.argv.includes('--build-only')) process.exit(0);
 const mime = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2'};
 createServer(async (request, response) => {

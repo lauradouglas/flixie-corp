@@ -1,6 +1,6 @@
 import { freshness, PublicReads, reusableCataloguePath } from './publicReads';
 import { catalogueSearchPage, type SearchScope } from './catalogueSearch';
-import {watchedLibrary} from './watchedLibrary';
+import {filmHistory, watchedPage, type WatchedFilters} from './watchedLibrary';
 import { validPersonId } from './personDetails';
 import { connectionState, friendRequests, inboxPage, peopleSearch } from './social';
 import {discoveryFilms, discoveryCountry, discoveryYear, validDiscoveryCountry} from './publicDiscovery';
@@ -595,16 +595,21 @@ export class FlixieApi {
       .filter((v) => object(v).removed !== true && object(v).movie)
       .map(diaryEntry);
   }
-  async watchedLibrary(uid: string, owner: string, signal?: AbortSignal) {
+  async watchedLibrary(uid: string, owner: string, filters: WatchedFilters, signal: AbortSignal, cursor?: string) {
     this.assertIdentity(uid);
-    const prefix = `/users/${encodeURIComponent(owner)}`;
-    const [movies, shows, watches] = await Promise.all([
-      this.request(`${prefix}/movies/watched`, {signal}),
-      this.request(`${prefix}/shows/watched`, {signal}),
-      this.request(`${prefix}/movie/watches`, {signal}),
-    ]);
+    const resource = filters.kind === 'movie' ? 'movies' : 'shows';
+    const params = new URLSearchParams({page: 'true', limit: '40', sort: filters.sort});
+    if (filters.query.trim()) params.set('q', filters.query.trim());
+    if (cursor) params.set('cursor', cursor);
+    const data = await this.request(`/users/${encodeURIComponent(owner)}/${resource}/watched?${params}`, {signal});
     this.assertIdentity(uid);
-    return watchedLibrary(movies, shows, watches, owner);
+    return watchedPage(data, owner, filters.kind, cursor);
+  }
+  async movieWatchHistory(uid: string, owner: string, movieId: number, signal: AbortSignal) {
+    this.assertIdentity(uid);
+    const data = await this.request(`/users/${encodeURIComponent(owner)}/movie/${movieId}/watches`, {signal});
+    this.assertIdentity(uid);
+    return filmHistory(data, owner, movieId);
   }
   async continued(owner: string, signal?: AbortSignal) {
     return list(

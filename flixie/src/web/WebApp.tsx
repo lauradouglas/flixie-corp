@@ -142,7 +142,7 @@ export function ConnectedApp() {
     memberCache.watchlistPositions.get(window.history.state?.fxWatchlist)?.path === titlePath(route.id, route.kind)
     ? () => window.history.back() : undefined;
   const library = useWatchlistLibrary(user, memberOwner, libraryRevision,
-    route.page === 'watchlist', route.page === 'home' || (route.page === 'notifications' && wideNotifications));
+    route.page === 'watchlist' && route.view !== 'watched', route.page === 'home' || (route.page === 'notifications' && wideNotifications));
   const { pending } = useSignupJourney();
   const saveLink = useSaveLink(route.page);
   usePendingSave({...library, loading: library.loading || library.refreshing}, (film, alreadySaved) => {
