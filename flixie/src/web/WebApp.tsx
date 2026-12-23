@@ -1,6 +1,6 @@
 import './styles.css';
 import { StartupLoading } from "./Loading";
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type CSSProperties } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type CSSProperties } from "react";
 import {
   Compass,
   Plus,
@@ -41,6 +41,7 @@ import {
 } from "./pages";
 import { useLoad, errorMessage } from "./hooks";
 import { useWatchlistLibrary } from "./useWatchlistLibrary";
+import { createHomeCache, HomeCache } from "./useHomeFeed";
 import { text, type Film } from "./models";
 import { WatchPlanPreview } from './WatchPlans';
 import { appRouteTitle, navigate, safeNext, titlePath, useRoute } from "./routing";
@@ -134,6 +135,8 @@ export function ConnectedApp() {
   );
   const library = useWatchlistLibrary(user, revision,
     route.page === 'home' || route.page === 'watchlist' || (route.page === 'notifications' && wideNotifications));
+  const homeOwner = JSON.stringify([identity?.uid, user?.externalId, user?.id, user?.country]);
+  const homeCache = useMemo(createHomeCache, [homeOwner]);
   const { pending } = useSignupJourney();
   const saveLink = useSaveLink(route.page);
   usePendingSave(library, (film, alreadySaved) => {
@@ -301,21 +304,15 @@ export function ConnectedApp() {
       case "notifications":
         if (!wideNotifications) return <NotificationsPage key={user.id} revision={revision} onChanged={refreshNotifications}/>;
         // A direct inbox link on a wide screen opens over Home.
-        return <HomePage user={user} library={library} actions={actions} revision={revision}/>;
+        break;
       case "plans":
         return (
           <PlansPage library={library.data} owner={user.id} revision={revision} actions={actions} planId={route.page === "plans" ? route.planId : undefined} />
         );
-      default:
-        return (
-          <HomePage
-            user={user}
-            library={library}
-            actions={actions}
-            revision={revision}
-          />
-        );
     }
+    return <HomeCache.Provider key={homeOwner} value={homeCache}>
+      <HomePage user={user} library={library} actions={actions} revision={revision}/>
+    </HomeCache.Provider>;
   }
   const activePage = activeNavigation(route, user?.id ?? '');
   const desktopPage = ['explore', 'title', 'person', 'search'].includes(route.page) ? 'explore' : activePage;

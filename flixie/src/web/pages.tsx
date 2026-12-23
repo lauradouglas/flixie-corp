@@ -8,6 +8,7 @@ import { ProviderOverview } from "./ProviderOverview";
 import { DiaryRow, DiaryViews } from "./Diary";
 import { homeSavedFilms, homeWatchlistPreview } from "./homeSelection";
 import { useWatchlistItems, type WatchlistLibrary } from './useWatchlistLibrary';
+import { HomeCache, useHomeFeed } from './useHomeFeed';
 import TitleFavourite from './TitleFavourite';
 import CommunityRating from './CommunityRating';
 import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './TitlePresentation';
@@ -150,7 +151,8 @@ export function ContinueCard({
   const { api } = useSession();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const detail = useLoad(`next:${owner}:${show.showId}:${show.watched}`, () =>
+  const cache = useContext(HomeCache);
+  const detail = useHomeFeed(cache?.progress, `next:${owner}:${show.showId}:${show.watched}`, () =>
     api.showProgress(owner, show.showId),
   );
   const episodes = list(detail.data?.seasons)
@@ -227,17 +229,15 @@ export function HomePage({
   revision: number;
 }) {
   const { api } = useSession();
-  // Each section can settle and recover without waiting for unrelated feeds.
-  // Owner-scoped keys still discard responses from a previous account.
-  const key = `${user.id}:${revision}`;
-  const soon = useLoad(`home-soon:${key}`, () => api.watchSoon());
+  const cache = useContext(HomeCache);
+  const soon = useHomeFeed(cache?.soon, user.id, () => api.watchSoon(), revision);
   const details = useWatchlistItems(library, user, revision);
-  const diary = useLoad(`home-diary:${key}`, () => api.diary(user.id, true));
-  const shows = useLoad(`home-shows:${key}`, () => api.continued(user.id));
-  const friends = useLoad(`home-friends:${key}`, () => api.friends(user.id));
-  const planFeed = useLoad(`home-plans:${key}`, () => api.plans());
+  const diary = useHomeFeed(cache?.diary, user.id, () => api.diary(user.id, true), revision);
+  const shows = useHomeFeed(cache?.shows, user.id, () => api.continued(user.id), revision);
+  const friends = useHomeFeed(cache?.friends, user.id, () => api.friends(user.id), revision);
+  const planFeed = useHomeFeed(cache?.plans, user.id, () => api.plans(), revision);
   // Keep the selected chart entry stable across library refreshes.
-  const trending = useLoad(`home-trending:${user.id}`, signal => api.trendingMovies(signal));
+  const trending = useHomeFeed(cache?.trending, `${user.id}:${user.country}`, signal => api.trendingMovies(signal));
   const savedTitles = details.items;
   const next = homePlan(planFeed.data ?? [], user.id);
   const savedMovies = new Map(savedTitles.filter(f => f.kind === 'movie').map(f => [f.id, f]));

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookmarkCheck, BookmarkPlus, Check, Clock3, MapPin, TrendingUp, Tv } from 'lucide-react';
 import { useSession } from './auth';
 import { AvatarLink, FilmMeta, Link, Poster } from './components';
-import { useLoad } from './hooks';
+import { HomeCache, useHomeFeed } from './useHomeFeed';
 import { imageUrl, object, type Film, type Plan } from './models';
 import type { PageActions } from './pages';
 import { titlePath } from './routing';
@@ -11,10 +11,12 @@ import { planFilm, planPlace, planSchedule, planStatus } from './watchPlanPresen
 import './home-feature.css';
 
 // Compact charts, library entries and invitations can omit landscape art.
-function useFeaturedFilm(film: Film) {
+function useFeaturedFilm(film: Film, index?: number) {
   const { api } = useSession();
+  const cache = useContext(HomeCache);
+  const slot = index === undefined ? cache?.ticket : cache?.artwork[index];
   const path = backdropPath(film);
-  const detail = useLoad(`feature:${film.kind}:${film.id}:${path}`, async signal =>
+  const detail = useHomeFeed(path ? undefined : slot, `feature:${film.kind}:${film.id}:${path}`, async signal =>
     path ? null : api.title(film.id, film.kind, signal));
   return {film: detail.data?.id === film.id ? detail.data : film, loading: !path && detail.loading};
 }
@@ -75,10 +77,10 @@ export function PlanTicket({plan, owner, onOpen, home = false}: {
 
 // Keep each responsive picture mounted. A late load can only mark its own
 // picture ready, never change the selection after another tap or swipe.
-function SpotlightArt({item, selected, visible, show}: {
-  item: Film; selected: boolean; visible: boolean; show: (film: Film) => void;
+function SpotlightArt({item, index, selected, visible, show}: {
+  item: Film; index: number; selected: boolean; visible: boolean; show: (film: Film) => void;
 }) {
-  const {film, loading} = useFeaturedFilm(item);
+  const {film, loading} = useFeaturedFilm(item, index);
   const path = backdropPath(film);
   const [settled, setSettled] = useState('');
   const [timedOut, setTimedOut] = useState(false);
@@ -100,8 +102,13 @@ function SpotlightArt({item, selected, visible, show}: {
 export function FilmSpotlight({films, actions, trending, canSave}: {
   films: Film[]; actions: PageActions; trending: boolean; canSave: boolean;
 }) {
-  const [selection, select] = useState<number>();
-  const [shown, show] = useState<Film>();
+  const cache = useContext(HomeCache);
+  const restored = trending && films.some(item => item.id === cache?.selected?.id) ? cache?.selected : undefined;
+  const [selection, select] = useState(restored?.id);
+  const [shown, show] = useState(restored);
+  useEffect(() => {
+    if (cache && trending && shown) cache.selected = shown;
+  }, [cache, trending, shown]);
   const swipe = useRef<{id: number; x: number; y: number} | null>(null);
   const canSwipe = trending && films.length > 1;
   const requested = films.find(item => item.id === selection) ?? films[0];
@@ -143,8 +150,8 @@ export function FilmSpotlight({films, actions, trending, canSave}: {
       select(films[(index + (dx < 0 ? 1 : -1) + films.length) % films.length].id);
     }}>
     <div className="fx-night-body">
-      {films.map(item => (preload || item.id === film.id || item.id === requested.id) &&
-        <SpotlightArt key={item.id} item={item} selected={item.id === requested.id}
+      {films.map((item, index) => (preload || item.id === film.id || item.id === requested.id) &&
+        <SpotlightArt key={item.id} item={item} index={index} selected={item.id === requested.id}
           visible={item.id === film.id} show={show}/>)}
       <div className="fx-night-copy">
         <p className="fx-spotlight-source">
