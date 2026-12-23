@@ -1,6 +1,6 @@
 import { freshness, PublicReads, reusableCataloguePath } from './publicReads';
 import { catalogueSearchPage, type SearchScope } from './catalogueSearch';
-import {filmHistory, watchedPage, type WatchedFilters} from './watchedLibrary';
+import type { WatchedFilters } from './watchedLibrary';
 import { validPersonId } from './personDetails';
 import { connectionState, friendRequests, inboxPage, peopleSearch } from './social';
 import {discoveryFilms, discoveryCountry, discoveryYear, validDiscoveryCountry} from './publicDiscovery';
@@ -34,6 +34,15 @@ import {
   type MediaKind,
   type JsonObject,
 } from "./models";
+// Cache only parsing code, never a member's data. Retry a failed chunk fetch.
+let historyModule: Promise<typeof import('./watchedLibrary')> | undefined;
+function loadWatchedLibrary() {
+  return historyModule ??= import('./watchedLibrary').catch(error => {
+    historyModule = undefined;
+    throw error;
+  });
+}
+
 export type PlanPage = {items: Plan[]; nextCursor: string | null};
 type PlanScope = 'upcoming' | 'active' | 'past' | 'cancelled';
 export class ApiError extends Error {
@@ -604,13 +613,21 @@ export class FlixieApi {
     const params = new URLSearchParams({page: 'true', limit: '40', sort: filters.sort});
     if (filters.query.trim()) params.set('q', filters.query.trim());
     if (cursor) params.set('cursor', cursor);
-    const data = await this.request(`/users/${encodeURIComponent(owner)}/${resource}/watched?${params}`, {signal});
+    // Parse history only for members opening Watched. The module and data
+    // can load concurrently without delaying the first request.
+    const [data, {watchedPage}] = await Promise.all([
+      this.request(`/users/${encodeURIComponent(owner)}/${resource}/watched?${params}`, {signal}),
+      loadWatchedLibrary(),
+    ]);
     this.assertIdentity(uid);
     return watchedPage(data, owner, filters.kind, cursor);
   }
   async movieWatchHistory(uid: string, owner: string, movieId: number, signal: AbortSignal) {
     this.assertIdentity(uid);
-    const data = await this.request(`/users/${encodeURIComponent(owner)}/movie/${movieId}/watches`, {signal});
+    const [data, {filmHistory}] = await Promise.all([
+      this.request(`/users/${encodeURIComponent(owner)}/movie/${movieId}/watches`, {signal}),
+      loadWatchedLibrary(),
+    ]);
     this.assertIdentity(uid);
     return filmHistory(data, owner, movieId);
   }
