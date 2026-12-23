@@ -291,6 +291,137 @@ test('without a plan the featured movie comes from trending, follows saves and k
   } finally { await t.close(); }
 });
 
+test('the weekly carousel advances every four seconds, wraps and honours playback and visibility controls', async context => {
+  const t = await setup();
+  const user = account({id:'alex',externalId:'local-alex',username:'alex'}, 'local-alex');
+  const movies = ['Alien','Interstellar','Obsession','The Odyssey','Spider-Man'].map((title,i)=>film({id:i+1,title}));
+  const reads: number[] = [];
+  const api = {
+    trendingMovies:async()=>movies, title:async(id:number)=>{reads.push(id); return movies[id-1];},
+    watchSoon:async()=>[], watchlistDetails:async()=>[], diary:async()=>[],
+    continued:async()=>[], friends:async()=>[], plans:async()=>[],
+  };
+  context.mock.timers.enable({apis:['setInterval']});
+  const motion = Object.assign(new t.dom.window.EventTarget(), {matches:false});
+  let intersect!: (visible:boolean)=>void;
+  class Observer {
+    constructor(callback:(entries:{isIntersecting:boolean}[])=>void) {
+      intersect = isIntersecting => callback([{isIntersecting}]);
+    }
+    observe() { intersect(true); }
+    disconnect() {}
+  }
+  Object.assign(t.dom.window, {setInterval,clearInterval,matchMedia:()=>motion,IntersectionObserver:Observer});
+  let hidden = false;
+  Object.defineProperty(t.doc, 'hidden', {get:()=>hidden});
+  const tick = (ms:number) => act(async()=>context.mock.timers.tick(ms));
+  const title = () => t.doc.querySelector('.fx-night-feature h2')?.textContent;
+  const button = (name:string) => t.doc.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+  const click = (name:string) => act(async()=>button(name).click());
+  const posters = () => [...t.doc.querySelectorAll('.fx-spotlight-posters button')].map(b=>b.getAttribute('aria-label'));
+  try {
+    await t.render(createElement(runtime.SessionContext.Provider,{value:{user,api}},createElement(runtime.HomePage,{
+      user,revision:0,library:{data:[],loading:false,error:'',retry(){}},actions,
+    })));
+    assert.deepEqual(reads,[1,2,5], 'initial preload is bounded to the adjacent films');
+    assert.deepEqual(posters(),['Feature Spider-Man','Feature Alien','Feature Interstellar']);
+    await tick(3999);
+    assert.equal(title(),'Alien');
+    await tick(1);
+    assert.equal(title(),'Interstellar');
+    assert.deepEqual(posters(),['Feature Alien','Feature Interstellar','Feature Obsession']);
+    await tick(3500);
+    await click('Feature Obsession');
+    await tick(3999);
+    assert.equal(title(),'Obsession');
+    await tick(1);
+    assert.equal(title(),'The Odyssey');
+    assert.equal(t.doc.querySelector('.fx-spotlight-playback')?.textContent,'4 / 5');
+    await click('Next trending film');
+    assert.equal(title(),'Spider-Man');
+    await tick(4000);
+    assert.equal(title(),'Alien');
+    await click('Pause trending carousel');
+    await click('Previous trending film');
+    assert.equal(title(),'Spider-Man');
+    await tick(8000);
+    assert.equal(title(),'Spider-Man');
+    await click('Play trending carousel');
+    await act(async()=>intersect(false));
+    await tick(8000);
+    assert.equal(title(),'Spider-Man');
+    await act(async()=>intersect(true));
+    hidden = true;
+    await act(async()=>{ t.doc.dispatchEvent(new t.dom.window.Event('visibilitychange')); });
+    await tick(8000);
+    assert.equal(title(),'Spider-Man');
+    hidden = false;
+    await act(async()=>{ t.doc.dispatchEvent(new t.dom.window.Event('visibilitychange')); });
+    await tick(4000);
+    assert.equal(title(),'Alien');
+    const pointer = (type:string) => act(async()=>{
+      button('Next trending film').dispatchEvent(Object.assign(new t.dom.window.Event(type,{bubbles:true}),{pointerType:'mouse'}));
+    });
+    await pointer('pointerover');
+    await tick(4000);
+    assert.equal(title(),'Alien');
+    await pointer('pointerout');
+    await tick(4000);
+    assert.equal(title(),'Interstellar');
+    await act(async()=>button('Next trending film').focus());
+    await tick(4000);
+    assert.equal(title(),'Interstellar');
+    await act(async()=>{ button('Next trending film').dispatchEvent(new t.dom.window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true})); });
+    assert.equal(title(),'Obsession');
+    await act(async()=>button('Next trending film').blur());
+    motion.matches = true;
+    await act(async()=>{ motion.dispatchEvent(new t.dom.window.Event('change')); });
+    assert(button('Play trending carousel'));
+    await tick(8000);
+    assert.equal(title(),'Obsession');
+    await click('Next trending film');
+    assert.equal(title(),'The Odyssey');
+  } finally { await t.close(); }
+});
+
+test('rapid next clicks move past the visible posters and only the latest ready film starts a new timer', async context => {
+  const t = await setup();
+  const user = account({id:'alex',externalId:'local-alex',username:'alex'}, 'local-alex');
+  const movies = ['Alien','Interstellar','Obsession','The Odyssey','Spider-Man'].map((title,i)=>
+    film({id:i+1,title,backdropPath:`/scene-${i+1}.jpg`}));
+  const api = {
+    trendingMovies:async()=>movies, watchSoon:async()=>[], watchlistDetails:async()=>[],
+    continued:async()=>[], friends:async()=>[], plans:async()=>[], diary:async()=>[],
+  };
+  context.mock.timers.enable({apis:['setInterval']});
+  Object.assign(t.dom.window,{setInterval,clearInterval});
+  Object.defineProperty(t.doc,'hidden',{value:false});
+  const loaded = (id:number) => act(async()=>{
+    t.doc.querySelector(`.fx-feature-art img[src$="/scene-${id}.jpg"]`)!.dispatchEvent(new t.dom.window.Event('load'));
+  });
+  const next = () => act(async()=>t.doc.querySelector<HTMLButtonElement>('[aria-label="Next trending film"]')!.click());
+  const title = () => t.doc.querySelector('.fx-night-feature h2')?.textContent;
+  try {
+    await t.render(createElement(runtime.SessionContext.Provider,{value:{user,api}},createElement(runtime.HomePage,{
+      user,revision:0,library:{data:[],loading:false,error:'',retry(){}},actions,
+    })));
+    await loaded(1);
+    await next();
+    await next();
+    await loaded(2);
+    await act(async()=>context.mock.timers.tick(4000));
+    assert.equal(title(),'Alien');
+    await loaded(3);
+    assert.equal(title(),'Obsession');
+    assert.equal(t.doc.querySelectorAll('.fx-feature-art').length,3);
+    await loaded(4);
+    await act(async()=>context.mock.timers.tick(3999));
+    assert.equal(title(),'Obsession');
+    await act(async()=>context.mock.timers.tick(1));
+    assert.equal(title(),'The Odyssey');
+  } finally { await t.close(); }
+});
+
 test('Home swipes through trending films in both directions without consuming taps, vertical scrolls or pinches', async () => {
   const t = await setup();
   const user = account({id:'alex',externalId:'local-alex',username:'alex'}, 'local-alex');
@@ -422,6 +553,7 @@ test('Home switches between a scheduled ticket and saved films with working film
     await render(2);
     assert.equal(t.doc.querySelector('.fx-plan-featured'),null);
     assert.equal(t.doc.querySelector('.fx-spotlight-source')?.textContent,'From your watchlist');
+    assert.equal(t.doc.querySelector('.fx-spotlight-arrow, .fx-spotlight-playback'),null);
     assert.equal(t.doc.querySelector('.fx-night-feature h2')?.textContent,'Alien');
     await click('button[aria-label="Feature Interstellar"]');
     assert.equal(t.doc.querySelector('.fx-night-feature h2')?.textContent,'Interstellar');
