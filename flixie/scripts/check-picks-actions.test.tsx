@@ -19,7 +19,7 @@ async function fixture(guest=false,kind:'movie'|'show'='movie'){
   const bundled=await build({stdin:{contents:`export {ConnectedPickActions,PickFilmActions} from './src/editorial/PickFilmActions';export {SessionContext} from './src/web/auth';export {FlixieApi} from './src/web/api';export {flixiePicks} from './src/editorial/flixiePicks';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
   await writeFile(file,bundled.outputFiles[0].text);
   const m=await import(pathToFileURL(file).href);
-  let saved=false, fail=false, deferred: null | (()=>void)=null, hold=false;
+  let reads=0, saved=false, fail=false, deferred: null | (()=>void)=null, hold=false;
   const calls:{url:string;body:Record<string,unknown>}[]=[];
   const identity={uid:'fictional-picks',token:async()=> 'fixture-token'};
   const api=new m.FlixieApi('https://api.example.invalid',()=>identity,async(url:string,options:RequestInit)=>{
@@ -31,6 +31,7 @@ async function fixture(guest=false,kind:'movie'|'show'='movie'){
       saved=options.method==='POST';
       return new Response(JSON.stringify({id:'fixture-save'}),{headers:{'content-type':'application/json'}});
     }
+    if(String(url).endsWith('/watchlists')) reads++;
     return new Response(JSON.stringify(kind==='show'?{showWatchlist:saved?[{show:{id:329865,title:'Arrival TV fixture'}}]:[]}:{movieWatchlist:saved?[{movie:{id:329865,title:'Arrival'}}]:[]}),{headers:{'content-type':'application/json'}});
   });
   const member={id:'fictional-reader',externalId:identity.uid,username:'Reader',firstName:'Reader',avatar:{},profileBadges:[],country:'GB',completedSetup:true};
@@ -38,7 +39,7 @@ async function fixture(guest=false,kind:'movie'|'show'='movie'){
   const {createRoot}=await import('react-dom/client'); const root=createRoot(dom.window.document.getElementById('root')!);
   const render=async()=>act(async()=>{root.render(h(m.SessionContext.Provider,{value:session},h(m.ConnectedPickActions,null,h(m.PickFilmActions,{film:kind==='show'?{...m.flixiePicks[0].films[0],title:'Arrival TV fixture',mediaKind:'show',mediaId:329865}:m.flixiePicks[0].films[0],returnTo:'/picks/films-that-hit-differently-the-second-time#pick-film-arrival'}))));});
   await render();
-  return {dom,calls,render,setFail:(value:boolean)=>{fail=value;},hold:()=>{hold=true;},release:()=>deferred?.(),replace:async()=>{session={...session,user:{...member,id:'fictional-other'}};await render();},signIn:async()=>{session={...session,user:member,identity};await render();},click:async(label:string)=>act(async()=>{const button=[...dom.window.document.querySelectorAll<HTMLButtonElement>('button')].find(b=>b.getAttribute('aria-label')===label||b.textContent===label);assert(button,`Missing ${label}`);button.click();}),cleanup:async()=>{await act(async()=>root.unmount());dom.window.close();await unlink(file);}};
+  return {dom,calls,render,get reads(){return reads;},setFail:(value:boolean)=>{fail=value;},hold:()=>{hold=true;},release:()=>deferred?.(),replace:async()=>{session={...session,user:{...member,id:'fictional-other'}};await render();},signIn:async()=>{session={...session,user:member,identity};await render();},click:async(label:string)=>act(async()=>{const button=[...dom.window.document.querySelectorAll<HTMLButtonElement>('button')].find(b=>b.getAttribute('aria-label')===label||b.textContent===label);assert(button,`Missing ${label}`);button.click();}),cleanup:async()=>{await act(async()=>root.unmount());dom.window.close();await unlink(file);}};
 }
 
 test('article Watchlist saves and removes the correct film without navigating away',async()=>{
@@ -48,6 +49,8 @@ test('article Watchlist saves and removes the correct film without navigating aw
     assert(f.dom.window.document.querySelector('[aria-pressed=true]'));
     await f.click('Remove Arrival from Watchlist');assert.equal(f.calls.length,2);
     assert.equal(f.calls[1].body.method,'DELETE');
+    assert(f.dom.window.document.querySelector('[aria-label="Save Arrival to Watchlist"]'));
+    assert.equal(f.reads,1,'a save and removal must reuse the initial watchlist');
     assert.equal(f.dom.window.location.hash,'#pick-film-arrival');
   }finally{await f.cleanup();}
 });

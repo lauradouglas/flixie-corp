@@ -7,7 +7,7 @@ import { CastSection, FriendsSection, PhotosSection } from "./TitleSections";
 import { ProviderOverview } from "./ProviderOverview";
 import { DiaryRow, DiaryViews } from "./Diary";
 import { homeSavedFilms, homeWatchlistPreview } from "./homeSelection";
-import { mergeWatchlistDetails } from './watchlistSelection';
+import { useWatchlistItems, type WatchlistLibrary } from './useWatchlistLibrary';
 import TitleFavourite from './TitleFavourite';
 import CommunityRating from './CommunityRating';
 import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './TitlePresentation';
@@ -222,7 +222,7 @@ export function HomePage({
   revision,
 }: {
   user: Account;
-  library: Resource<Film[]>;
+  library: WatchlistLibrary;
   actions: PageActions;
   revision: number;
 }) {
@@ -231,15 +231,14 @@ export function HomePage({
   // Owner-scoped keys still discard responses from a previous account.
   const key = `${user.id}:${revision}`;
   const soon = useLoad(`home-soon:${key}`, () => api.watchSoon());
-  const details = useLoad(`home-details:${key}`, signal =>
-    api.watchlistDetails(user.externalId, user.id, AbortSignal.any([signal, AbortSignal.timeout(15000)])));
+  const details = useWatchlistItems(library, user, revision);
   const diary = useLoad(`home-diary:${key}`, () => api.diary(user.id, true));
   const shows = useLoad(`home-shows:${key}`, () => api.continued(user.id));
   const friends = useLoad(`home-friends:${key}`, () => api.friends(user.id));
   const planFeed = useLoad(`home-plans:${key}`, () => api.plans());
   // Keep the selected chart entry stable across library refreshes.
   const trending = useLoad(`home-trending:${user.id}`, signal => api.trendingMovies(signal));
-  const savedTitles = mergeWatchlistDetails(library.data ?? [], details.data ?? []);
+  const savedTitles = details.items;
   const next = homePlan(planFeed.data ?? [], user.id);
   const savedMovies = new Map(savedTitles.filter(f => f.kind === 'movie').map(f => [f.id, f]));
   const marked = (soon.data ?? []).filter(f => f.kind === 'movie' && savedMovies.has(f.id))

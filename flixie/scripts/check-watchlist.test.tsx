@@ -121,9 +121,11 @@ test('switching accounts resets private search and filter choices',async()=>{
   }finally{await t.close();}
 });
 
-async function setupConnectedWatchlist() {
-  const dom = new JSDOM('<!doctype html><div id="root"></div>', {url: 'https://www.flixie.co.uk/app/watchlist'});
+async function setupConnectedWatchlist(path = '/app/watchlist', failDetails = false) {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', {url: 'https://www.flixie.co.uk' + path});
+  dom.window.scrollTo = () => {};
   Object.assign(globalThis, {
+    history: dom.window.history, PopStateEvent: dom.window.PopStateEvent,
     window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement,
     HTMLInputElement: dom.window.HTMLInputElement, Element: dom.window.Element,
     Event: dom.window.Event, IS_REACT_ACT_ENVIRONMENT: true,
@@ -137,7 +139,13 @@ async function setupConnectedWatchlist() {
     terms: async () => { reads.terms++; return {accepted: true}; },
     inbox: async () => ({items: [], unreadCount: 0, nextCursor: null}),
     watchlist: async () => { reads.library++; return [...items]; },
-    watchlistDetails: async () => { reads.details++; return [...items]; },
+    watchlistDetails: async () => {
+      reads.details++;
+      if (failDetails) { failDetails = false; throw Error('Details unavailable'); }
+      return [...items];
+    },
+    trendingMovies: async () => [], watchSoon: async () => [titles[2]],
+    diary: async () => [], continued: async () => [], plans: async () => [], friends: async () => [],
     save: async (_owner: string, item: Film, enabled: boolean) => {
       assert.equal(enabled, false);
       return new Promise<void>((resolve, reject) => pending.push({
@@ -171,6 +179,48 @@ async function setupConnectedWatchlist() {
   };
 }
 
+test('Home and Watchlist share one detailed read across navigation, preserving watch-soon order and counts', async () => {
+  const t = await setupConnectedWatchlist('/app');
+  try {
+    assert.equal(t.doc.querySelector('.fx-home-watchlist-preview .fx-film-title')?.textContent, 'Spider-Man');
+    assert.equal(t.doc.querySelectorAll('.fx-home-watchlist-preview .fx-film').length, 6);
+    assert.deepEqual(t.reads, {library: 0, details: 1, terms: 1});
+    await act(async () => t.doc.querySelector<HTMLAnchorElement>('.fx-main-links a[href="/app/watchlist"]')!.click());
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 6);
+    await t.click('.fx-watchlist-filter-toggle');
+    await t.set('Genre', 'Horror');
+    assert.equal(t.doc.querySelector('#watchlist-results .fx-film-title')?.textContent, 'Alien');
+    await act(async () => t.doc.querySelector<HTMLAnchorElement>('.fx-main-links a[href="/app"]')!.click());
+    assert.equal(t.doc.querySelector('.fx-home-watchlist-preview .fx-film-title')?.textContent, 'Spider-Man');
+    assert.deepEqual(t.reads, {library: 0, details: 1, terms: 1});
+  } finally { await t.close(); }
+});
+
+test('a membership-only visit upgrades the library once when Home needs release dates', async () => {
+  const t = await setupConnectedWatchlist('/app/diary');
+  try {
+    assert.deepEqual(t.reads, {library: 1, details: 0, terms: 1});
+    await act(async () => t.doc.querySelector<HTMLAnchorElement>('.fx-main-links a[href="/app"]')!.click());
+    assert.equal(t.doc.querySelectorAll('.fx-home-watchlist-preview .fx-film').length, 6);
+    await act(async () => t.doc.querySelector<HTMLAnchorElement>('.fx-main-links a[href="/app/watchlist"]')!.click());
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 6);
+    assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1});
+  } finally { await t.close(); }
+});
+
+test('a failed detail read falls back to membership and retries without another basic request', async () => {
+  const t = await setupConnectedWatchlist('/app/watchlist', true);
+  try {
+    assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1});
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 6);
+    assert(t.doc.querySelector<HTMLFieldSetElement>('.fx-watchlist-filter-panel fieldset')!.disabled);
+    await t.click('.fx-watchlist-details-error button');
+    assert.equal(t.doc.querySelector('.fx-watchlist-details-error'), null);
+    assert.equal(t.doc.querySelector<HTMLFieldSetElement>('.fx-watchlist-filter-panel fieldset')!.disabled, false);
+    assert.deepEqual(t.reads, {library: 1, details: 2, terms: 1});
+  } finally { await t.close(); }
+});
+
 test('removing a saved show updates the connected grid and counts without reloading or replacing the remaining posters', async () => {
   const t = await setupConnectedWatchlist();
   try {
@@ -196,7 +246,7 @@ test('removing a saved show updates the connected grid and counts without reload
     assert.equal(t.doc.querySelector('.fx-main-links a[href="/app/watchlist"] .fx-count')!.textContent, '5');
     assert.equal(t.doc.querySelector('.fx-watchlist-filter-toggle')!.getAttribute('aria-expanded'), 'true');
     assert.equal(t.doc.querySelector<HTMLFieldSetElement>('.fx-watchlist-filter-panel fieldset')!.disabled, false);
-    assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1}, 'removal must not refetch the whole library, filter metadata or account terms');
+    assert.deepEqual(t.reads, {library: 0, details: 1, terms: 1}, 'removal must not refetch the whole library, filter metadata or account terms');
     await t.click('.fx-watchlist-results-summary button');
     assert.ok(t.doc.querySelector('a[href="/movies/348"]'), 'removing TV must not remove a film with the same ID');
   } finally { await t.close(); }
@@ -216,7 +266,7 @@ test('a failed removal leaves the title and filters usable and can be retried in
     await act(async () => t.pending[1].succeed());
     assert.ok(t.doc.querySelector('a[href="/shows/348"]')!.closest('.fx-film') === survivor, 'keep the remaining show card mounted');
     assert.match(t.doc.querySelector('.fx-watchlist-results-summary')!.textContent!, /1 of 5 titles/);
-    assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1});
+    assert.deepEqual(t.reads, {library: 0, details: 1, terms: 1});
   } finally { await t.close(); }
 });
 
@@ -231,7 +281,7 @@ test('two removals finishing out of order both stay removed without replacing ot
     assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 4);
     assert.ok(t.doc.querySelector('a[href="/movies/348"]')!.closest('.fx-film') === survivor, 'keep the remaining film card mounted');
     assert.equal(t.doc.querySelector('#watchlist-results a[href^="/shows/"]'), null);
-    assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1});
+    assert.deepEqual(t.reads, {library: 0, details: 1, terms: 1});
   } finally { await t.close(); }
 });
 
@@ -246,7 +296,7 @@ test('a late removal from the previous account cannot change the new account’s
     await act(async () => t.pending[0].succeed());
     assert.ok(t.doc.querySelector('a[href="/shows/203857"]')!.closest('.fx-film') === nextAccountCard, 'keep the new account card mounted');
     assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 1);
-    assert.deepEqual(t.reads, {library: 2, details: 2, terms: 2});
+    assert.deepEqual(t.reads, {library: 0, details: 2, terms: 2});
     assert.doesNotMatch(t.doc.body.textContent!, /Removed from your watchlist/);
   } finally { await t.close(); }
 });

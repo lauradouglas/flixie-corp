@@ -40,6 +40,7 @@ import {
   type PageActions,
 } from "./pages";
 import { useLoad, errorMessage } from "./hooks";
+import { useWatchlistLibrary } from "./useWatchlistLibrary";
 import { text, type Film } from "./models";
 import { WatchPlanPreview } from './WatchPlans';
 import { appRouteTitle, navigate, safeNext, titlePath, useRoute } from "./routing";
@@ -131,9 +132,8 @@ export function ConnectedApp() {
   const terms = useLoad(`terms:${user?.id ?? "guest"}:${revision}`, () =>
     user ? api.terms() : Promise.resolve({ accepted: true }),
   );
-  const library = useLoad(`library:${user?.id ?? "guest"}:${revision}`, () =>
-    user ? api.watchlist(user.id) : Promise.resolve([]),
-  );
+  const library = useWatchlistLibrary(user, revision,
+    route.page === 'home' || route.page === 'watchlist' || (route.page === 'notifications' && wideNotifications));
   const { pending } = useSignupJourney();
   const saveLink = useSaveLink(route.page);
   usePendingSave(library, (film, alreadySaved) => {
@@ -221,7 +221,7 @@ export function ConnectedApp() {
       await api.save(owner, film, enabled);
       if (currentOwner.current !== owner) return;
       if (!enabled && library.data && !library.loading) {
-        library.updateData(items => items.filter(item => item.id !== film.id || item.kind !== film.kind));
+        library.remove(film);
       } else {
         refresh();
       }

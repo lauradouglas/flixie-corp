@@ -832,6 +832,25 @@ or real rating write is involved. Implemented locally on
 `codex/show-personal-title-rating`, based on website `d97e373`; publication is
 not part of this request.
 
+## Shared watchlist reads — 23 December 2026
+
+For [issue #26](https://github.com/lauradouglas/flixie-corp/issues/26), Home
+and Watchlist use the same account-scoped response for membership, the total,
+dates and filters. A fresh visit to either page makes one detailed watchlist
+request. Watch Soon still supplies priorities separately. Starting on a page
+that only needs membership makes a basic request. Visiting Home or Watchlist
+then enriches that membership once. The shell discards the snapshot when the
+account changes or the library is refreshed.
+
+When details fail, the basic read keeps the saved titles usable. A retry can
+restore release dates and filters. The Picks index skips membership unless a
+pending save needs it. An article still reads the watchlist once. Confirmed
+saves and removals update its state locally, including watchlist-only collection
+saves. Logging a watch can change membership, so that flow still refreshes it.
+
+Run the connected navigation and update checks with
+`node --import tsx --test scripts/check-watchlist.test.tsx scripts/check-picks-actions.test.tsx scripts/check-picks-session.test.tsx scripts/check-article-signup-ui.test.tsx`.
+
 ## Wider watchlist, search and filters — 28 November 2026
 
 User requests the saved-title grid use the available width within a sensible

@@ -544,9 +544,9 @@ export class FlixieApi {
         );
       });
   }
-  async watchlist(owner: string) {
+  async watchlist(owner: string, signal?: AbortSignal) {
     return watchlist(
-      await this.request(`/users/${encodeURIComponent(owner)}/watchlists`),
+      await this.request(`/users/${encodeURIComponent(owner)}/watchlists`, { signal }),
     );
   }
   async watchlistDetails(uid: string, owner: string, signal?: AbortSignal) {
