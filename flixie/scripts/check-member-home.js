@@ -13,6 +13,16 @@ async page => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (overflow > 1) throw Error(`Page overflow ${overflow}px on ${page.url()}`);
   };
+  const checkMobileViolet = async feature => {
+    const violet = await feature.evaluate(card => {
+      const body = card.querySelector('.fx-night-body');
+      const date = card.querySelector('.fx-ticket-date');
+      return getComputedStyle(card).backgroundColor === 'rgb(39, 31, 72)' &&
+        getComputedStyle(body).backgroundImage.includes('rgb(61, 48, 111)') &&
+        (!date || getComputedStyle(date).backgroundColor === 'rgb(57, 45, 100)');
+    });
+    if (!violet) throw Error(`Missing Violet feature on ${page.url()}`);
+  };
   // Upcoming releases put accessible date labels on posters beyond the viewport.
   // Only the shelf should move horizontally, including on a cold mobile load.
   for (const plan of ['&noPlan', '']) {
@@ -53,19 +63,20 @@ async page => {
     const rail = document.querySelector('.fx-picks-carousel');
     return Math.abs(rail.children[1].getBoundingClientRect().left - rail.getBoundingClientRect().left) < 1;
   });
+  const ticket = page.getByRole('article', {name:'Your next Watch Plan'});
+  await checkMobileViolet(ticket);
   await click('View Watch Plan');
   await page.getByRole('heading',{name:'Your Watch Plan'}).waitFor();
+  await go('/app/plans?artwork');
+  await ticket.locator('.fx-ticket-date').waitFor();
+  await checkMobileViolet(ticket);
+  await fit();
   await go('/app?noPlan&artwork');
   const chart = page.getByRole('region',{name:'Trending this week'});
   await chart.waitFor();
   await click('Feature Alien');
   await chart.locator('h2').getByText('Alien').waitFor();
-  const violet = await chart.evaluate(card => {
-    const body = card.querySelector('.fx-night-body');
-    return getComputedStyle(card).backgroundColor === 'rgb(39, 31, 72)' &&
-      getComputedStyle(body).backgroundImage.includes('rgb(61, 48, 111)');
-  });
-  if (!violet) throw Error('Expected the violet mobile spotlight after changing film');
+  await checkMobileViolet(chart);
   await chart.getByRole('button',{name:'Remove Alien from watchlist'}).click();
   await chart.getByRole('button',{name:'Save Alien to watchlist'}).click();
   await chart.getByRole('button',{name:'Remove Alien from watchlist'}).waitFor();
