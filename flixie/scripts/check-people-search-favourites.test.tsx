@@ -64,7 +64,7 @@ test('people filters and pagination use anonymous existing search endpoints; fil
   assert.deepEqual((await api.search('Kate')).map(item => item.kind), ['movie', 'show']);
 });
 
-test('person favourites use the native user-library contract and authenticated POST/DELETE, independent of profile aliases', async () => {
+test('person favourites need just the authenticated POST or DELETE and its confirmed state', async () => {
   let saved = false;
   const calls: { url: string; init?: RequestInit }[] = [];
   const api = new FlixieApi('https://example.invalid', () => identity, async (url, init) => {
@@ -72,19 +72,18 @@ test('person favourites use the native user-library contract and authenticated P
     if (String(url).includes('/profiles/')) return reply({error:'Not found'},404);
     if (new URL(String(url)).pathname === '/users/fictional-alex') return reply(profile(saved));
     saved = init?.method === 'POST';
-    return reply({ id: 'fixture-favourite', personId: 204, userId: 'fictional-alex' });
+    return reply({ id: 'fixture-favourite', personId: 204, userId: 'fictional-alex', favourite: saved });
   });
   assert.equal((await api.setPersonFavourite(identity.uid, 'fictional-alex', 204, true))[0].id, 204);
-  assert.equal(calls[0].url, 'https://example.invalid/users/fictional-alex');
+  assert.equal(calls.length, 1);
   const post = calls.find(call => call.init?.method === 'POST')!;
   assert.equal(post.url, 'https://example.invalid/people/204/favorite/fictional-alex');
   assert.equal(new Headers(post.init?.headers).get('Authorization'), 'Bearer fictional-token');
   assert.equal(post.init?.body, '{}');
-  assert.equal(calls.length, 3);
   await api.setPersonFavourite(identity.uid, 'fictional-alex', 204, true);
-  assert.equal(calls.length, 4, 'an already-saved favourite is not posted again');
+  assert.equal(calls.length, 2, 'a replay also takes one write');
   assert.deepEqual(await api.setPersonFavourite(identity.uid, 'fictional-alex', 204, false), []);
-  assert.equal(calls.at(-2)?.init?.method, 'DELETE');
+  assert.deepEqual(calls.map(call => call.init?.method), ['POST','POST','DELETE']);
 });
 
 test('a targeted favourite check accepts only the requested person and owner without loading the library', async () => {
@@ -136,11 +135,11 @@ test('denied reads, invalid people, malformed acknowledgements and unconfirmed w
   for (const variant of ['wrong-owner', 'wrong-identity', 'missing-list', 'denied', 'receipt', 'readback']) {
     let writes = 0;
     const api = new FlixieApi('https://example.invalid', () => identity, async (_url, init) => {
-      if (init?.method === 'POST') { writes++; return reply(variant === 'receipt' ? { personId: 525, userId: 'fictional-alex' } : { personId: 204, userId: 'fictional-alex' }); }
+      if (init?.method === 'POST') { writes++; return reply(variant === 'receipt' ? { personId: 525, userId: 'fictional-alex', favourite: true } : { personId: 204, userId: 'fictional-alex', favourite: false }); }
       if (variant === 'denied') return reply({ error: 'Sign in to continue.' }, 403);
       return reply(variant === 'wrong-owner' ? { ...profile(false), id: 'fictional-robin' } : variant === 'wrong-identity' ? { ...profile(false), externalId: 'fictional-robin-uid' } : variant === 'missing-list' ? { ...profile(false), favoritePeople: null } : profile(false));
     });
-    await assert.rejects(api.setPersonFavourite(identity.uid, 'fictional-alex', 204, true));
+    await assert.rejects(['receipt', 'readback'].includes(variant) ? api.setPersonFavourite(identity.uid, 'fictional-alex', 204, true) : api.favouritePeople(identity.uid, 'fictional-alex'));
     assert.equal(writes, ['receipt', 'readback'].includes(variant) ? 1 : 0);
     await assert.rejects(api.setPersonFavourite(identity.uid, 'fictional-alex', -1, true));
   }
@@ -160,11 +159,10 @@ test('owner favourite reads project native list shapes to unique valid person ID
   }
 });
 
-test('account changes during a favourite preflight cannot write for either account', async () => {
+test('account changes while obtaining a token cannot write for either account', async () => {
   let current = identity, writes = 0;
-  const api = new FlixieApi('https://example.invalid', () => current, async (_url, init) => {
+  const api = new FlixieApi('https://example.invalid', () => ({...current, token: async () => { current = {...identity, uid:'fictional-robin-uid'}; return 'fixture'; }}), async (_url, init) => {
     if (init?.method === 'POST') writes++;
-    current = { ...identity, uid: 'fictional-robin-uid' };
     return reply(profile(false));
   });
   await assert.rejects(api.setPersonFavourite(identity.uid, 'fictional-alex', 204, true), SessionChanged);
@@ -195,7 +193,7 @@ async function setup(guest = false) {
     if (pending.write) return pending.write;
     if (fail) return reply({ error: 'This favourite could not be saved.' }, 400);
     saved = init?.method === 'POST';
-    return reply({ id: 'fixture-favourite', userId: 'fictional-alex', personId: 204 });
+    return reply({ id: 'fixture-favourite', userId: 'fictional-alex', personId: 204, favourite: saved });
   }) };
   const actions = { saved: () => false, save: async () => {}, busyIds: new Set<string>(), open: () => { logins++; }, refresh: () => { refreshes++; }, toast: (value: string) => { toasts.push(value); } };
   const render = (page: 'search' | 'person', query = 'Kate') => act(async () => root.render(createElement(runtime.SessionContext.Provider, { value: session }, createElement(page === 'search' ? runtime.SearchPage : runtime.PersonPage, page === 'search' ? { key: query, query, actions } : { id: 204, actions, revision: refreshes }))));
@@ -227,7 +225,7 @@ test('search people, open their page and favourite/unfavourite through the real 
     await t.click(t.button('Favourited'));
     assert.equal(t.doc.querySelector('.fx-person-favourite button')?.getAttribute('aria-pressed'), 'false');
     assert.equal(t.writes(), 2); assert.equal(t.refreshes(), 0);
-    assert.equal(t.reads.filter(path => path === '/profiles/me').length, 3, 'one read plus a confirmation per write');
+    assert.equal(t.reads.filter(path => path === '/profiles/me').length, 1, 'only the initial status read');
     const bio = t.doc.querySelector('.fx-person-biography p')!;
     await t.click(t.button('Read full biography'));
     assert.equal(t.doc.querySelector('.fx-person-biography p'), bio);

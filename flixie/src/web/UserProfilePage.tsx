@@ -8,6 +8,7 @@ import { PersonImage } from './PersonPage';
 import { personPath, profilePath, titlePath } from './routing';
 import { AvatarEditor, ProfileEditor } from './ProfileEditors';
 import FavouriteRankingEditor from './FavouriteRankingEditor';
+import type { RankedFavourite } from './favouriteRanking';
 import FavouriteSearch from './FavouriteSearch';
 import './favourite-membership.css';
 import { badgeLabels, type ProfilePost, type UserProfile } from './userProfiles';
@@ -79,10 +80,21 @@ export default function UserProfilePage({id='me',revision,onPick}:{id?:string;re
   const [ranking,setRanking]=useState<MediaKind|null>(null),[rankingSaved,setRankingSaved]=useState('');
   const [adding,setAdding]=useState<MediaKind|null>(null),[removing,setRemoving]=useState<string|null>(null),[favouriteError,setFavouriteError]=useState('');
   const removingLock=useRef(false);
+  function replaceFavourites(kind: MediaKind, saved: RankedFavourite[]) {
+    const titles = saved.map(item => item.film);
+    result.updateData(current => current.relationship === 'self' && current.id === user?.id
+      ? {...current, [kind === 'movie' ? 'movies' : 'shows']: titles}
+      : current);
+    setFavouriteError('');
+  }
   async function removeFavourite(film:Film){
     if(removingLock.current||!user)return;
     removingLock.current=true;setRemoving(`${film.kind}:${film.id}`);setFavouriteError('');setRankingSaved('');
-    try{await api.setFavourite(user.externalId,user.id,film.kind,film.id,false);setRankingSaved(`${film.title} removed from favourites.`);result.retry();}
+    try {
+      const saved = await api.setFavourite(user.externalId, user.id, film.kind, film.id, false);
+      replaceFavourites(film.kind, saved);
+      setRankingSaved(`${film.title} removed from favourites.`);
+    }
     catch(e){setFavouriteError(errorMessage(e));}
     finally{removingLock.current=false;setRemoving(null);}
   }
@@ -127,8 +139,8 @@ export default function UserProfilePage({id='me',revision,onPick}:{id?:string;re
     {rankingSaved&&<p role="status" className="fx-ranking-saved">{rankingSaved}</p>}
     {favouriteError&&<p role="alert" className="fx-form-error">{favouriteError}</p>}
     {tab==='library'?<ProfileLibrary profile={profile} onRank={self?kind=>{setRankingSaved('');setRanking(kind);}:undefined} onAdd={self?setAdding:undefined} onRemove={self?film=>void removeFavourite(film):undefined} removing={removing}/>:<ProfileFeed key={`${profile.id}:${tab}`} id={profile.id} reviews={tab==='reviews'}/>}
-    {adding&&self&&<FavouriteSearch key={`${profile.id}:${adding}`} kind={adding} onClose={()=>setAdding(null)} onAdded={()=>{setAdding(null);setRankingSaved('Added to your favourites.');result.retry();}}/>}
-    {ranking&&self&&<FavouriteRankingEditor key={`${profile.id}:${ranking}`} kind={ranking} onClose={()=>setRanking(null)} onSaved={()=>{setRankingSaved(`Favourite ${ranking==='movie'?'film':'show'} order saved.`);setRanking(null);result.retry();}}/>}
+    {adding&&self&&<FavouriteSearch key={`${profile.id}:${adding}`} kind={adding} favourites={adding==='movie'?profile.movies:profile.shows} onClose={()=>setAdding(null)} onAdded={saved=>{replaceFavourites(adding,saved);setAdding(null);setRankingSaved('Added to your favourites.');}}/>}
+    {ranking&&self&&<FavouriteRankingEditor key={`${profile.id}:${ranking}`} kind={ranking} onClose={()=>setRanking(null)} onSaved={saved=>{replaceFavourites(ranking,saved);setRankingSaved(`Favourite ${ranking==='movie'?'film':'show'} order saved.`);setRanking(null);}}/>}
     {editor==='profile'&&self&&<ProfileEditor profile={profile} onClose={closeEditor}/>}
     {(editor==='avatar'||editor==='border')&&self&&<AvatarEditor profile={profile} borders={editor==='border'} onClose={closeEditor}/>}
     {badge&&<Sheet title={badgeLabels[badge]} onClose={()=>setBadge('')}><p>This badge belongs to {self?'your account':`@${profile.username}`}. Avatar borders use that member’s own earned badges and chosen border.</p>{self&&<button className="fx-button" onClick={()=>{setBadge('');setEditor('border');}}>Choose your border</button>}</Sheet>}

@@ -46,27 +46,41 @@ test('friend projections retain own borders, strip private facts and reject unre
  const requests=friendRequests([request()],'alex');assert.equal(connectionState('maya','alex',[],requests),'incoming');assert.equal(connectionState('maya','alex',[],friendRequests([request('PENDING','alex','maya')],'alex')),'sent');assert.equal(connectionState('maya','alex',people,requests),'friends');assert(!JSON.stringify(requests).includes('PRIVATE'));
  assert.throws(()=>friendRequests([request('PENDING','other','maya')],'alex'));assert.throws(()=>friendRequests([request('UNKNOWN')],'alex'));
 });
-test('request sending uses native contract and an explicit retry confirms a committed request without sending twice',async()=>{
- let rows:unknown[]=[],writes=0;
+test('an interrupted request is never replayed automatically, an explicit retry returns the same pending invitation',async()=>{
+ let calls=0;
  const api=new FlixieApi('https://example.invalid',()=>identity,async(url,init)=>{
-  if(String(url).endsWith('/profiles/me/friends'))return response({items:[]});
-  if(String(url).endsWith('/profiles/me/friend-requests'))return response(rows);
-  assert.equal(init?.method,'POST');assert.deepEqual(JSON.parse(String(init?.body)),{requesterId:'alex',recipientId:'maya',responderUsername:'dev_maya',type:'FRIEND_REQUEST',message:''});assert.equal(new Headers(init?.headers).get('Authorization'),'Bearer fixture-token');writes++;rows=[request('PENDING','alex','maya')];throw Error('connection interrupted');
+   assert.equal(String(url),'https://example.invalid/profiles/me/friend-requests');
+   assert.equal(init?.method,'POST');
+   assert.deepEqual(JSON.parse(String(init.body)),{ownerId:'alex',recipientId:'maya',username:'dev_maya'});
+   assert.equal(new Headers(init.headers).get('Authorization'),'Bearer fixture-token');
+   if(++calls===1)throw Error('connection interrupted');
+   return response({...request('PENDING','alex','maya'),createdAt:'2026-10-05T12:30:00Z'});
  });
- await assert.rejects(api.sendFriendRequest(identity.uid,'alex',{id:'maya',username:'dev_maya'}));assert.equal(writes,1);
- await api.sendFriendRequest(identity.uid,'alex',{id:'maya',username:'dev_maya'});assert.equal(writes,1);
+ const send=()=>api.sendFriendRequest(identity.uid,'alex',{id:'maya',username:'dev_maya'});
+ await assert.rejects(send());assert.equal(calls,1);
+ assert.equal((await send()).id,'request');assert.equal(calls,2);
 });
-test('only an incoming pending request can be answered; actual status must be confirmed',async()=>{
- let row=request(),writes=0;
- const api=new FlixieApi('https://example.invalid',()=>identity,async(url,init)=>{if(String(url).endsWith('/profiles/me/friend-requests'))return response([row]);writes++;assert.deepEqual(JSON.parse(String(init?.body)),{id:'request',status:'ACCEPTED',response:''});row=request('ACCEPTED');return response({});});
- await api.replyToFriend(identity.uid,'alex','request','ACCEPTED');await api.replyToFriend(identity.uid,'alex','request','ACCEPTED');assert.equal(writes,1);
- row=request('PENDING','alex','maya');await assert.rejects(api.replyToFriend(identity.uid,'alex','request','DECLINED'),/incoming/);assert.equal(writes,1);
+test('only confirmed incoming replies can update the client, with one call per action',async()=>{
+ let row=request('ACCEPTED'),calls=0;
+ const api=new FlixieApi('https://example.invalid',()=>identity,async(url,init)=>{
+   calls++;assert.equal(init?.method,'PUT');assert(String(url).endsWith('/friend-requests/request'));
+   assert.deepEqual(JSON.parse(String(init.body)),{ownerId:'alex',status:'ACCEPTED'});return response(row);
+ });
+ const accept=()=>api.replyToFriend(identity.uid,'alex','request','ACCEPTED');
+ await accept();await accept();assert.equal(calls,2);
+ for(row of [request('PENDING'),request('ACCEPTED','alex','maya'),request('DECLINED')])await assert.rejects(accept(),/confirmed/);
+ assert.equal(calls,5);
 });
-test('outgoing cancellation and removal confirm the resulting relationship',async()=>{
- let rows:unknown[]=[request('PENDING','alex','maya')],friends=[person('maya')],deletes=0;
- const api=new FlixieApi('https://example.invalid',()=>identity,async(url,init)=>{if(init?.method==='DELETE'){deletes++;if(String(url).endsWith('/requests')){assert.deepEqual(JSON.parse(String(init.body)),{id:'request',userId:'alex'});rows=[];}else{assert(String(url).endsWith('/friends/alex/friend/maya'));friends=[];}return response({});}return response(String(url).endsWith('/profiles/me/friends')?{items:friends}:rows);});
- await api.cancelFriendRequest(identity.uid,'alex','request');await api.cancelFriendRequest(identity.uid,'alex','request');await api.removeFriend(identity.uid,'alex','maya');await api.removeFriend(identity.uid,'alex','maya');assert.equal(deletes,2);
- rows=[request()];await assert.rejects(api.cancelFriendRequest(identity.uid,'alex','request'),/outgoing/);
+test('cancellation and removal verify idempotent scoped deletion receipts without reads',async()=>{
+ let calls=0,owner='alex';
+ const api=new FlixieApi('https://example.invalid',()=>identity,async(url,init)=>{
+   calls++;assert.equal(init?.method,'DELETE');assert.deepEqual(JSON.parse(String(init.body)),{ownerId:'alex'});
+   if(String(url).endsWith('/friend-requests/request'))return response({userId:owner,id:'request',cancelled:true});
+   assert(String(url).endsWith('/friends/maya'));return response({userId:owner,friendId:'maya',friends:false});
+ });
+ const cancel=()=>api.cancelFriendRequest(identity.uid,'alex','request'),remove=()=>api.removeFriend(identity.uid,'alex','maya');
+ await cancel();await cancel();await remove();await remove();assert.equal(calls,4);
+ owner='other';await assert.rejects(cancel(),/confirmed/);await assert.rejects(remove(),/confirmed/);assert.equal(calls,6);
 });
 test('inbox rejects another owner, drops closed/private payloads and ignores untrusted destinations',()=>{
  const page=inboxPage({items:[notice({data:{route:'https://evil.invalid',secret:'PRIVATE'}}),notice({id:'closed',closed:true})],unreadCount:1,nextCursor:'opaque+/='},'alex');assert.equal(page.items.length,1);assert.equal(page.nextCursor,'opaque+/=');assert.equal(page.items[0].sender?.firstName,'');assert(!JSON.stringify(page).includes('PRIVATE'));assert.equal(page.items[0].destination.href,'/app/friends');
@@ -100,8 +114,18 @@ test('inbox transport encodes cursor and read changes send only owned mutable fi
  await assert.rejects(api.inbox('other','alex'),SessionChanged);assert.equal(calls.length,3);
 });
 test('streaming service saves deduplicate ids and verify saved membership before continuing',async()=>{
- let saved:number[]=[8],writes=0;const api=new FlixieApi('https://example.invalid',()=>identity,async(_url,init)=>{if(init?.method==='PUT'){writes++;saved=JSON.parse(String(init.body)).watchProviderIds;return response({});}return response({watchProviders:saved.map(id=>({id,providerName:`Provider ${id}`}))});});
+ let writes=0;
+ const api=new FlixieApi('https://example.invalid',()=>identity,async(_url,init)=>{
+   writes++;assert.equal(init?.method,'PUT');
+   const saved:number[]=JSON.parse(String(init.body)).watchProviderIds;
+   assert.deepEqual(saved,[8,337]);
+   return response({watchProviders:saved.map(id=>({userId:'alex',watchProvider:{id,providerName:`Provider ${id}`}}))});
+ });
  assert.deepEqual((await api.saveProviders(identity.uid,'alex',[8,8,337])).map(p=>p.id),[8,337]);assert.equal(writes,1);await assert.rejects(api.saveProviders('other','alex',[8]),SessionChanged);assert.equal(writes,1);
+ for(const watchProviders of [[],[{userId:'other',watchProvider:{id:8,providerName:'Fake'}}]]){
+   const invalid=new FlixieApi('https://example.invalid',()=>identity,async()=>response({watchProviders}));
+   await assert.rejects(invalid.saveProviders(identity.uid,'alex',[8]),/confirmed/);
+ }
 });
 
 test('service choices consume the native named watchProviders collection',async()=>{

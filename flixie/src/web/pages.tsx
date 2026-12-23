@@ -434,7 +434,20 @@ export function FriendsPage({
   const cache = useContext(MemberCache);
   const result = useMemberFeed(cache?.activity, user.id, signal => api.friends(user.id, 20, signal), revision);
   const [filter, setFilter] = useState('');
-  const people = [...new Map(result.data?.map(item => [item.person.id, item.person])).values()];
+  // A read already in flight must not put a removed friend's activity back on screen.
+  const [removed, setRemoved] = useState<string[]>([]);
+  const activity = result.data?.filter(item => !removed.includes(item.person.id));
+  const people = [...new Map(activity?.map(item => [item.person.id, item.person])).values()];
+  function removeActivity(id: string) {
+    setRemoved(ids => [...ids, id]);
+    if (cache) {
+      cache.friends.snapshot = undefined;
+      const snapshot = cache.activity.snapshot;
+      const current = snapshot?.key === user.id ? snapshot.data : (result.data ?? []);
+      // Replacing the snapshot also invalidates an older revalidation in useMemberFeed.
+      cache.activity.snapshot = {key: user.id, data: current.filter(item => item.person.id !== id), savedAt: Date.now()};
+    }
+  }
   const selected = people.some(person => person.id === filter) ? filter : '';
   return (
     <div className="fx-friends-page">
@@ -454,8 +467,8 @@ export function FriendsPage({
             <Loading layout="activity" label="Loading friends’ activity…" />
           ) : result.error ? (
             <ErrorState message={result.error} retry={result.retry} />
-          ) : result.data?.length ? (
-            <ActivityRows items={result.data.filter(item => !selected || item.person.id === selected)} />
+          ) : activity?.length ? (
+            <ActivityRows items={activity.filter(item => !selected || item.person.id === selected)} />
           ) : (
             <Empty title="A film is better with someone to talk to">
               Your friends’ recent activity will appear here once you connect in
@@ -463,7 +476,7 @@ export function FriendsPage({
             </Empty>
           )}
         </section>
-        <FriendManager key={user.id} revision={revision} onChanged={onChanged}/>
+        <FriendManager key={user.id} revision={revision} onChanged={() => {setRemoved([]);onChanged();}} onRemoved={removeActivity}/>
       </div>
     </div>
   );
