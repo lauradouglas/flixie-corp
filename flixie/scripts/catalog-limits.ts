@@ -1,3 +1,3 @@
-// Reviewed for the complete Avengers series on 28 November 2026.
-// Physical Azure routing/storage/file guards remain unchanged.
-export const maximumPublicMovies = 202;
+// Directory indexes keep exact title routes compact. Leave room for the
+// weekly GB movie feed. Prerender still enforces the shared Azure guards.
+export const maximumPublicMovies = 300;
