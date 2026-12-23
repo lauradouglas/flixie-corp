@@ -11,6 +11,31 @@ export function diaryDateKey(value: string | null): string | null {
     ? key
     : null;
 }
+export interface DatedEntry { entry: DiaryEntry; date: string | null }
+
+/** Index the complete search result, independent of which rows are visible. */
+export function indexDiary(rows: DatedEntry[], query: string) {
+  const needle = query.trim().toLocaleLowerCase();
+  let count = 0;
+  const months = new Map<string, DatedEntry[]>(), days = new Map<string, DatedEntry[]>();
+  for (const row of rows) {
+    const {entry, date} = row;
+    if (needle) {
+      const review = entry.review?.containsSpoilers ? "" : entry.review?.title ?? "";
+      if (!`${entry.movie.title} ${entry.notes} ${review}`.toLocaleLowerCase().includes(needle)) continue;
+    }
+    count++;
+    const month = date?.slice(0, 7) ?? "undated";
+    if (!months.has(month)) months.set(month, []);
+    months.get(month)!.push(row);
+    if (date) {
+      if (!days.has(date)) days.set(date, []);
+      days.get(date)!.push(row);
+    }
+  }
+  return { count, months, days };
+}
+
 export function diaryMonthEntries(
   entries: readonly DiaryEntry[],
   month: string,

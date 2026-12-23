@@ -1,10 +1,13 @@
+import { useState } from "react";
 import { catalogPath } from "../catalog";
 import { cards as catalogTitles } from "../catalogCards";
 import { Poster } from "../web/components";
+import { collectionPageSize, ShowMore } from "../web/ShowMore";
 import DownloadPrompt from "../web/DownloadPrompt";
 import "../web/web.css";
 import "../web/production.css";
 export default function CatalogView() {
+  const [limit, setLimit] = useState(collectionPageSize);
   return (
     <div className="flixie-web">
       <div className="fx-catalog">
@@ -14,8 +17,8 @@ export default function CatalogView() {
           in your country. Your Flixie watchlist and diary stay with you across
           the web and app.
         </p>
-        <div className="fx-collection">
-          {catalogTitles.map((title) => (
+        <div className="fx-collection" id="catalog-titles">
+          {catalogTitles.slice(0, limit).map((title) => (
             <article key={catalogPath(title)}>
               <a href={catalogPath(title)}>
                 <Poster film={title} />
@@ -28,6 +31,14 @@ export default function CatalogView() {
             </article>
           ))}
         </div>
+        <ShowMore controls="catalog-titles" label="Show more titles" limit={limit} total={catalogTitles.length}
+          onMore={() => setLimit(value => value + collectionPageSize)} />
+        {/* Keep direct, crawlable links without mounting the remaining posters. */}
+        <noscript>
+          {typeof window === "undefined" && <ul>{catalogTitles.slice(collectionPageSize).map(title =>
+            <li key={catalogPath(title)}><a href={catalogPath(title)}>{title.title} ({title.releaseDate.slice(0, 4)})</a></li>
+          )}</ul>}
+        </noscript>
         <section className="fx-catalog-links">
           <h2>Make more of your next watch</h2>
           <a href="/movie-watchlist">Build a movie watchlist</a>

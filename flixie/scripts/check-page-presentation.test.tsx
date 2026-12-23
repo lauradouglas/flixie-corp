@@ -7,11 +7,13 @@ import {build} from 'esbuild';
 import {JSDOM} from 'jsdom';
 import {act,createElement} from 'react';
 import {film} from '../src/web/models';
+import {catalogPath, catalogTitles} from '../src/catalog';
+import {DiaryViews} from '../src/web/Diary';
 import {talent} from '../src/web/personDetails';
 import {renderHead} from '../src/seo';
 const output=resolve(`.impeccable/review/page-presentation-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review'),{recursive:true});
-const compiled=await build({stdin:{contents:`export {ConnectedApp} from './src/web/WebApp';export {PersonContent} from './src/web/PersonPage';export {SessionContext} from './src/web/auth';export {InitialTitle} from './src/web/PublicTitleShell';export {views} from 'posthog-js';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{"PROD":true}'},
+const compiled=await build({stdin:{contents:`export {default as CatalogView} from './src/components/CatalogView';export {ConnectedApp} from './src/web/WebApp';export {PersonContent} from './src/web/PersonPage';export {SessionContext} from './src/web/auth';export {InitialTitle} from './src/web/PublicTitleShell';export {views} from 'posthog-js';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{"PROD":true}'},
  plugins:[{name:'local-analytics',setup(plugin) {
   plugin.onResolve({filter:/^posthog-js$/},()=>({path:'posthog-js',namespace:'fixture'}));
   plugin.onLoad({filter:/.*/,namespace:'fixture'},()=>({loader:'js',contents:`
@@ -35,6 +37,65 @@ async function setup(path='/movies/348'){
 }
 function session(api:Record<string,unknown>){return {user:null,identity:null,loading:false,error:'',local:false,api,signIn:async()=>{},join:async()=>{},provider:async()=>{},signOut:async()=>{},reset:async()=>{},reloadProfile:async()=>{}};}
 const apiDefaults={terms:async()=>({accepted:true}),credits:async()=>({cast:[],directors:[]}),titleReviews:async()=>[],options:async()=>({stream:[],rent:[],buy:[]}),detectedCountry:async()=>'GB',cinemaStatus:async()=>({}),seasons:async()=>[],images:async()=>[]};
+
+test('the catalogue expands 24 posters at a time and keeps every film and show in order', async () => {
+  const t = await setup('/films');
+  try {
+    await t.render(createElement(runtime.CatalogView));
+    const links = () => [...t.doc.querySelectorAll('#catalog-titles article a')];
+    assert.equal(links().length, 24);
+    for (let offset = 24; offset < catalogTitles.length; offset += 24) {
+      const more = t.doc.querySelector<HTMLButtonElement>('button[aria-controls="catalog-titles"]')!;
+      await act(async () => more.click());
+      assert.equal(links().length, Math.min(offset + 24, catalogTitles.length));
+      assert.equal(t.doc.activeElement, links()[offset]);
+    }
+    assert.deepEqual(links().map(link => link.getAttribute('href')), catalogTitles.map(item => catalogPath(item)));
+    assert(!t.doc.querySelector('button[aria-controls="catalog-titles"]'));
+  } finally { await t.close(); }
+});
+
+test('Diary indexes each date once, pages within a month and searches beyond the first page without exposing spoilers', async () => {
+  const t = await setup('/app/diary');
+  const now = new Date(), month = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  let dateReads = 0;
+  const entries = Array.from({length: 55}, (_, i) => ({
+    id: String(i), movie: film({id: i + 1, title: i === 0 ? 'Alien' : 'Film ' + i}),
+    get watchedAt() { dateReads++; return i < 25 ? null : month + (i === 25 ? '-01' : '-02'); },
+    notes: '', rating: null, watchedAtCinema: false,
+    review: i === 0 ? {id: 'spoiler', title: 'Secret twist', body: 'Hidden', containsSpoilers: true} : null,
+  }));
+  const count = (scope: string) => t.doc.querySelectorAll(scope + ' .fx-diary-entry').length;
+  const click = async (selector: string) => act(async () => t.doc.querySelector<HTMLButtonElement>(selector)!.click());
+  const search = async (text: string) => act(async () => {
+    const input = t.doc.querySelector('.fx-diary-search input')!;
+    Object.getOwnPropertyDescriptor(t.dom.window.HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+    input.dispatchEvent(new t.dom.window.Event('input', {bubbles: true}));
+  });
+  try {
+    await t.render(createElement(DiaryViews, {entries}));
+    assert.equal(dateReads, entries.length);
+    assert.equal(count('.fx-diary-list'), 24);
+    assert.equal(t.doc.querySelector('.fx-diary-list time')?.getAttribute('datetime'), month + '-02');
+    await click('.fx-diary-list .fx-list-more button');
+    assert.equal(count('.fx-diary-list'), 48);
+    assert.equal(t.doc.querySelectorAll('.fx-diary-list h2').length, 2);
+    await click('.fx-calendar-day[aria-label$="29 watches"]');
+    assert.equal(count('.fx-calendar-selection'), 24);
+    assert.equal(count('.fx-diary-undated'), 24);
+    await click('.fx-calendar-selection .fx-list-more button');
+    assert.equal(count('.fx-calendar-selection'), 29);
+    await click('.fx-diary-view button');
+    await search('Secret twist');
+    assert.equal(count('.fx-diary-list'), 0);
+    await search('Alien');
+    assert.equal(count('.fx-diary-list'), 1);
+    assert.equal(t.doc.querySelector('.fx-diary-list h2')?.textContent, 'Undated watches');
+    await search('');
+    assert.equal(count('.fx-diary-list'), 24);
+    assert.equal(dateReads, entries.length);
+  } finally { await t.close(); }
+});
 
 test('one consented view uses the matching public name, even with late navigation and session restoration', async () => {
  const t = await setup('/movies/340666?secret=PRIVATE');

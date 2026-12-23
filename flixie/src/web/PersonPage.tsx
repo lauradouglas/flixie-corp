@@ -2,7 +2,7 @@ import PersonFavourite from './PersonFavourite';
 import type { PageActions } from './pages';
 import { usePublicPageMetadata } from './publicPageMetadata';
 import Footer from "../components/Footer";
-import { useContext, useEffect, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ExternalLink, Users } from "lucide-react";
 import { useSession } from "./auth";
 import { Empty, ErrorState, FilmCard, Link, Loading, Poster, Sheet } from "./components";
@@ -74,21 +74,31 @@ function CreditCard({ credit }: { credit: TalentCredit }) {
     {roles && <small>{roles}</small>}
   </Link>;
 }
+const roles = [["all", "All roles"], ["acting", "Acting"], ["directing", "Directing"], ["writing", "Writing"], ["production", "Production"]] as const;
+
 function Filmography({ credits, separateHighlights }: { credits: TalentCredits; separateHighlights: boolean }) {
   const [role, setRole] = useState<CreditRole>("all"), [media, setMedia] = useState<"all" | MediaKind>("all");
   const [sort, setSort] = useState<CreditSort>("newest"), [query, setQuery] = useState(""), [year, setYear] = useState("");
   const [limit, setLimit] = useState(24);
-  const filters = { role, media, sort, query, year }, selected = selectTalentCredits(credits.all, filters);
-  const years = [...new Set(credits.all.map(c => c.releaseDate.slice(0, 4)).filter(Boolean))].sort().reverse();
-  const roles = [["all", "All roles"], ["acting", "Acting"], ["directing", "Directing"], ["writing", "Writing"], ["production", "Production"]] as const;
+  const { counts, years } = useMemo(() => {
+    const counts: Record<CreditRole, number> = {all: 0, acting: 0, directing: 0, writing: 0, production: 0};
+    const years = new Set<string>();
+    for (const credit of credits.all) {
+      if (credit.releaseDate) years.add(credit.releaseDate.slice(0, 4));
+      for (const [key] of roles) if (creditHasRole(credit, key)) counts[key]++;
+    }
+    return { counts, years: [...years].sort().reverse() };
+  }, [credits.all]);
+  const selected = useMemo(() => selectTalentCredits(credits.all, {role, media, sort, query, year}),
+    [credits.all, role, media, sort, query, year]);
   function reset() { setRole("all"); setMedia("all"); setQuery(""); setYear(""); setLimit(24); }
   return <section className="fx-person-section" id="person-credits" aria-labelledby="person-credits-heading">
     <div className="fx-section-head"><h2 id="person-credits-heading">Filmography</h2><span className="fx-muted">{credits.all.length} titles</span></div>
     {!separateHighlights && credits.knownFor.length > 0 && <section className="fx-person-known-for" aria-labelledby="person-known-for-heading"><h3 id="person-known-for-heading">Known for</h3><div className="fx-person-known-grid">{credits.knownFor.map(c => <CreditCard credit={c} key={`${c.kind}:${c.id}`} />)}</div></section>}
     <h3>All credits</h3>
     <div className="fx-person-role-filters" aria-label="Credit role">
-      {roles.filter(([key]) => key === "all" || credits.all.some(c => creditHasRole(c, key))).map(([key, label]) =>
-        <button key={key} type="button" aria-pressed={role === key} onClick={() => { setRole(key); setLimit(24); }}>{label}<span>{credits.all.filter(c => creditHasRole(c, key)).length}</span></button>)}
+      {roles.filter(([key]) => key === "all" || counts[key] > 0).map(([key, label]) =>
+        <button key={key} type="button" aria-pressed={role === key} onClick={() => { setRole(key); setLimit(24); }}>{label}<span>{counts[key]}</span></button>)}
     </div>
     <div className="fx-person-credit-filters">
       <label>Search credits<input type="search" value={query} onChange={e => { setQuery(e.target.value); setLimit(24); }} placeholder="Title, character or job" /></label>

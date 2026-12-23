@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
+import { collectionPageSize, ShowMore } from "./ShowMore";
 import {
   CalendarDays,
   ChevronLeft,
@@ -15,13 +16,14 @@ import {
   diaryCalendarDays,
   diaryDateKey,
   diaryDateLabel,
-  diaryMonthEntries,
+  indexDiary,
+  type DatedEntry,
   shiftDiaryMonth,
 } from "./diaryDates";
 
-export function DiaryRow({ entry }: { entry: DiaryEntry }) {
+export function DiaryRow({ entry, date = diaryDateKey(entry.watchedAt) }: { entry: DiaryEntry; date?: string | null }) {
   const [reading, setReading] = useState(false);
-  const key = diaryDateKey(entry.watchedAt);
+  const key = date;
   return (
     <>
       <article className="fx-diary-entry">
@@ -142,6 +144,41 @@ export function ReviewReader({
     </Sheet>
   );
 }
+
+function diaryRows(rows: DatedEntry[], limit: number) {
+  return rows.slice(0, limit).map(({ entry, date }) =>
+    <DiaryRow key={entry.id} entry={entry} date={date} />
+  );
+}
+
+function diarySections(months: Map<string, DatedEntry[]>, limit: number) {
+  const sections = [];
+  for (const [month, rows] of months) {
+    sections.push(
+      <section key={month}>
+        <h2>{month === "undated" ? "Undated watches" : diaryDateLabel(month, { month: "long", year: "numeric" })}</h2>
+        <div>{diaryRows(rows, limit)}</div>
+      </section>
+    );
+    limit -= rows.length;
+    if (limit <= 0) break;
+  }
+  return sections;
+}
+
+function DiaryEntries(props: { rows: DatedEntry[] } | { months: Map<string, DatedEntry[]>; count: number }) {
+  const id = useId();
+  const [limit, setLimit] = useState(collectionPageSize);
+  const total = "rows" in props ? props.rows.length : props.count;
+  return <>
+    <div id={id}>
+      {"rows" in props ? diaryRows(props.rows, limit) : diarySections(props.months, limit)}
+    </div>
+    <ShowMore controls={id} label="Show more watches" limit={limit} total={total}
+      onMore={() => setLimit(value => value + collectionPageSize)}/>
+  </>;
+}
+
 export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
   const [view, setView] = useState<"list" | "calendar">("list");
   const [query, setQuery] = useState("");
@@ -149,24 +186,11 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
   const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
   const [month, setMonth] = useState(currentMonth),
     [selected, setSelected] = useState<string | null>(null);
-  const filtered = useMemo(
-    () =>
-      entries.filter((entry) =>
-        `${entry.movie.title} ${entry.notes} ${entry.review?.containsSpoilers ? "" : (entry.review?.title ?? "")}`
-          .toLocaleLowerCase()
-          .includes(query.trim().toLocaleLowerCase()),
-      ),
-    [entries, query],
-  );
-  const groups = new Map<string, DiaryEntry[]>();
-  for (const entry of filtered) {
-    const key = diaryDateKey(entry.watchedAt)?.slice(0, 7) ?? "undated";
-    groups.set(key, [...(groups.get(key) ?? []), entry]);
-  }
-  const monthEntries = diaryMonthEntries(filtered, month);
-  const selectedEntries = selected
-    ? monthEntries.filter((entry) => diaryDateKey(entry.watchedAt) === selected)
-    : monthEntries;
+  const dated = useMemo(() => entries.map(entry => ({entry, date: diaryDateKey(entry.watchedAt)}))
+    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")), [entries]);
+  const { count, months, days } = useMemo(() => indexDiary(dated, query), [dated, query]);
+  const selectedEntries = (selected ? days.get(selected) : months.get(month)) ?? [];
+  const undated = months.get("undated");
   function moveMonth(by: number) {
     setMonth(shiftDiaryMonth(month, by));
     setSelected(null);
@@ -208,11 +232,7 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
       </div>
       <div className="fx-calendar-days">
         {diaryCalendarDays(month).map((key, index) => {
-          const watches = key
-            ? monthEntries.filter(
-                (entry) => diaryDateKey(entry.watchedAt) === key,
-              )
-            : [];
+          const watches = key ? days.get(key) ?? [] : [];
           return key ? (
             <button
               key={key}
@@ -228,7 +248,7 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
               <span>{Number(key.slice(8))}</span>
               {watches.length > 0 && <span className="fx-calendar-artwork" data-count={Math.min(watches.length, 3)}>
                 <span className="fx-calendar-posters" data-count={Math.min(watches.length, 3)} aria-hidden="true">
-                  {watches.slice(0, 3).map(entry => <Poster key={entry.id} film={entry.movie} />)}
+                  {watches.slice(0, 3).map(({entry}) => <Poster key={entry.id} film={entry.movie} />)}
                 </span>
                 <small>{watches.length > 1 ? `×${watches.length}` : ""}</small>
               </span>}
@@ -275,37 +295,13 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
           />
         </label>
         <span className="fx-small fx-muted" role="status">
-          {filtered.length} {filtered.length === 1 ? "entry" : "entries"}
+          {count} {count === 1 ? "entry" : "entries"}
         </span>
       </div>
       {view === "list" ? (
         <div className="fx-diary-overview">
         <div className="fx-diary-list">
-          {[...groups]
-            .sort(([a], [b]) =>
-              a === "undated" ? 1 : b === "undated" ? -1 : b.localeCompare(a),
-            )
-            .map(([group, items]) => (
-              <section key={group}>
-                <h2>
-                  {group === "undated"
-                    ? "Undated watches"
-                    : diaryDateLabel(group, { month: "long", year: "numeric" })}
-                </h2>
-                <div>
-                  {[...items]
-                    .sort((a, b) =>
-                      (diaryDateKey(b.watchedAt) ?? "").localeCompare(
-                        diaryDateKey(a.watchedAt) ?? "",
-                      ),
-                    )
-                    .map((entry) => (
-                      <DiaryRow key={entry.id} entry={entry} />
-                    ))}
-                </div>
-              </section>
-            ))}
-          {!filtered.length && (
+          {count ? <DiaryEntries key={query} months={months} count={count} /> : (
             <Empty title="No diary entries match">
               Try another title or note.
             </Empty>
@@ -337,9 +333,7 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
                 )}
               </div>
               {selectedEntries.length ? (
-                selectedEntries.map((entry) => (
-                  <DiaryRow key={entry.id} entry={entry} />
-                ))
+                <DiaryEntries key={`${selected ?? month}:${query}`} rows={selectedEntries}/>
               ) : (
                 <p className="fx-muted">
                   {selected
@@ -349,15 +343,13 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
               )}
             </section>
           </div>
-          {groups.has("undated") && (
+          {undated && (
             <section className="fx-diary-undated">
               <h2>Undated watches</h2>
               <p className="fx-small fx-muted">
                 These entries don’t have a watch date yet.
               </p>
-              {groups.get("undated")!.map((entry) => (
-                <DiaryRow key={entry.id} entry={entry} />
-              ))}
+              <DiaryEntries key={query} rows={undated}/>
             </section>
           )}
         </>

@@ -264,6 +264,14 @@
   text-align: left;
   min-height: 28px;
 }
+.flixie-web .fx-list-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 16px;
+  margin-top: 24px;
+}
 .flixie-web .fx-button {
   display: inline-flex;
   align-items: center;

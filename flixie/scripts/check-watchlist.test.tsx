@@ -139,7 +139,7 @@ test('switching accounts resets private search and filter choices',async()=>{
   }finally{await t.close();}
 });
 
-async function setupConnectedWatchlist(path = '/app/watchlist', failDetails = false) {
+async function setupConnectedWatchlist(path = '/app/watchlist', failDetails = false, savedTitles?: Film[]) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {url: 'https://www.flixie.co.uk' + path, pretendToBeVisual: true});
   dom.window.scrollTo = () => {};
   Object.assign(globalThis, {
@@ -150,7 +150,7 @@ async function setupConnectedWatchlist(path = '/app/watchlist', failDetails = fa
   });
   dom.window.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}}) as unknown as MediaQueryList;
   const user = account({id: 'fixture-owner', externalId: 'fixture-uid', username: 'Preview', completedSetup: true}, 'fixture-uid');
-  let items = [...titles, film({id: 348, title: 'The Alien show', genres: ['Drama'], firstAirDate: '2020-01-01'}, 'show')];
+  let items = savedTitles ?? [...titles, film({id: 348, title: 'The Alien show', genres: ['Drama'], firstAirDate: '2020-01-01'}, 'show')];
   const reads = {library: 0, details: 0, terms: 0};
   const pending: {film: Film; succeed: () => void; fail: () => void}[] = [];
   const api = {
@@ -217,8 +217,8 @@ test('Home and Watchlist share one detailed read across navigation, preserving w
   } finally { await t.close(); }
 });
 
-async function setupWatchlistReturn() {
-  const t = await setupConnectedWatchlist();
+async function setupWatchlistReturn(savedTitles?: Film[]) {
+  const t = await setupConnectedWatchlist('/app/watchlist', false, savedTitles);
   const w = t.dom.window;
   w.HTMLElement.prototype.scrollTo = () => {};
   w.scrollTo = (options?: ScrollToOptions | number, y?: number) => {
@@ -247,6 +247,34 @@ async function setupWatchlistReturn() {
   }
   return {...t, w, link, back};
 }
+
+test('a large Watchlist restores later rows on Back and searches all titles before limiting results', async () => {
+  const saved = Array.from({length: 60}, (_, i) => film({id: 1000 + i, title: i === 59 ? 'Obsession' : 'Film ' + i}));
+  const t = await setupWatchlistReturn(saved);
+  try {
+    const count = () => t.doc.querySelectorAll('#watchlist-results .fx-film').length;
+    assert.equal(count(), 24);
+    await t.click('#watchlist-results .fx-list-more button');
+    assert.equal(count(), 48);
+    assert.equal(t.doc.activeElement?.getAttribute('href'), '/movies/1024');
+    const selector = '#watchlist-results .fx-film-title[href="/movies/1047"]';
+    t.link(selector).focus();
+    await act(async () => t.link(selector).click());
+    await t.back();
+    assert.equal(count(), 48);
+    assert.equal(t.doc.activeElement, t.link(selector));
+    await t.set('Search your watchlist', 'Obsession');
+    assert.equal(count(), 1);
+    assert.equal(t.doc.querySelector('#watchlist-results .fx-film-title')?.textContent, 'Obsession');
+    await t.set('Search your watchlist', '');
+    assert.equal(count(), 24);
+    await t.click('#watchlist-results .fx-list-more button');
+    await t.click('#watchlist-results .fx-list-more button');
+    assert.equal(count(), 60);
+    assert.equal(t.doc.querySelector('#watchlist-results .fx-list-more'), null);
+    assert.equal(t.reads.details, 1);
+  } finally { await t.close(); }
+});
 
 test('Back restores the clicked movie after reflow, with search, sort, filters and keyboard focus intact', async () => {
   const t = await setupWatchlistReturn();

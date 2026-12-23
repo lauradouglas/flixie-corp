@@ -1,4 +1,5 @@
-import {useEffect, useId, useState, type ChangeEvent} from 'react';
+import {useEffect, useId, useMemo, useState, type ChangeEvent} from 'react';
+import {ShowMore} from './ShowMore';
 import {Search, Shuffle, SlidersHorizontal, X} from 'lucide-react';
 import {useSession} from './auth';
 import {Empty, ErrorState, FilmCard, Loading} from './components';
@@ -60,13 +61,14 @@ function SavedWatchlist({library, actions, revision = 0}: Props) {
   const filterId = useId();
   const details = useWatchlistItems(library, user, revision);
   const {items, ready} = details;
-  const {filters, setFilters, expanded, setExpanded, results, openTitle} =
+  const {filters, setFilters, expanded, setExpanded, results, openTitle, limit, showMore} =
     useWatchlistPosition(library.loading || details.loading || !!library.error);
-  const selected = selectWatchlist(items, filters), options = watchlistOptions(items);
+  const selected = useMemo(() => selectWatchlist(items, filters), [items, filters]);
+  const options = useMemo(() => watchlistOptions(items), [items]);
   const count = watchlistFilterCount(filters);
   const hasFilters = count > 0 || Boolean(filters.query) || filters.media !== 'all' || filters.sort !== 'recent';
   function change<K extends keyof WatchlistFilters>(key: K) {
-    return (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setFilters(value => ({...value, [key]: event.target.value}));
+    return (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setFilters({...filters, [key]: event.target.value});
   }
   function clear() { setFilters({...defaultWatchlistFilters}); }
   return <section className="fx-watchlist-page" aria-label="Watchlist">
@@ -98,7 +100,10 @@ function SavedWatchlist({library, actions, revision = 0}: Props) {
         {hasFilters && <button type="button" className="fx-text-button" onClick={clear}><X size={16} aria-hidden="true"/>Clear search &amp; filters</button>}
       </div>
       <div id="watchlist-results" ref={results}>
-        {count > 0 && !ready && details.loading ? <Loading layout="collection" label="Applying your watchlist filters…"/> : selected.length ? <div className="fx-collection">{selected.map(item => <FilmCard key={`${item.kind}:${item.id}`} film={item} saved onOpen={openTitle} onSave={actions.save} busy={actions.busyIds.has(`${item.kind}:${item.id}`)}/>)}</div> :
+        {count > 0 && !ready && details.loading ? <Loading layout="collection" label="Applying your watchlist filters…"/> : selected.length ? <>
+          <div className="fx-collection">{selected.slice(0, limit).map(item => <FilmCard key={`${item.kind}:${item.id}`} film={item} saved onOpen={openTitle} onSave={actions.save} busy={actions.busyIds.has(`${item.kind}:${item.id}`)}/>)}</div>
+          <ShowMore controls="watchlist-results" label="Show more saved titles" limit={limit} total={selected.length} onMore={showMore}/>
+        </> :
           <Empty title="No matching titles">Try another search or filter, or <button type="button" className="fx-text-button" onClick={clear}>clear search &amp; filters</button>.</Empty>}
       </div>
     </> : <Empty title="Keep your next watch close">Search for a film above, then save it here for another night.</Empty>}

@@ -26,7 +26,8 @@ const guest=params.has('guest')||(!location.pathname.startsWith('/app')&&!params
 const long=params.has('long');
 const me=account({id:'fictional-alex',externalId:'fictional-alex-uid',username:'fictional_alex',firstName:long?'Alexandra-Catherine':'Alex',completedSetup:true,country:{abbreviation:'GB'},profileBadges:['OG_USER','FRAME:OG_USER']},'fictional-alex-uid');
 const people=[{id:'fictional-maya',username:long?'maya_loves_long_films':'maya_cinema',firstName:'Maya',avatar:{},profileBadges:['VERIFIED','FRAME:VERIFIED']},{id:'fictional-robin',username:'robin_film_club',firstName:'Robin',avatar:{},profileBadges:['OG_USER','FRAME:OG_USER']}];
-const movies=catalogue.titles.filter(f=>f.kind==='movie').slice(0,18).map(f=>film(f));
+const largeLibrary=params.has('largeLibrary');
+const movies=catalogue.titles.filter(f=>f.kind==='movie').slice(0,largeLibrary?72:18).map(f=>film(f));
 if(params.has('artwork')){
  const index=movies.findIndex(movie=>movie.id===157336);
  if(index>=0){
@@ -59,7 +60,14 @@ const apiData={
  watchSoon:()=>empty?[]:params.has('priority')?[homeTitles[7],homeTitles[2]]:movies.slice(0,2),
  trendingMovies:()=>params.has('noTrends')?[]:movies.slice(0,12),
  save:(_,item,enabled)=>{fixtureSaved=enabled?[...fixtureSaved.filter(saved=>saved.kind!==item.kind||saved.id!==item.id),item]:fixtureSaved.filter(saved=>saved.kind!==item.kind||saved.id!==item.id);window.responsiveFixture.mutations++;},
- diary:()=>empty?[]:params.has('stacked')?stackedDiary:diary,
+ diary:()=>empty?[]:params.has('stacked')?stackedDiary:largeLibrary?movies.map((movie,index)=>({
+   ...diary[index%diary.length], id:'fictional-large-'+index, movie, watchedAt:index<44?dates(-Math.floor(index/3)):null,
+   review:index===0?diary[0].review:null,
+ })):diary,
+ watchedLibrary:(_,__,filters)=>{
+   const collection=empty?[]:filters.kind==='show'?shows:movies;
+   return {items:collection.map(film=>({film,date:null,rating:null,watchCount:null,reviewed:false})),nextCursor:null,total:collection.length,paged:false};
+ },
  continued:()=>watchedEpisodes>=12?[]:shows.slice(0,1).map(f=>({showId:f.id,title:f.title,posterPath:f.posterPath,watched:watchedEpisodes,total:12,
    next:{id:101+watchedEpisodes,seasonNumber:1,episodeNumber:watchedEpisodes+1,airDate:'2025-01-01'}})),
  markEpisode:(owner,id,episode)=>{if(owner!==me.id||id!==shows[0].id||episode!==101+watchedEpisodes)throw Error('Unknown fictional episode');watchedEpisodes++;window.responsiveFixture.mutations++;},

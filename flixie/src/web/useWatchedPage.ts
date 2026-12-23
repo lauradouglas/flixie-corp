@@ -4,6 +4,9 @@ import {errorMessage} from './hooks';
 import {accessLost, MemberCache, useMemberFeed} from './useMemberFeed';
 import {appendWatched, selectWatched, type WatchedFilters, type WatchedPage} from './watchedLibrary';
 
+// Match the API's page size when an older server returns the full collection.
+const legacyPageSize = 40;
+
 export function useWatchedPage({kind, query, sort}: WatchedFilters, revision: number) {
   const {api, user} = useSession();
   const {externalId: uid, id: owner} = user!;
@@ -30,10 +33,12 @@ export function useWatchedPage({kind, query, sort}: WatchedFilters, revision: nu
 
   const pending = useRef<AbortController | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [legacyLimit, setLegacyLimit] = useState(legacyPageSize);
   const [moreError, setMoreError] = useState('');
   const [denied, setDenied] = useState('');
   useEffect(() => setDenied(''), [key, revision]);
   useEffect(() => {
+    setLegacyLimit(legacyPageSize);
     setLoadingMore(false);
     setMoreError('');
     return () => {
@@ -52,8 +57,12 @@ export function useWatchedPage({kind, query, sort}: WatchedFilters, revision: nu
   const page = result.data;
   const searching = term !== filters.query;
   const selected = useMemo(() => page ? selectWatched(page, filters) : [], [page, filters]);
+  const moreLocal = page?.paged === false && selected.length > legacyLimit;
+  const visible = moreLocal ? selected.slice(0, legacyLimit) : selected;
   async function loadMore() {
-    if (!page?.nextCursor || pending.current || result.refreshing || searching) return;
+    if (pending.current || result.refreshing || searching) return;
+    if (moreLocal) { setLegacyLimit(limit => limit + legacyPageSize); return; }
+    if (!page?.nextCursor) return;
     const controller = new AbortController();
     pending.current = controller;
     setLoadingMore(true);
@@ -77,5 +86,6 @@ export function useWatchedPage({kind, query, sort}: WatchedFilters, revision: nu
       }
     }
   }
-  return {...result, retry, error: denied || result.error, selected, searching, loadMore, loadingMore, moreError};
+  return {...result, retry, error: denied || result.error, selected, visible, hasMore: moreLocal || !!page?.nextCursor,
+    searching, loadMore, loadingMore, moreError};
 }
