@@ -8,8 +8,9 @@ import { ProviderOverview } from "./ProviderOverview";
 import { DiaryRow, DiaryViews } from "./Diary";
 import { homeSavedFilms, homeWatchlistPreview } from "./homeSelection";
 import { useWatchlistItems, type WatchlistLibrary } from './useWatchlistLibrary';
-import { HomeCache, useHomeFeed } from './useHomeFeed';
+import { MemberCache, useMemberFeed } from './useMemberFeed';
 import TitleFavourite from './TitleFavourite';
+import TitleTrailer from './TitleTrailer';
 import CommunityRating from './CommunityRating';
 import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './TitlePresentation';
 import './community-rating.css';
@@ -219,15 +220,15 @@ export function HomePage({
   revision: number;
 }) {
   const { api } = useSession();
-  const cache = useContext(HomeCache);
-  const soon = useHomeFeed(cache?.soon, user.id, () => api.watchSoon());
+  const cache = useContext(MemberCache);
+  const soon = useMemberFeed(cache?.soon, user.id, () => api.watchSoon());
   const details = useWatchlistItems(library, user, libraryRevision);
-  const diary = useHomeFeed(cache?.diary, user.id, () => api.diary(user.id, true));
-  const shows = useHomeFeed(cache?.shows, user.id, signal => api.continued(user.id, signal));
-  const friends = useHomeFeed(cache?.friends, user.id, signal => api.friends(user.id, 3, signal));
-  const planFeed = useHomeFeed(cache?.plans, user.id, () => api.plans(), revision);
+  const diary = useMemberFeed(cache?.diary, user.id, signal => api.diary(user.id, true, signal));
+  const shows = useMemberFeed(cache?.shows, user.id, signal => api.continued(user.id, signal));
+  const friends = useMemberFeed(cache?.friends, user.id, signal => api.friends(user.id, 3, signal));
+  const planFeed = useMemberFeed(cache?.plans, user.id, signal => api.plans(signal), revision);
   // Keep the selected chart entry stable across library refreshes.
-  const trending = useHomeFeed(cache?.trending, `${user.id}:${user.country}`, signal => api.trendingMovies(signal));
+  const trending = useMemberFeed(cache?.trending, `${user.id}:${user.country}`, signal => api.trendingMovies(signal));
   const savedTitles = details.items;
   const next = homePlan(planFeed.data ?? [], user.id);
   const savedMovies = new Map(savedTitles.filter(f => f.kind === 'movie').map(f => [f.id, f]));
@@ -395,9 +396,8 @@ export function DiaryPage({
   revision: number;
 }) {
   const { api } = useSession();
-  const result = useLoad(`diary:${user.id}:${revision}`, () =>
-    api.diary(user.id),
-  );
+  const cache = useContext(MemberCache);
+  const result = useMemberFeed(cache?.entries, user.id, signal => api.diary(user.id, false, signal), revision);
   return (
     <>
       <div className="fx-welcome fx-diary-heading"><h1>Film diary</h1></div>
@@ -427,9 +427,8 @@ export function FriendsPage({
   onPick: () => void;
 }) {
   const { api } = useSession();
-  const result = useLoad(`friends:${user.id}:${revision}`, () =>
-    api.friends(user.id),
-  );
+  const cache = useContext(MemberCache);
+  const result = useMemberFeed(cache?.activity, user.id, signal => api.friends(user.id, 20, signal), revision);
   const [filter, setFilter] = useState('');
   const people = [...new Map(result.data?.map(item => [item.person.id, item.person])).values()];
   const selected = people.some(person => person.id === filter) ? filter : '';
@@ -620,6 +619,7 @@ export function TitlePage({
         <Link to={user ? "/app" : "/"} className="fx-title-home" aria-label="Home"><ChevronLeft size={22} aria-hidden="true"/><span>Home</span></Link>
         <ArrowRight size={13} />
         <span>{f.title}</span>
+        {result.data && <TitleTrailer key={`${kind}:${id}`} film={result.data}/>}
       </div>
       <div className="fx-film-detail">
         <TitleArtwork film={f}/>

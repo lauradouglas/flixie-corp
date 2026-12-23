@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, Plus } from 'lucide-react';
 import { useSession } from './auth';
 import { AvatarLink, ErrorState, FilmCard, Loading, SectionHeading } from './components';
 import { useLoad } from './hooks';
+import { MemberCache, useMemberFeed } from './useMemberFeed';
 import type { Film, Plan } from './models';
 import type { PageActions } from './pages';
 import { selectPlans, type PlanView } from './planSelection';
@@ -20,9 +21,12 @@ export function PlansPage(props: PlansPageProps) {
 function PlansContent({ library, owner, revision, actions, planId }: PlansPageProps) {
   const { api, user } = useSession();
   const [view, setView] = useState<PlanView>('active');
-  const result = useLoad(`plans:${owner}:${revision}`, () => api.plans());
-  const listed = planId ? result.data?.find(plan => plan.id === planId) : undefined;
-  const missing = !result.loading && !listed ? planId : undefined;
+  const cache = useContext(MemberCache);
+  const result = useMemberFeed(cache?.plans, owner, signal => api.plans(signal), revision);
+  // The ticket can render immediately. A deep link needs the current invitation.
+  const waiting = result.loading || result.refreshing;
+  const listed = planId && !waiting && !result.refreshError ? result.data?.find(plan => plan.id === planId) : undefined;
+  const missing = !waiting && !listed ? planId : undefined;
   const linked = useLoad(`linked-plan:${owner}:${missing ?? ''}`, signal =>
     missing ? api.watchPlan(user!.externalId, missing, signal) : Promise.resolve(null));
   const target = listed ?? linked.data;

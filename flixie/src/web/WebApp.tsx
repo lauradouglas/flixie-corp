@@ -41,7 +41,7 @@ import {
 } from "./pages";
 import { useLoad, errorMessage } from "./hooks";
 import { useWatchlistLibrary } from "./useWatchlistLibrary";
-import { createHomeCache, HomeCache } from "./useHomeFeed";
+import { createMemberCache, MemberCache } from "./useMemberFeed";
 import { text, type Film } from "./models";
 import { WatchPlanPreview } from './WatchPlans';
 import { appRouteTitle, navigate, safeNext, titlePath, useRoute } from "./routing";
@@ -136,13 +136,13 @@ export function ConnectedApp() {
   const terms = useLoad(`terms:${user?.externalId}:${user?.id ?? "guest"}`, () =>
     user ? api.terms() : Promise.resolve({ accepted: true }),
   );
-  const library = useWatchlistLibrary(user, libraryRevision,
-    route.page === 'home' || route.page === 'watchlist' || (route.page === 'notifications' && wideNotifications));
-  const homeOwner = JSON.stringify([identity?.uid, user?.externalId, user?.id, user?.country]);
-  const homeCache = useMemo(createHomeCache, [homeOwner]);
+  const memberOwner = JSON.stringify([identity?.uid, user?.externalId, user?.id, user?.country]);
+  const memberCache = useMemo(createMemberCache, [memberOwner]);
+  const library = useWatchlistLibrary(user, memberOwner, libraryRevision,
+    route.page === 'watchlist', route.page === 'home' || (route.page === 'notifications' && wideNotifications));
   const { pending } = useSignupJourney();
   const saveLink = useSaveLink(route.page);
-  usePendingSave(library, (film, alreadySaved) => {
+  usePendingSave({...library, loading: library.loading || library.refreshing}, (film, alreadySaved) => {
     refreshLibrary();
     setAction(previous => previous?.type === 'login' ? null : previous);
     setToast(`${film.title} ${alreadySaved ? 'is already in' : 'saved to'} your Watchlist`);
@@ -215,9 +215,9 @@ export function ConnectedApp() {
   function episodeChanged(showId: number) {
     // A confirmed episode change makes the cached next-episode action unsafe.
     // Retain the show and let the next Home read supply the new action.
-    const previous = homeCache.shows.snapshot;
+    const previous = memberCache.shows.snapshot;
     if (previous?.data[0]?.showId === showId)
-      homeCache.shows.snapshot = {...previous, data: [{...previous.data[0], next: null}]};
+      memberCache.shows.snapshot = {...previous, data: [{...previous.data[0], next: null}]};
   }
   async function save(film: Film, enabled: boolean) {
     if (!user) {
@@ -296,7 +296,7 @@ export function ConnectedApp() {
       initialJoin={route.page === "join"}
       onComplete={() => navigate(route.page === "sign-in" || route.page === "join"
         ? signupJourney().getSnapshot().pending?.returnTo ?? safeNext(new URLSearchParams(window.location.search).get("next")) : window.location.pathname, true)}>
-      {user ? memberContent() : null}
+      {user ? <MemberCache.Provider key={memberOwner} value={memberCache}>{memberContent()}</MemberCache.Provider> : null}
     </AccountGate>;
   }
   function memberContent() {
@@ -307,7 +307,12 @@ export function ConnectedApp() {
         return <DiaryPage user={user} revision={historyRevision} />;
       case "friends":
         return <FriendsPage onPick={() => actions.open({type:"picker"})} user={user} revision={friendsRevision}
-          onChanged={() => { homeCache.friends.snapshot = undefined; setFriendsRevision(n => n + 1); }}/>;
+          onChanged={() => {
+            memberCache.friends.snapshot = undefined;
+            memberCache.activity.snapshot = undefined;
+            memberCache.connections.snapshot = undefined;
+            setFriendsRevision(n => n + 1);
+          }}/>;
       case "profile":
         return <UserProfilePage key={`${user.id}:me`} revision={libraryRevision + historyRevision}/>;
       case "user-profile":
@@ -322,9 +327,7 @@ export function ConnectedApp() {
           <PlansPage library={library.data} owner={user.id} revision={plansRevision} actions={actions} planId={route.page === "plans" ? route.planId : undefined} />
         );
     }
-    return <HomeCache.Provider key={homeOwner} value={homeCache}>
-      <HomePage user={user} library={library} actions={actions} revision={plansRevision} libraryRevision={libraryRevision}/>
-    </HomeCache.Provider>;
+    return <HomePage user={user} library={library} actions={actions} revision={plansRevision} libraryRevision={libraryRevision}/>;
   }
   const activePage = activeNavigation(route, user?.id ?? '');
   const desktopPage = ['explore', 'title', 'person', 'search'].includes(route.page) ? 'explore' : activePage;

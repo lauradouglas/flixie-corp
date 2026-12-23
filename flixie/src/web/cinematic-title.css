@@ -245,3 +245,73 @@
   .flixie-web .fx-cinematic-title .fx-title-artwork img { animation: fx-cinema-arrive .65s ease-out both; }
   @keyframes fx-cinema-arrive { from { filter: brightness(.65); } to { filter: brightness(1); } }
 }
+
+/* Share the artwork row with the back control without changing the title layout. */
+.flixie-web .fx-cinematic-title > .fx-breadcrumb > .fx-trailer-control {
+  display: flex;
+  margin-inline-start: auto;
+  min-width: 0;
+}
+.flixie-web .fx-trailer-control .fx-trailer-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 44px;
+  padding: .5rem .875rem;
+  border-radius: .75rem;
+  color: var(--fx-ink);
+  background: var(--fx-surface);
+  border: 1px solid var(--fx-line);
+  font-size: .875rem;
+  font-weight: 800;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-trailer-play svg { flex: none; color: var(--fx-purple); }
+.flixie-web .fx-trailer-play:is(:hover,:focus-visible) { border-color: var(--fx-purple); }
+.flixie-web .fx-watch-modal.fx-trailer-player {
+  width: min(52rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+}
+.flixie-web .fx-trailer-player .fx-watch-heading { align-items: center; padding: .75rem 1rem; }
+.flixie-web .fx-trailer-player .fx-watch-heading h2 { margin: 0; }
+.flixie-web .fx-trailer-player .fx-watch-heading .fx-icon-button { margin: 0; }
+.flixie-web .fx-trailer-content { flex: none; min-width: 0; }
+.flixie-web .fx-trailer-content iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 70dvh;
+  border: 0;
+  background: black;
+}
+.flixie-web .fx-trailer-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  padding: .875rem 1rem;
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-trailer-options label { flex: 1 1 16rem; min-width: 0; font-weight: 700; }
+.flixie-web .fx-trailer-choice { position: relative; display: block; margin-top: .375rem; }
+.flixie-web .fx-trailer-choice svg { position: absolute; inset: 0 .75rem 0 auto; margin-block: auto; pointer-events: none; }
+.flixie-web .fx-trailer-options select {
+  display: block;
+  width: 100%;
+  appearance: none;
+  min-height: 44px;
+  padding: .625rem 2.5rem .625rem .75rem;
+  background: var(--fx-bg);
+  color: var(--fx-ink);
+  border: 1px solid var(--fx-line);
+  border-radius: .5rem;
+  font-size: 1rem;
+}
+.flixie-web .fx-trailer-options .fx-text-button { color: var(--fx-purple); min-height: 44px; }
+@media (max-height: 500px) {
+  .flixie-web .fx-cinematic-title:has(.fx-trailer-play) .fx-film-detail { padding-top: max(4rem, 60px); }
+}

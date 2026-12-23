@@ -1,5 +1,6 @@
+import {useEffect, useMemo} from 'react';
 import {useSession} from './auth';
-import {SessionChanged} from './api';
+import {accessLost, feed, useMemberFeed} from './useMemberFeed';
 import {errorMessage, useLoad} from './hooks';
 import type {Account, Film} from './models';
 import {mergeWatchlistDetails} from './watchlistSelection';
@@ -21,34 +22,48 @@ export interface WatchlistLibrary {
   applyDetails?: (items: Film[]) => void;
 }
 
+const watchlistFreshMs = 60_000;
 const requestSignal = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(15000)]);
 
-export function useWatchlistLibrary(user: Account | null, revision: number, preferDetails: boolean) {
+export function useWatchlistLibrary(user: Account | null, owner: string, revision: number, onWatchlist: boolean, onHome: boolean) {
   const {api} = useSession();
-  // Keep the same snapshot across navigation. The first route determines
-  // whether this load needs metadata as well as membership.
-  const key = `library:${user?.externalId}:${user?.id}:${revision}`;
-  const result = useLoad<Snapshot>(key, async signal => {
+  // Shared by the header and every page, including routes outside the member gate.
+  const slot = useMemo(() => feed<Snapshot>(), [owner]);
+  const result = useMemberFeed<Snapshot>(slot, owner, async signal => {
     if (!user) return {items: []};
-    if (!preferDetails) return {items: await api.watchlist(user.id, requestSignal(signal))};
+    if (!onHome && !onWatchlist && !slot.snapshot?.data.details) return {items: await api.watchlist(user.id, requestSignal(signal))};
     try {
       const items = await api.watchlistDetails(user.externalId, user.id, requestSignal(signal));
       return {items, details: 'included'};
     } catch (error) {
-      if (signal.aborted || error instanceof SessionChanged) throw error;
+      if (signal.aborted || accessLost(error) || slot.snapshot?.data.details === 'included') throw error;
       // Keep saved titles usable if optional metadata cannot be supplied.
       const items = await api.watchlist(user.id, requestSignal(signal));
       return {items, details: 'unavailable', detailError: errorMessage(error)};
     }
-  });
+  }, revision);
+  // A quick tab switch reuses the detailed read. Revisit an older list quietly
+  // so saves on a second device appear without polling or a second initial read.
+  useEffect(() => {
+    if (onWatchlist && slot.snapshot?.data.details && Date.now() - slot.snapshot.savedAt >= watchlistFreshMs
+      && !result.loading && !result.refreshing) result.retry();
+  }, [onWatchlist, slot]);
+
+  function update(updateSnapshot: (snapshot: Snapshot) => Snapshot) {
+    if (!slot.snapshot) return;
+    const data = updateSnapshot(slot.snapshot.data);
+    slot.snapshot = {...slot.snapshot, data};
+    result.updateData(() => data);
+  }
   return {
+    refreshing: result.refreshing,
     loading: result.loading, error: result.error, retry: result.retry,
     data: result.data?.items, detailError: result.data?.detailError,
-    details: result.data ? result.data.details : 'pending' as const,
-    applyDetails: (items: Film[]) => result.updateData(snapshot => ({
+    details: result.data?.details ?? (!result.data || result.refreshing ? 'pending' as const : undefined),
+    applyDetails: (items: Film[]) => update(snapshot => ({
       items: mergeWatchlistDetails(snapshot.items, items), details: 'included',
     })),
-    remove: (film: Film) => result.updateData(snapshot => ({
+    remove: (film: Film) => update(snapshot => ({
       ...snapshot, items: snapshot.items.filter(item => item.id !== film.id || item.kind !== film.kind),
     })),
   };

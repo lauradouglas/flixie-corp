@@ -1,15 +1,22 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Search, UserPlus, UserRoundMinus } from 'lucide-react';
 import { useSession } from './auth';
 import { Avatar, Empty, ErrorState, Link, Loading, Sheet } from './components';
-import { errorMessage, useLoad } from './hooks';
+import { errorMessage } from './hooks';
+import { MemberCache, useMemberFeed } from './useMemberFeed';
 import type { Person } from './models';
 import { connectionState } from './social';
 import { profilePath } from './routing';
 import './social.css';
 export default function FriendManager({revision,onChanged}:{revision:number;onChanged:()=>void}){
   const {api,user}=useSession(),owner=useRef({uid:user!.externalId,id:user!.id}),active=useRef(true),lock=useRef(false),searchAbort=useRef<AbortController|null>(null);
-  const data=useLoad(`connections:${owner.current.id}:${revision}`,async signal=>{const [friends,requests]=await Promise.all([api.profileFriends(signal),api.friendRequests(owner.current.uid,owner.current.id,signal)]);return{friends,requests};});
+  const cache = useContext(MemberCache);
+  const data = useMemberFeed(cache?.connections, owner.current.id, async signal => {
+    const [friends, requests] = await Promise.all([
+      api.profileFriends(signal), api.friendRequests(owner.current.uid, owner.current.id, signal),
+    ]);
+    return {friends, requests};
+  }, revision);
   const [finding,setFinding]=useState(false),[query,setQuery]=useState(''),[results,setResults]=useState<Person[]|null>(null),[searching,setSearching]=useState(false),[searchError,setSearchError]=useState(''),[busy,setBusy]=useState(''),[error,setError]=useState(''),[status,setStatus]=useState(''),[tab,setTab]=useState<'incoming'|'sent'>('incoming'),[removing,setRemoving]=useState<Person|null>(null);
   useEffect(()=>{active.current=true;return()=>{active.current=false;searchAbort.current?.abort();};},[]);
   const incoming=data.data?.requests.filter(r=>r.status==='PENDING'&&r.to.id===owner.current.id)??[],sent=data.data?.requests.filter(r=>r.status==='PENDING'&&r.from.id===owner.current.id)??[];
