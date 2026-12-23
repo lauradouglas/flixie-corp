@@ -16,6 +16,10 @@ const output = resolve(`.impeccable/review/mobile-tasks-${process.pid}.mjs`);
 await mkdir(resolve(".impeccable/review"), { recursive: true });
 const compiled = await build({ stdin: { contents: `export {Sheet} from './src/web/components';export {WatchLog} from './src/web/WatchLog';export {WatchOptions} from './src/web/actions';export {default as Picker} from './src/web/PickForUsDialog';export {SessionContext} from './src/web/auth';
   export {default as Composer} from './src/web/WatchPlanComposer';
+  export {default as UserProfilePage} from './src/web/UserProfilePage';
+  export {default as PickerServices} from './src/web/PickerServices';
+  export {FriendsPage} from './src/web/pages';
+  export {MemberCache,createMemberCache} from './src/web/useMemberFeed';
   export {default as FavouriteSearch} from './src/web/FavouriteSearch';`, resolveDir: process.cwd(), loader: "tsx" }, bundle: true, write: false, format: "esm", platform: "node", packages: "external", jsx: "automatic", loader: { ".css": "empty" }, define: { "import.meta.env": "{}" } });
 await writeFile(output, compiled.outputFiles[0].contents);
 const runtime = await import(pathToFileURL(output).href);
@@ -33,7 +37,7 @@ async function setup(api: FlixieApi) {
   dom.window.HTMLElement.prototype.scrollTo = () => {};
   dom.window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
   dom.window.HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
-  Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement, Event: dom.window.Event, IS_REACT_ACT_ENVIRONMENT: true });
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement, Event: dom.window.Event, requestAnimationFrame: (fn: FrameRequestCallback) => fn(0), IS_REACT_ACT_ENVIRONMENT: true });
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(dom.window.document.getElementById("root")!);
   const session: Session = { user, identity: null, api, loading: false, error: "", local: true, signIn: async () => {}, join: async () => {}, provider: async () => {}, signOut: async () => {}, reset: async () => {}, reloadProfile: async () => {} };
@@ -59,7 +63,6 @@ test('favourite search requests just the selected media type and offers only mat
   const searches: string[] = [];
   const api = new FlixieApi('https://fixture.invalid', () => identity, async url => {
     const path = new URL(String(url));
-    if (path.pathname.endsWith('/favorites')) return Response.json([]);
     searches.push(path.pathname + path.search);
     return Response.json({ page: 1, results: [
       { id: 348, media_type: 'movie', title: 'Alien' },
@@ -70,7 +73,7 @@ test('favourite search requests just the selected media type and offers only mat
   const t = await setup(api);
   try {
     for (const [kind, scope, expected] of [['movie', 'movie', 'Alien'], ['show', 'tv', 'Alien: Earth']]) {
-      await t.render(createElement(runtime.FavouriteSearch, { key: kind, kind, onClose() {}, onAdded() {} }));
+      await t.render(createElement(runtime.FavouriteSearch, { key: kind, kind, favourites: [], onClose() {}, onAdded() {} }));
       await t.type('fx-favourite-search', ' Alien ');
       await act(async () => t.button('Search').click());
       assert.equal(searches.at(-1), `/search?value=Alien&type=${scope}&page=1`);
@@ -78,6 +81,103 @@ test('favourite search requests just the selected media type and offers only mat
       assert(!t.button('Add').disabled);
     }
     assert.equal(searches.length, 2);
+  } finally { await t.close(); }
+});
+
+test('profile search reuses loaded favourites and applies confirmed additions, rankings and removals without a profile reload', async () => {
+  const calls: string[] = [];
+  const movies = [{id:348, title:'Alien'}, {id:559, title:'Spider-Man 3'}];
+  const records = (ids: number[]) => ids.map((id, i) => ({
+    id: 'record-' + id, rank: i + 1, userId: user.id, movie: movies.find(item => item.id === id),
+  }));
+  const api = new FlixieApi('https://fixture.invalid', () => identity, async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    calls.push(init?.method + ' ' + path);
+    if (path === '/profiles/me') return Response.json({...user, relationship:'self', detailsVisible:true, favouriteMovies:[movies[0]]});
+    if (path === '/search') return Response.json({page:1, results:movies.map(movie => ({...movie, media_type:'movie'}))});
+    if (path.endsWith('/favorites')) return Response.json(records([348,559]));
+    const change = JSON.parse(String(init?.body));
+    return Response.json({userId:user.id, kind:'movie', items:records(change.ids ? [559,348] : change.enabled ? [348,559] : [348])});
+  });
+  const t = await setup(api);
+  const byLabel = (label: string) => t.dom.window.document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  const click = (button: HTMLButtonElement) => act(async () => button.click());
+  try {
+    await t.render(createElement(runtime.UserProfilePage,{revision:0}));
+    await click(t.button('Add films'));
+    assert.deepEqual(calls,['GET /profiles/me']);
+    await t.type('fx-favourite-search','Alien');
+    await click(t.button('Search'));
+    assert(byLabel('Add Alien to favourites').disabled);
+    await click(byLabel('Add Spider-Man 3 to favourites'));
+    assert.equal(t.dialog(),null);
+    assert.match(document.body.textContent!,/2\. Spider-Man 3/);
+    assert.deepEqual(calls.splice(0),['GET /profiles/me','GET /search','PUT /profiles/me/favourites/movie']);
+    await click(byLabel('Rank favourite films'));
+    assert.deepEqual(calls.splice(0),['GET /users/fictional-owner/movie/favorites']);
+    await click(byLabel('Move Spider-Man 3 up'));
+    await click(t.button('Save ranking'));
+    assert.match(document.body.textContent!,/1\. Spider-Man 3/);
+    assert.deepEqual(calls.splice(0),['PUT /profiles/me/favourites/movie']);
+    await click(byLabel('Remove Spider-Man 3 from favourites'));
+    assert.equal(byLabel('Remove Spider-Man 3 from favourites'),null);
+    assert.match(document.body.textContent!,/1\. Alien/);
+    assert.deepEqual(calls,['PUT /profiles/me/favourites/movie']);
+  } finally { await t.close(); }
+});
+
+test('provider picker displays saved names directly from the PUT response', async () => {
+  const calls: string[] = [];
+  const api = new FlixieApi('https://fixture.invalid', () => identity, async (url,init) => {
+    calls.push(init?.method + ' ' + new URL(String(url)).pathname);
+    const service = {id:8,providerName:'Fixture streaming'};
+    if (init?.method === 'PUT') return Response.json({watchProviders:[{userId:user.id,watchProvider:service}]});
+    return Response.json({watchProviders:String(url).includes('/utils/')?[service]:[]});
+  });
+  const t = await setup(api);
+  try {
+    await t.render(createElement(runtime.PickerServices,{onState() {}}));
+    await act(async () => t.button('Change').click());
+    await act(async () => document.querySelector<HTMLInputElement>('.fx-pick-services input[type=checkbox]')!.click());
+    calls.length=0;
+    await act(async () => t.button('Save services').click());
+    assert.equal(document.querySelector('.fx-pick-services p')?.textContent,'Fixture streaming');
+    assert.deepEqual(calls,['PUT /users/fictional-owner/watch-providers']);
+  } finally { await t.close(); }
+});
+
+test('accepting and removing a friend updates the list and activity without reloading directories', async () => {
+  const calls: string[] = [];
+  const peer = {id:'friend',username:'dev_maya',firstName:'',avatar:{},profileBadges:['OG_USER']};
+  const incoming = {id:'invite',type:'FRIEND_REQUEST',status:'PENDING',requesterId:peer.id,recipientId:user.id,requester:peer,recipient:user};
+  const api = new FlixieApi('https://fixture.invalid', () => identity, async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    calls.push(init?.method + ' ' + path);
+    if(path.endsWith('/friend-requests')) return Response.json([incoming]);
+    if(path.endsWith('/friends')) return Response.json({items:[]});
+    if(init?.method==='PUT') return Response.json({...incoming,status:'ACCEPTED'});
+    if(init?.method==='DELETE') return Response.json({userId:user.id,friendId:peer.id,friends:false});
+    throw Error('Unexpected request');
+  });
+  api.friends=async()=>{calls.push('activity');return [{person:peer,film:title,kind:'watched_movie',id:'watch',createdAt:'2026-01-10',rating:null}];};
+  const t=await setup(api);
+  try {
+    const cache = runtime.createMemberCache();
+    await t.render(createElement(runtime.MemberCache.Provider,{value:cache},
+      createElement(runtime.FriendsPage,{user,revision:0,onChanged(){calls.push('refresh');},onPick(){}})));
+    calls.length=0;
+    await act(async()=>t.button('Accept').click());
+    assert.match(document.body.textContent!,/Your friends · 1/);
+    assert.deepEqual(cache.connections.snapshot.data.friends[0].profileBadges,peer.profileBadges);
+    assert.match(document.querySelector('.fx-friends-feed')!.textContent!,/Alien/);
+    assert.deepEqual(calls.splice(0),['PUT /profiles/me/friend-requests/invite']);
+    await act(async()=>t.button('Remove').click());
+    await act(async()=>t.button('Remove friend').click());
+    assert.match(document.body.textContent!,/Your friends · 0/);
+    assert.deepEqual(cache.activity.snapshot.data,[]);
+    assert.deepEqual(cache.connections.snapshot.data.friends,[]);
+    assert.doesNotMatch(document.querySelector('.fx-friends-feed')!.textContent!,/Alien/);
+    assert.deepEqual(calls,['DELETE /profiles/me/friends/friend']);
   } finally { await t.close(); }
 });
 

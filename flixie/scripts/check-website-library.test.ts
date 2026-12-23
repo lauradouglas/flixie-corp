@@ -21,26 +21,43 @@ test('episode details default visible for everyone, hiding is reversible and cho
  assert.equal(showEpisodeSpoilers(null,{viewer:'alex',show:false}),true);
 });
 
-test('favourite add/remove uses native idempotent import routes and preserves other titles/ranks for films and TV',async()=>{
- for(const kind of ['movie','show'] as const){let state=[favourite(1,kind,1)],calls:{url:string;init?:RequestInit}[]=[];
- const api=new FlixieApi('https://example.invalid',()=>identity,async(url,init)=>{calls.push({url:String(url),init});if(init?.method==='POST')state.push(favourite(2,kind,2));if(init?.method==='DELETE')state=state.filter(v=>v.id!=='favourite-2');return response(state);});
- let saved=await api.setFavourite('alex-uid','alex',kind,2,true);assert.deepEqual(saved.map(v=>v.film.id),[1,2]);assert.equal(saved[0].rank,1);
- const add=calls.find(v=>v.init?.method==='POST')!;assert.equal(add.url,`https://example.invalid/users/alex/${kind==='movie'?'movies':'shows'}/favorites`);assert.deepEqual(JSON.parse(String(add.init?.body)),{[kind==='movie'?'movieIds':'showIds']:[2]});assert.equal(new Headers(add.init?.headers).get('Authorization'),'Bearer fixture-token');
- await api.setFavourite('alex-uid','alex',kind,2,true);assert.equal(calls.filter(v=>v.init?.method==='POST').length,1);
- saved=await api.setFavourite('alex-uid','alex',kind,2,false);assert.deepEqual(saved.map(v=>v.film.id),[1]);assert.equal(calls.find(v=>v.init?.method==='DELETE')?.url,`https://example.invalid/users/alex/${kind}/favorite/2`);
- await api.setFavourite('alex-uid','alex',kind,2,false);assert.equal(calls.filter(v=>v.init?.method==='DELETE').length,1);
+test('film and TV membership writes take one request, even on a repeated save or removal',async()=>{
+ for(const kind of ['movie','show'] as const){
+   const changes:boolean[]=[];
+   const api=new FlixieApi('https://example.invalid',()=>identity,async(url,init)=>{
+     assert.equal(String(url),`https://example.invalid/profiles/me/favourites/${kind}`);
+     assert.equal(init?.method,'PUT');
+     const {enabled}=JSON.parse(String(init.body));
+     assert.deepEqual(JSON.parse(String(init.body)),{ownerId:'alex',mediaId:2,enabled});
+     assert.equal(new Headers(init.headers).get('Authorization'),'Bearer fixture-token');
+     changes.push(enabled);
+     return response({userId:'alex',kind,items:[favourite(1,kind,1),...(enabled?[favourite(2,kind,2)]:[])]});
+   });
+   for(const enabled of [true,true,false,false]){
+     const saved=await api.setFavourite('alex-uid','alex',kind,2,enabled);
+     assert.deepEqual(saved.map(v=>v.film.id),enabled?[1,2]:[1]);assert.equal(saved[0].rank,1);
+   }
+   assert.deepEqual(changes,[true,true,false,false]);
  }
 });
-test('full favourite lists, account changes and bad acknowledgements cannot report a successful membership change',async()=>{
- let writes=0;const full=Array.from({length:10},(_,i)=>favourite(i+1));let current=identity;
- const api=new FlixieApi('https://example.invalid',()=>current,async(_url,init)=>{if(init?.method!=='GET')writes++;return response(full);});
- await assert.rejects(api.setFavourite('alex-uid','alex','movie',11,true),(e:unknown)=>e instanceof ApiError&&e.code==='FAVOURITE_LIMIT');assert.equal(writes,0);
- current={...identity,uid:'robin'};await assert.rejects(api.setFavourite('alex-uid','alex','movie',11,true),SessionChanged);assert.equal(writes,0);
- const malformed=new FlixieApi('https://example.invalid',()=>identity,async()=>response([]));await assert.rejects(malformed.setFavourite('alex-uid','alex','movie',11,true),/could not be confirmed/);
+test('full lists, account changes and malformed favourite receipts cannot report success',async()=>{
+ let writes=0,current=identity;
+ const api=new FlixieApi('https://example.invalid',()=>current,async()=>{writes++;return response({code:'FAVOURITE_LIMIT'},400);});
+ await assert.rejects(api.setFavourite('alex-uid','alex','movie',11,true),(e:unknown)=>e instanceof ApiError&&e.code==='FAVOURITE_LIMIT');assert.equal(writes,1);
+ current={...identity,uid:'robin'};await assert.rejects(api.setFavourite('alex-uid','alex','movie',11,true),SessionChanged);assert.equal(writes,1);
+ for(const receipt of [[],{userId:'alex',kind:'movie',items:[]},{userId:'robin',kind:'movie',items:[favourite(11)]}]){
+   const malformed=new FlixieApi('https://example.invalid',()=>identity,async()=>response(receipt));
+   await assert.rejects(malformed.setFavourite('alex-uid','alex','movie',11,true),/could not be confirmed/);
+ }
 });
-test('interrupted favourite writes are not automatically retried and an explicit retry preserves an already committed order',async()=>{
- let state=[favourite(1)],posts=0;const api=new FlixieApi('https://example.invalid',()=>identity,async(_u,init)=>{if(init?.method==='POST'){posts++;state.push(favourite(2,'movie',2));throw new Error('offline');}return response(state);});
- await assert.rejects(api.setFavourite('alex-uid','alex','movie',2,true),ApiError);assert.equal(posts,1);const saved=await api.setFavourite('alex-uid','alex','movie',2,true);assert.equal(posts,1);assert.deepEqual(saved.map(v=>v.film.id),[1,2]);
+test('interrupted writes are not replayed automatically and an explicit retry accepts the committed order',async()=>{
+ let writes=0;
+ const api=new FlixieApi('https://example.invalid',()=>identity,async(_u,init)=>{
+   assert.equal(init?.method,'PUT');if(++writes===1)throw new Error('offline');
+   return response({userId:'alex',kind:'movie',items:[favourite(1),favourite(2,'movie',2)]});
+ });
+ await assert.rejects(api.setFavourite('alex-uid','alex','movie',2,true),ApiError);assert.equal(writes,1);
+ const saved=await api.setFavourite('alex-uid','alex','movie',2,true);assert.equal(writes,2);assert.deepEqual(saved.map(v=>v.film.id),[1,2]);
 });
 test('season projection keeps actual episode order/progress, drops unrelated data and rejects another show or duplicate episodes',()=>{
  const parsed=showSeasons(seasonData,76331);assert.equal(parsed[0].episodes[0].name,'Pilot');assert.equal(parsed[0].episodes[0].watched,true);assert.equal(parsed[0].episodes[0].still,'/still.jpg');assert(!JSON.stringify(parsed).includes('PRIVATE'));

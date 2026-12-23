@@ -25,7 +25,7 @@ export default function TitleFavourite({ film, actions }: { film: Film; actions:
       if (active.current !== owner) return;
       loading.updateData(() => updated);
       actions.toast(enabled ? 'Removed from your favourites' : 'Added to your favourites');
-    } catch (e) { if (active.current === owner) { setError(errorMessage(e)); loading.retry(); } }
+    } catch (e) { if (active.current === owner) { setError(errorMessage(e)); } }
     finally { lock.current = false; if (active.current === owner) setBusy(false); }
   }
   return <>

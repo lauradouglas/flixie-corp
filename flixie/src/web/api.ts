@@ -3,7 +3,7 @@ import { catalogueSearchPage, type SearchScope } from './catalogueSearch';
 import type { WatchedFilters } from './watchedLibrary';
 import { diaryParams, parseDiaryCalendar, parseDiaryPage, type DiaryFilters, type DiaryPageData } from './diaryPage';
 import { validPersonId } from './personDetails';
-import { connectionState, friendRequests, inboxPage, peopleSearch } from './social';
+import { friendRequests, inboxPage, peopleSearch } from './social';
 import {discoveryFilms, discoveryCountry, discoveryYear, validDiscoveryCountry} from './publicDiscovery';
 import { castMembers, friendOpinions, titlePhotos } from "./titleDetails";
 import { savedProviders } from "./watchProviders";
@@ -250,35 +250,45 @@ export class FlixieApi {
   async friendRequests(uid:string,ownerId:string,signal?:AbortSignal){
     this.assertIdentity(uid);return friendRequests(await this.request('/profiles/me/friend-requests',{signal}),ownerId);
   }
-  async sendFriendRequest(uid:string,ownerId:string,target:{id:string;username:string}){
-    this.assertIdentity(uid);if(!target.id||target.id===ownerId||!target.username)throw new ApiError('Choose another person to invite.');
-    const [friends,requests]=await Promise.all([this.profileFriends(),this.friendRequests(uid,ownerId)]);
-    if(connectionState(target.id,ownerId,friends,requests)!=='none')return;
+  async sendFriendRequest(uid: string, ownerId: string, target: {id: string; username: string}) {
     this.assertIdentity(uid);
-    await this.request('/requests',{method:'POST',body:{requesterId:ownerId,recipientId:target.id,responderUsername:target.username,type:'FRIEND_REQUEST',message:''}});
-    const latest=await this.friendRequests(uid,ownerId);
-    if(!latest.some(r=>r.from.id===ownerId&&r.to.id===target.id&&r.status==='PENDING'))throw new ApiError('The friend request could not be confirmed. Refresh requests before sending again.');
+    if (!target.id || target.id === ownerId || !target.username) throw new ApiError('Choose another person to invite.');
+    const row = object(await this.request('/profiles/me/friend-requests', {
+      method: 'POST', body: {ownerId, recipientId: target.id, username: target.username},
+    }));
+    if (row.type !== 'FRIEND_REQUEST' || !text(row.id) || row.requesterId !== ownerId ||
+        row.recipientId !== target.id || row.status !== 'PENDING' || !text(row.createdAt))
+      throw new ApiError('The friend request could not be confirmed. Refresh requests before sending again.');
+    return {id: text(row.id), createdAt: text(row.createdAt), status: row.status};
   }
-  async replyToFriend(uid:string,ownerId:string,id:string,status:'ACCEPTED'|'DECLINED'){
-    const current=(await this.friendRequests(uid,ownerId)).find(r=>r.id===id);
-    if(!current||current.to.id!==ownerId)throw new ApiError('This incoming request is unavailable. Refresh your requests.');
-    if(current.status===status)return;
-    if(current.status!=='PENDING')throw new ApiError('This request already has a reply. Refresh your requests.');
-    this.assertIdentity(uid);await this.request('/requests/update',{method:'POST',body:{id,status,response:''}});
-    const latest=(await this.friendRequests(uid,ownerId)).find(r=>r.id===id);
-    if(latest?.status!==status)throw new ApiError('Your reply could not be confirmed. Refresh your requests.');
+  async replyToFriend(uid: string, ownerId: string, id: string, status: 'ACCEPTED' | 'DECLINED') {
+    this.assertIdentity(uid);
+    const row = object(await this.request(`/profiles/me/friend-requests/${encodeURIComponent(id)}`, {
+      method: 'PUT', body: {ownerId, status},
+    }));
+    if (row.type !== 'FRIEND_REQUEST' || row.id !== id || row.recipientId !== ownerId ||
+        !text(row.requesterId) || row.requesterId === ownerId || row.status !== status)
+      throw new ApiError('Your reply could not be confirmed. Refresh your requests.');
+    return {id, status, requesterId: text(row.requesterId)};
   }
-  async cancelFriendRequest(uid:string,ownerId:string,id:string){
-    const current=(await this.friendRequests(uid,ownerId)).find(r=>r.id===id);
-    if(!current)return;
-    if(current.from.id!==ownerId||current.status!=='PENDING')throw new ApiError('Only your pending outgoing requests can be cancelled. Refresh requests.');
-    this.assertIdentity(uid);await this.request('/requests',{method:'DELETE',body:{id,userId:ownerId}});
-    if((await this.friendRequests(uid,ownerId)).some(r=>r.id===id))throw new ApiError('Cancellation could not be confirmed. Refresh requests.');
+  async cancelFriendRequest(uid: string, ownerId: string, id: string) {
+    this.assertIdentity(uid);
+    const row = object(await this.request(`/profiles/me/friend-requests/${encodeURIComponent(id)}`, {
+      method: 'DELETE', body: {ownerId},
+    }));
+    if (row.userId !== ownerId || row.id !== id || row.cancelled !== true)
+      throw new ApiError('Cancellation could not be confirmed. Refresh requests.');
+    return {id};
   }
-  async removeFriend(uid:string,ownerId:string,id:string){
-    this.assertIdentity(uid);if(!(await this.profileFriends()).some(p=>p.id===id))return;
-    this.assertIdentity(uid);await this.request(`/friends/${encodeURIComponent(ownerId)}/friend/${encodeURIComponent(id)}`,{method:'DELETE'});
-    if((await this.profileFriends()).some(p=>p.id===id))throw new ApiError('The friendship change could not be confirmed. Refresh your friends.');
+  async removeFriend(uid: string, ownerId: string, id: string) {
+    this.assertIdentity(uid);
+    if (!id || id === ownerId) throw new ApiError('Choose a friend to remove.');
+    const row = object(await this.request(`/profiles/me/friends/${encodeURIComponent(id)}`, {
+      method: 'DELETE', body: {ownerId},
+    }));
+    if (row.userId !== ownerId || row.friendId !== id || row.friends !== false)
+      throw new ApiError('The friendship change could not be confirmed. Refresh your friends.');
+    return {friendId: id};
   }
   inbox(uid: string, ownerId: string, cursor?: string | null, signal?: AbortSignal): Promise<ReturnType<typeof inboxPage>>;
   inbox(uid: string, ownerId: string, cursor: null, signal: AbortSignal, mode: 'count'): Promise<ReturnType<typeof inboxPage> | {unreadCount: number}>;
@@ -314,38 +324,31 @@ export class FlixieApi {
     this.assertIdentity(ownerUid);
     return rankedFavourites(await this.request(`/users/${encodeURIComponent(ownerId)}/${kind}/favorites`, { signal }), ownerId, kind);
   }
+  private async writeFavourites(ownerId: string, kind: MediaKind, change: {mediaId: number; enabled: boolean} | {ids: string[]; expected: string[]}) {
+    const receipt = object(await this.request(`/profiles/me/favourites/${kind}`, {
+      method: 'PUT', body: {ownerId, ...change},
+    }));
+    if (receipt.userId !== ownerId || receipt.kind !== kind || !Array.isArray(receipt.items))
+      throw new ApiError('The favourite change could not be confirmed. Reload your favourites before trying again.');
+    return rankedFavourites(receipt.items, ownerId, kind);
+  }
   async setFavourite(ownerUid: string, ownerId: string, kind: MediaKind, mediaId: number, enabled: boolean) {
     this.assertIdentity(ownerUid);
     if (!Number.isSafeInteger(mediaId) || mediaId <= 0) throw new ApiError('Choose a valid film or show.');
-    const current = await this.favouriteRanking(ownerUid, ownerId, kind);
-    if (current.some(item => item.film.id === mediaId) === enabled) return current;
-    if (enabled && current.length >= 10)
-      throw new ApiError(`You can have up to 10 favourite ${kind === 'movie' ? 'films' : 'shows'}. Remove one from your profile to make room.`, 400, 'FAVOURITE_LIMIT');
-    this.assertIdentity(ownerUid);
-    // The native bulk route imports missing catalogue titles and preserves existing ranks.
-    const raw = await this.request(enabled
-      ? `/users/${encodeURIComponent(ownerId)}/${kind === 'movie' ? 'movies' : 'shows'}/favorites`
-      : `/users/${encodeURIComponent(ownerId)}/${kind}/favorite/${mediaId}`, {
-      method: enabled ? 'POST' : 'DELETE',
-      ...(enabled ? { body: { [kind === 'movie' ? 'movieIds' : 'showIds']: [mediaId] } } : {}),
-    });
-    const saved = rankedFavourites(raw, ownerId, kind);
+    const saved = await this.writeFavourites(ownerId, kind, { mediaId, enabled });
     if (saved.some(item => item.film.id === mediaId) !== enabled)
       throw new ApiError('The favourite change could not be confirmed. Reload your favourites before trying again.');
     return saved;
   }
-  async saveFavouriteRanking(ownerUid: string, ownerId: string, kind: MediaKind, draft: RankedFavourite[]) {
+  async saveFavouriteRanking(ownerUid: string, ownerId: string, kind: MediaKind, draft: RankedFavourite[], original = [...draft].sort((a,b) => (a.rank ?? Infinity) - (b.rank ?? Infinity))) {
     this.assertIdentity(ownerUid);
-    if (!draft.length || !sameFavouriteMembership(draft, draft)) throw new ApiError('Choose a valid favourite order.');
-    const current = await this.favouriteRanking(ownerUid, ownerId, kind);
-    if (!sameFavouriteMembership(draft, current))
-      throw new ApiError('Your favourites changed. Reload the list before saving your order.', 409, 'FAVOURITES_CHANGED');
-    this.assertIdentity(ownerUid);
-    const field = kind === 'movie' ? 'movies' : 'shows';
-    const saved = rankedFavourites(await this.request(`/users/${encodeURIComponent(ownerId)}/${kind}/favorites/update-rankings`, {
-      method: 'PUT', body: { [field]: draft.map(item => ({ id: item.id })) },
-    }), ownerId, kind);
-    if (!sameFavouriteMembership(draft, saved) || saved.some((item, index) => item.id !== draft[index].id || item.rank !== index + 1))
+    if (!draft.length || !sameFavouriteMembership(draft, original) || draft.some(item => item.film.kind !== kind))
+      throw new ApiError('Choose a valid favourite order.');
+    const saved = await this.writeFavourites(ownerId, kind, {
+      ids: draft.map(item => item.id), expected: original.map(item => item.id),
+    });
+    if (!sameFavouriteMembership(draft, saved) || saved.some((item, index) =>
+        item.id !== draft[index].id || item.film.id !== draft[index].film.id || item.rank !== index + 1))
       throw new ApiError('The saved order could not be confirmed. Your draft is still here; reload or try saving again.');
     return saved;
   }
@@ -501,21 +504,15 @@ export class FlixieApi {
     });
     return [...new Map(people.map(person => [person.id, person])).values()];
   }
-  async setPersonFavourite(ownerUid: string, ownerId: string, personId: number, enabled: boolean, known?: {id: number}[]) {
+  async setPersonFavourite(ownerUid: string, ownerId: string, personId: number, enabled: boolean) {
     this.assertIdentity(ownerUid);
     if (!validPersonId(personId)) throw new ApiError('Choose a valid person.');
-    const current = known ?? await this.favouritePeople(ownerUid, ownerId);
-    if (current.some(item => item.id === personId) === enabled) return current;
-    this.assertIdentity(ownerUid);
     const saved = object(await this.request(`/people/${personId}/favorite/${encodeURIComponent(ownerId)}`, {
       method: enabled ? 'POST' : 'DELETE', ...(enabled ? { body: {} } : {}),
     }));
-    if (saved.userId !== ownerId || saved.personId !== personId)
+    if (saved.userId !== ownerId || saved.personId !== personId || saved.favourite !== enabled)
       throw new ApiError('The favourite change could not be confirmed. Reload your favourites before trying again.');
-    const updated = await this.favouritePeople(ownerUid, ownerId, undefined, known ? personId : undefined);
-    if (updated.some(item => item.id === personId) !== enabled)
-      throw new ApiError('The favourite change could not be confirmed. Reload your favourites before trying again.');
-    return updated;
+    return saved.favourite ? [{ id: personId }] : [];
   }
   async searchCatalogue(query: string, scope: SearchScope = 'all', page = 1, signal?: AbortSignal) {
     if (!['all', 'movie', 'tv', 'person'].includes(scope) || !Number.isInteger(page) || page < 1 || page > 500)
@@ -768,9 +765,15 @@ export class FlixieApi {
   async saveProviders(uid:string,ownerId:string,ids:number[]) {
     this.assertIdentity(uid);
     if(ids.some(id=>!Number.isSafeInteger(id)||id<1))throw new ApiError('Choose valid streaming services.');
-    await this.request(`/users/${encodeURIComponent(ownerId)}/watch-providers`,{method:'PUT',body:{watchProviderIds:[...new Set(ids)]}});
-    const saved=await this.savedProviders(ownerId);const expected=[...new Set(ids)];
-    if(saved.length!==expected.length||expected.some(id=>!saved.some(p=>p.id===id)))throw new ApiError('Your services could not be confirmed. Reload them before trying again.');
+    const expected = [...new Set(ids)];
+    const receipt = object(await this.request(`/users/${encodeURIComponent(ownerId)}/watch-providers`, {
+      method: 'PUT', body: {watchProviderIds: expected},
+    }));
+    if (!Array.isArray(receipt.watchProviders) || receipt.watchProviders.some(value => object(value).userId !== ownerId))
+      throw new ApiError('Your services could not be confirmed. Reload them before trying again.');
+    const saved = savedProviders({watchProviders: receipt.watchProviders.map(value => object(value).watchProvider)});
+    if (saved.length !== expected.length || expected.some(id => !saved.some(p => p.id === id)))
+      throw new ApiError('Your services could not be confirmed. Reload them before trying again.');
     return saved;
   }
   async savedProviders(owner: string, signal?: AbortSignal) {

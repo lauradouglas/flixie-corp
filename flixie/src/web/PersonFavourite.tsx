@@ -18,12 +18,12 @@ export default function PersonFavourite({ person, actions, revision, children }:
     if (lock.current || favourite.loading || favourite.error) return;
     lock.current = true; setBusy(true); setError('');
     try {
-      const updated = await api.setPersonFavourite(user.externalId, user.id, person.id, !enabled, favourite.data);
+      const updated = await api.setPersonFavourite(user.externalId, user.id, person.id, !enabled);
       if (!active.current) return;
       favourite.updateData(() => updated);
       actions.toast(enabled ? 'Removed from your favourite people' : 'Added to your favourite people');
     } catch (error) {
-      if (active.current) { setError(errorMessage(error)); favourite.retry(); }
+      if (active.current) { setError(errorMessage(error)); }
     } finally {
       lock.current = false;
       if (active.current) setBusy(false);

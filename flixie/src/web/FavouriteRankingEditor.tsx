@@ -9,7 +9,7 @@ import { moveFavourite, rankingChanged, type RankedFavourite } from './favourite
 import './favourite-ranking.css';
 
 export default function FavouriteRankingEditor({ kind, onClose, onSaved }: {
-  kind: MediaKind; onClose: () => void; onSaved: () => void;
+  kind: MediaKind; onClose: () => void; onSaved: (saved: RankedFavourite[]) => void;
 }) {
   const { api, user } = useSession();
   const owner = useRef({ uid: user!.externalId, id: user!.id });
@@ -48,8 +48,8 @@ export default function FavouriteRankingEditor({ kind, onClose, onSaved }: {
     if (saving.current || !rankingChanged(original, items) || conflict) return;
     saving.current = true; setBusy(true); setError('');
     try {
-      await api.saveFavouriteRanking(owner.current.uid, owner.current.id, kind, items);
-      if (active.current) onSaved();
+      const saved = await api.saveFavouriteRanking(owner.current.uid, owner.current.id, kind, items, original);
+      if (active.current) onSaved(saved);
     } catch (e) {
       if (active.current) { setError(errorMessage(e)); setConflict(e instanceof ApiError && e.code === 'FAVOURITES_CHANGED'); }
     } finally { saving.current = false; if (active.current) setBusy(false); }

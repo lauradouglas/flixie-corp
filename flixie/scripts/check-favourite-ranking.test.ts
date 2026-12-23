@@ -26,28 +26,27 @@ test('moving changes only order, keeps the source immutable and ignores invalid 
   assert.equal(moveFavourite(original,0,-1),original);assert.equal(moveFavourite(original,1,2),original);
   assert.equal(moveFavourite(original,0,.5),original);assert(!sameFavouriteMembership(original,[original[0],original[0]]));
 });
-test('film and show ranking saves preflight the current list and send ordered favourite record IDs using native payloads',async()=>{
+test('film and show ranking writes include original and requested IDs in one authenticated request',async()=>{
   for(const kind of ['movie','show'] as const){
     const calls:{url:string;init?:RequestInit}[]=[],source=rows(kind),draft=moveFavourite(rankedFavourites(source,'alex',kind),1,0);
     const api=new FlixieApi('https://example.invalid',()=>identity,async(url,init)=>{
       calls.push({url:String(url),init});
-      return response(init?.method==='PUT'?[{...source[1],rank:1},{...source[0],rank:2}]:source);
+      return response({userId:'alex',kind,items:[{...source[1],rank:1},{...source[0],rank:2}]});
     });
     const saved=await api.saveFavouriteRanking('alex-uid','alex',kind,draft);
-    assert.equal(saved[0].film.title,'Interstellar');assert.equal(calls.length,2);
-    assert.equal(calls[0].url,`https://example.invalid/users/alex/${kind}/favorites`);
-    assert.equal(calls[1].url,`https://example.invalid/users/alex/${kind}/favorites/update-rankings`);
-    assert.equal(calls[1].init?.method,'PUT');assert.equal(new Headers(calls[1].init?.headers).get('Authorization'),'Bearer fixture-token');
-    assert.deepEqual(JSON.parse(String(calls[1].init?.body)),{[kind==='movie'?'movies':'shows']:[{id:'favourite-record-interstellar'},{id:'favourite-record-alien'}]});
+    assert.equal(saved[0].film.title,'Interstellar');assert.equal(calls.length,1);
+    assert.equal(calls[0].url,`https://example.invalid/profiles/me/favourites/${kind}`);
+    assert.equal(calls[0].init?.method,'PUT');assert.equal(new Headers(calls[0].init?.headers).get('Authorization'),'Bearer fixture-token');
+    assert.deepEqual(JSON.parse(String(calls[0].init?.body)),{ownerId:'alex',ids:[source[1].id,source[0].id],expected:[source[0].id,source[1].id]});
   }
 });
-test('a changed membership or duplicate draft cannot submit a ranking write',async()=>{
+test('server rejects stale membership and a duplicate draft cannot submit another write',async()=>{
   const draft=rankedFavourites(rows(),'alex','movie');let puts=0;
-  const api=new FlixieApi('https://example.invalid',()=>identity,async(_url,init)=>{if(init?.method==='PUT')puts++;return response([rows()[0]]);});
+  const api=new FlixieApi('https://example.invalid',()=>identity,async(_url,init)=>{if(init?.method==='PUT')puts++;return response({code:'FAVOURITES_CHANGED'},409);});
   await assert.rejects(api.saveFavouriteRanking('alex-uid','alex','movie',draft),(e:unknown)=>e instanceof ApiError&&e.code==='FAVOURITES_CHANGED');
-  await assert.rejects(api.saveFavouriteRanking('alex-uid','alex','movie',[draft[0],draft[0]]));assert.equal(puts,0);
+  await assert.rejects(api.saveFavouriteRanking('alex-uid','alex','movie',[draft[0],draft[0]]));assert.equal(puts,1);
 });
-test('old-account drafts and account switches during preflight cannot write to the new account',async()=>{
+test('old-account drafts and account switches during a save cannot write to the new account',async()=>{
   const draft=rankedFavourites(rows(),'alex','movie');let current=identity,requests=0;
   const api=new FlixieApi('https://example.invalid',()=>current,async()=>{requests++;current={...identity,uid:'robin-uid'};return response(rows());});
   await assert.rejects(api.saveFavouriteRanking('alex-uid','alex','movie',draft),SessionChanged);assert.equal(requests,1);
@@ -59,14 +58,14 @@ test('interrupted writes are not retried automatically and the same draft can be
   const api=new FlixieApi('https://example.invalid',()=>identity,async(_url,init)=>{
     if(init?.method!=='PUT')return response(source);
     if(++puts===1)throw new Error('interrupted');
-    return response([{...source[1],rank:1},{...source[0],rank:2}]);
+    return response({userId:'alex',kind:'movie',items:[{...source[1],rank:1},{...source[0],rank:2}]});
   });
   await assert.rejects(api.saveFavouriteRanking('alex-uid','alex','movie',draft),ApiError);assert.equal(puts,1);assert.equal(draft[0].film.title,'Interstellar');
   await api.saveFavouriteRanking('alex-uid','alex','movie',draft);assert.equal(puts,2);assert.equal(draft[0].film.title,'Interstellar');
 });
 test('a malformed or mismatched save acknowledgement never reports confirmed ranking success',async()=>{
   const draft=moveFavourite(rankedFavourites(rows(),'alex','movie'),1,0);
-  const api=new FlixieApi('https://example.invalid',()=>identity,async()=>response(rows()));
+  const api=new FlixieApi('https://example.invalid',()=>identity,async()=>response({userId:'alex',kind:'movie',items:rows()}));
   await assert.rejects(api.saveFavouriteRanking('alex-uid','alex','movie',draft),/saved order could not be confirmed/);
   assert.equal(draft[0].id,'favourite-record-interstellar');
 });

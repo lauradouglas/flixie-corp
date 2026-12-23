@@ -35,7 +35,7 @@ const api = new FlixieApi('http://fictional.invalid',()=>guest?null:{uid:user.ex
  else if(path.pathname==='/people/525')data=rawPerson;
  else if(path.pathname==='/people/525/credits')data=rawCredits;
  else if(path.pathname==='/users/'+user.id)data={id:user.id,externalId:user.externalId,favoritePeople:saved?[rawPerson]:[]};
- else if(path.pathname==='/people/525/favorite/'+user.id){writes++;saved=init.method==='POST';data={id:'fictional-favourite',userId:user.id,personId:525};}
+ else if(path.pathname==='/people/525/favorite/'+user.id){writes++;saved=init.method==='POST';data={id:'fictional-favourite',userId:user.id,favourite:saved,personId:525};}
  else throw Error('No fixture for '+path.pathname);
  return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
 });
