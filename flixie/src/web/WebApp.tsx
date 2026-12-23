@@ -12,6 +12,7 @@ import AuthForm from "./AuthForm";
 import { PendingSaveNotice, usePendingSave, useSaveLink, useSignupJourney } from "./SignupContinuation";
 import { pendingFilm, signupEntry, signupJourney, signupOwner } from "./signupJourney";
 import WatchPlanComposer from './WatchPlanComposer';
+import WatchFilmSearch from './WatchFilmSearch';
 import ShowRating from './ShowRating';
 import AccountGate from "./AccountGate";
 import Footer from "../components/Footer";
@@ -159,7 +160,7 @@ export function ConnectedApp() {
   }, [identity?.uid]);
   useEffect(() => {
     // Navigation ends the previous route's preview or authentication dialog.
-    setAction(previous => previous?.type === 'plan' || previous?.type === 'login' ? null : previous);
+    setAction(previous => previous?.type === 'plan' || previous?.type === 'login' || previous?.type === 'choose-watch' ? null : previous);
   }, [JSON.stringify(route)]);
   useEffect(() => {
     if (!toast) return;
@@ -200,7 +201,7 @@ export function ConnectedApp() {
   useEffect(() => {
     if (!user) return;
     function focusSearch(event: KeyboardEvent) {
-      if ((!event.metaKey && !event.ctrlKey) || event.key.toLowerCase() !== 'k' || document.querySelector('[aria-modal="true"]')) return;
+      if ((!event.metaKey && !event.ctrlKey) || event.key.toLowerCase() !== 'k' || document.querySelector('[aria-modal="true"], dialog[open]')) return;
       event.preventDefault();
       if (!searchField.current?.offsetWidth) setMobileSearchOpen(true);
       else searchField.current.focus();
@@ -274,8 +275,10 @@ export function ConnectedApp() {
   const continuation = authPage ? safeNext(new URLSearchParams(window.location.search).get('next')) : window.location.pathname + window.location.search;
   function search(event: FormEvent) {
     event.preventDefault();
-    if (query.trim())
+    if (query.trim()) {
       navigate("/app/search?q=" + encodeURIComponent(query.trim()));
+      setQuery("");
+    }
   }
   function content() {
     if(['join','sign-in'].includes(route.page)&&!saveLink.ready)
@@ -295,7 +298,7 @@ export function ConnectedApp() {
         />
       );
     if (route.page === "search")
-      return <SearchPage key={`${route.query}:${route.advanced}`} query={route.query ?? ""} advanced={route.advanced} actions={actions} />;
+      return <SearchPage query={route.query ?? ""} advanced={route.advanced} actions={actions} />;
     return <AccountGate key={route.page} authDialogOpen={action?.type === "login"}
       initialJoin={route.page === "join"}
       onComplete={() => navigate(route.page === "sign-in" || route.page === "join"
@@ -303,12 +306,16 @@ export function ConnectedApp() {
       {user ? <MemberCache.Provider key={memberOwner} value={memberCache}>{memberContent()}</MemberCache.Provider> : null}
     </AccountGate>;
   }
+  function chooseWatch() {
+    setMobileSearchOpen(false);
+    setAction({ type: "choose-watch" });
+  }
   function memberContent() {
     switch (route.page) {
       case "watchlist":
         return <WatchlistPage library={library} actions={actions} revision={libraryRevision} historyRevision={historyRevision} showWatched={route.view === 'watched'} />;
       case "diary":
-        return <DiaryPage user={user} revision={historyRevision} />;
+        return <DiaryPage user={user} revision={historyRevision} onLog={chooseWatch} />;
       case "friends":
         return <FriendsPage onPick={() => actions.open({type:"picker"})} user={user} revision={friendsRevision}
           onChanged={() => {
@@ -378,7 +385,8 @@ export function ConnectedApp() {
         <div className="fx-top-actions">
           <Link to="/app/explore" className="fx-icon-button fx-mobile-explore" aria-label="Explore films and TV" aria-current={desktopPage === 'explore' ? 'page' : undefined}><Compass size={21}/></Link>
           {!authPage && <button ref={searchToggle} type="button" className="fx-icon-button fx-mobile-search-toggle" aria-label={mobileSearchOpen ? 'Close search' : 'Search films, shows and people'} aria-expanded={mobileSearchOpen} aria-controls="fx-header-search" onClick={() => setMobileSearchOpen(open => !open)}><Search size={21} aria-hidden="true"/></button>}
-          <button className="fx-button fx-header-log" aria-label="Log a watch" onClick={() => navigate("/app/search")}>
+          <button type="button" className="fx-button fx-header-log" aria-label="Log a watch" aria-haspopup="dialog"
+            onClick={chooseWatch}>
             <Plus size={17} aria-hidden="true"/><span>Log a watch</span>
           </button>
           <NotificationBell key={user.id} first={inbox} current={route.page === "notifications"} expanded={notificationsOpen} onOpen={wideNotifications ? () => setNotificationOwner(user.id) : undefined}/>
@@ -439,6 +447,10 @@ export function ConnectedApp() {
           film={action.film}
           onClose={() => setAction(null)}
         />
+      )}
+      {action?.type === "choose-watch" && user && (
+        <WatchFilmSearch key={user.id} watchlist={library.data ?? []}
+          onSelect={film => setAction({ type: "log", film })} onClose={() => setAction(null)} />
       )}
       {action?.type === "log" && user && (
         <WatchLog

@@ -49,6 +49,7 @@
   white-space: nowrap; font-size: .875rem; border-radius: 9px;
 }
 .flixie-web .fx-member-top .fx-mobile-explore { display: none; }
+.flixie-web .fx-diary-heading .fx-diary-log { display: none; }
 .flixie-web .fx-mobile-account-tools { display: flex; justify-content: flex-end; margin-top: 28px; }
 .flixie-web .fx-app-layout .site-footer-inner { padding-block: 32px; }
 .flixie-web .fx-app-layout .site-footer-main { gap: 24px; }
@@ -74,6 +75,7 @@
     padding: max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));
   }
   .flixie-web .fx-member-top .fx-main-links, .flixie-web .fx-member-top .fx-header-log { display: none; }
+  .flixie-web .fx-diary-heading .fx-diary-log { display: inline-flex; }
   .flixie-web .fx-member-top .fx-top-actions { gap: 2px; }
   .flixie-web .fx-top.fx-member-top .fx-mobile-explore { display: inline-flex; min-width: 44px; min-height: 44px; }
   .flixie-web .fx-member-top .fx-wordmark img { width: 82px; height: auto; }

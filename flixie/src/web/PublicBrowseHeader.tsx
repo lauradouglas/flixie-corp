@@ -24,9 +24,9 @@ export default function PublicBrowseHeader({returnTo='/films',query,onQueryChang
     {href:'/films',label:'Films & TV',active:!authPage&&cataloguePage},
     {href:'/picks',label:'Flixie Picks',active:!authPage&&picksPage},
   ];
-  const [searchOpen,setSearchOpen]=useState(returnTo.startsWith('/app/search'));
+  const [searchOpen,setSearchOpen]=useState(false);
   const input=useRef<HTMLInputElement>(null),searchToggle=useRef<HTMLButtonElement>(null),menu=useRef<HTMLDetailsElement>(null);
-  useEffect(()=>{setSearchOpen(returnTo.startsWith('/app/search'));if(menu.current)menu.current.open=false;},[returnTo]);
+  useEffect(()=>{setSearchOpen(false);if(menu.current)menu.current.open=false;},[returnTo]);
   useEffect(()=>{if(searchOpen)input.current?.focus();},[searchOpen]);
   return <header className="fx-top fx-public-top" data-auth-page={Boolean(authPage)} onClickCapture={event=>{
     const link=(event.target as Element).closest('a');
