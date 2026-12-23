@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState, type CSSProperties } from 'rea
 import { SessionContext } from '../web/auth';
 import { posterGrid } from './posterGrid';
 import { usePublishedPicks } from './publishedPicks';
-import { ArrowLeft, ArrowRight, ChevronDown, Star } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Star } from 'lucide-react';
 import { Poster as PosterFallback } from '../web/components';
 import { PickActionsProvider, PickCollectionEntry, PickFilmActions } from './PickFilmActions';
 import Footer from '../components/Footer';
@@ -68,6 +68,26 @@ function Metadata({ pick }: { pick: FlixiePick }) {
     </div>
   );
 }
+export function PickCover({pick, eager = false}: {pick: FlixiePick; eager?: boolean}) {
+  const covers = pickCoverFilms(pick);
+  if (!covers.length) return null;
+  return <div className="fx-pick-card-art" aria-label="A selection of titles in this pick">
+    {covers.map(film => <Poster key={film.id} film={film} eager={eager}/>)}
+  </div>;
+}
+
+function GuidePreview({pick}: {pick: FlixiePick}) {
+  return <article className="fx-pick-card">
+    <a className="fx-guide-link" href={pickPath(pick)} aria-label={pick.title}>
+      <PickCover pick={pick}/>
+      <div className="fx-pick-card-copy">
+        <h3>{pick.title}<ArrowUpRight size={19} aria-hidden="true"/></h3>
+        <Metadata pick={pick}/>
+      </div>
+    </a>
+  </article>;
+}
+
 export function PickCard({
   pick,
   eager = false,
@@ -77,16 +97,7 @@ export function PickCard({
 }) {
   return (
     <article className="fx-pick-card">
-      {pickCoverFilms(pick).length > 0 && (
-        <div
-          className="fx-pick-card-art"
-          aria-label="A selection of titles in this pick"
-        >
-          {pickCoverFilms(pick).map((film) => (
-            <Poster key={film.id} film={film} eager={eager} />
-          ))}
-        </div>
-      )}
+      <PickCover pick={pick} eager={eager}/>
       <div className="fx-pick-card-copy">
         <h2>
           <a href={pickPath(pick)}>{pick.title}</a>
@@ -126,8 +137,10 @@ export function PicksHomeCarousel({ items = flixiePicks, limit = 5 }: { items?: 
   function move(direction: number) {
     const node = rail.current;
     if (!node) return;
-    const card = node.firstElementChild as HTMLElement | null;
-    node.scrollBy({ left: direction * ((card?.offsetWidth ?? node.clientWidth) + 20),
+    const first = node.children[0], second = node.children[1];
+    if (!first || !second) return;
+    const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
+    node.scrollBy({ left: direction * step,
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   if (!picks.length) return null;
@@ -136,14 +149,13 @@ export function PicksHomeCarousel({ items = flixiePicks, limit = 5 }: { items?: 
       <h2 id="flixie-picks-heading">Flixie Picks</h2>
       <a href={picksPath}>See more <ArrowRight size={17} aria-hidden="true" /></a>
     </div>
-    <p className="fx-picks-home-intro">Cinema releases and film guides for your next film night.</p>
     {picks.length > 1 && <div className="fx-picks-carousel-controls" aria-label="Browse Flixie Picks">
       <button type="button" className="fx-icon-button" aria-label="Previous Flixie Picks" disabled={edges.start} onClick={() => move(-1)}><ArrowLeft size={20}/></button>
       <button type="button" className="fx-icon-button" aria-label="Next Flixie Picks" disabled={edges.end} onClick={() => move(1)}><ArrowRight size={20}/></button>
     </div>}
     <div className="fx-picks-carousel" ref={rail} role="region" aria-label="Latest Flixie Picks" tabIndex={0}
       onKeyDown={event => { if (event.target === event.currentTarget && ['ArrowLeft','ArrowRight'].includes(event.key)) {event.preventDefault();move(event.key === 'ArrowRight' ? 1 : -1);} }}>
-      {picks.map((pick) => <PickCard key={pick.slug} pick={pick}/>)}
+      {picks.map((pick) => <GuidePreview key={pick.slug} pick={pick}/>)}
     </div>
   </section>;
 }

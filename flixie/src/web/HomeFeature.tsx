@@ -1,0 +1,100 @@
+import { useState } from 'react';
+import { ArrowRight, BookmarkCheck, Check, Clock3, MapPin, Tv } from 'lucide-react';
+import { useSession } from './auth';
+import { AvatarLink, FilmMeta, Link, Poster } from './components';
+import { useLoad } from './hooks';
+import type { Film, Plan } from './models';
+import type { PageActions } from './pages';
+import { titlePath } from './routing';
+import { backdropPath, TitleArtwork } from './TitlePresentation';
+import { planFilm, planPlace, planSchedule, planStatus } from './watchPlanPresentation';
+import './home-feature.css';
+
+// Compact library and invitation responses can omit landscape art.
+// Fetch only the featured title. Its actions stay usable during this read.
+function useFeaturedFilm(film: Film) {
+  const { api } = useSession();
+  const path = backdropPath(film);
+  const detail = useLoad(`feature:${film.kind}:${film.id}:${path}`, async signal =>
+    path ? null : api.title(film.id, film.kind, signal));
+  return detail.data?.id === film.id ? detail.data : film;
+}
+
+function FeatureArt({film}: {film: Film}) {
+  return <div className="fx-feature-art" aria-hidden="true">
+    <TitleArtwork film={film}/>
+    <Poster film={film}/>
+  </div>;
+}
+
+function TicketDate({plan}: {plan: Plan}) {
+  const date = new Date(plan.date);
+  const when = planSchedule(plan);
+  const part = (format: Intl.DateTimeFormatOptions) =>
+    date.toLocaleDateString('en-GB', {...format, timeZone: plan.dateOnly ? 'UTC' : undefined});
+  const now = new Date();
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const day = plan.dateOnly ? new Date(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate()) : date;
+  const relative = day.toDateString() === now.toDateString() ? 'Today'
+    : day.toDateString() === tomorrow.toDateString() ? 'Tomorrow' : part({year:'numeric'});
+  return <time className="fx-ticket-date" dateTime={when.dateTime} aria-label={`${when.date}, ${when.time}`}>
+    <span>{part({weekday:'short'})}</span>
+    <strong>{part({day:'numeric'})}</strong>
+    <span>{part({month:'short'})}</span>
+    <small>{relative}</small>
+  </time>;
+}
+
+export function PlanTicket({plan, owner, onOpen, home = false}: {
+  plan: Plan; owner: string; onOpen: () => void; home?: boolean;
+}) {
+  // Only scheduled plans with a selected film can be featured.
+  const film = useFeaturedFilm(planFilm(plan)!);
+  const guests = plan.people.filter(person => person.response !== 'declined');
+  const names = guests.slice(0, 3).map(person => person.id === owner ? 'You' : person.firstName || person.username);
+  const status = planStatus(plan);
+  const Heading = home ? 'h2' : 'h3';
+  return <article className="fx-night-feature fx-plan-overview fx-plan-featured" aria-label="Your next Watch Plan">
+    <div className="fx-night-body">
+      <FeatureArt film={film}/>
+      <div className="fx-night-copy">
+        <Heading>{film.title}</Heading>
+        <p className="fx-night-fact"><MapPin size={16} aria-hidden="true"/>{planPlace(plan)}{!plan.dateOnly && ` · ${planSchedule(plan).time}`}</p>
+        <div className="fx-night-guests">
+          <div>{guests.slice(0,4).map(person => <AvatarLink key={person.id} person={person} small />)}</div>
+          <span>{new Intl.ListFormat('en-GB').format(names)}{guests.length > 3 && ` +${guests.length - 3}`}</span>
+        </div>
+        <div className="fx-night-actions">
+          <button className="fx-button" onClick={onOpen}>{home ? 'View Watch Plan' : 'View plan'}<ArrowRight size={16} aria-hidden="true"/></button>
+          <span>{status.tone === 'confirmed' ? <Check size={16}/> : <Clock3 size={15}/>}{status.label}</span>
+        </div>
+      </div>
+    </div>
+    <TicketDate plan={plan}/>
+  </article>;
+}
+
+export function SavedSpotlight({films, actions}: {films: Film[]; actions: PageActions}) {
+  const [selection, select] = useState<number>();
+  const film = useFeaturedFilm(films.find(item => item.id === selection) ?? films[0]);
+  return <section className="fx-night-feature fx-soon" aria-label="From your watchlist">
+    <div className="fx-night-body">
+      <FeatureArt film={film}/>
+      <div className="fx-night-copy">
+        <div aria-live="polite">
+          <h2><Link to={titlePath(film.id)}>{film.title}</Link></h2>
+          <div className="fx-night-fact"><FilmMeta film={film}/><span><BookmarkCheck size={16} aria-hidden="true"/>In your watchlist</span></div>
+          {film.overview && <p className="fx-night-synopsis">{film.overview}</p>}
+        </div>
+        <div className="fx-night-actions">
+          <button className="fx-button" onClick={() => actions.open({type:'options',film})}><Tv size={17}/>Watch options</button>
+          <button className="fx-button" onClick={() => actions.open({type:'log',film})}><Check size={17}/>Log watch</button>
+        </div>
+      </div>
+      {films.length > 1 && <div className="fx-night-choices" role="group" aria-label="Feature a saved film">
+        {films.map(item => <button key={item.id} aria-label={`Feature ${item.title}`}
+          aria-pressed={item.id === film.id} onClick={() => select(item.id)}><Poster film={item}/></button>)}
+      </div>}
+    </div>
+  </section>;
+}

@@ -27,6 +27,13 @@ const long=params.has('long');
 const me=account({id:'fictional-alex',externalId:'fictional-alex-uid',username:'fictional_alex',firstName:long?'Alexandra-Catherine':'Alex',completedSetup:true,country:{abbreviation:'GB'},profileBadges:['OG_USER','FRAME:OG_USER']},'fictional-alex-uid');
 const people=[{id:'fictional-maya',username:long?'maya_loves_long_films':'maya_cinema',firstName:'Maya',avatar:{},profileBadges:['VERIFIED','FRAME:VERIFIED']},{id:'fictional-robin',username:'robin_film_club',firstName:'Robin',avatar:{},profileBadges:['OG_USER','FRAME:OG_USER']}];
 const movies=catalogue.titles.filter(f=>f.kind==='movie').slice(0,18).map(f=>film(f));
+if(params.has('artwork')){
+ const index=movies.findIndex(movie=>movie.id===157336);
+ if(index>=0){
+   const [feature]=movies.splice(index,1);
+   movies.unshift(film({...feature.raw,backdropPath:'/rAiYTfKGqDCRIIqo664sY9XZIvQ.jpg'}));
+ }
+}
 const shows=catalogue.titles.filter(f=>f.kind==='show').map(f=>film(f,'show'));
 const titles=[...movies,...shows];
 // Only this explicit fictional scenario substitutes catalogue dates.
@@ -52,7 +59,7 @@ const apiData={
  save:(_,item,enabled)=>{fixtureSaved=enabled?[...fixtureSaved.filter(saved=>saved.kind!==item.kind||saved.id!==item.id),item]:fixtureSaved.filter(saved=>saved.kind!==item.kind||saved.id!==item.id);window.responsiveFixture.mutations++;},
  diary:()=>empty?[]:params.has('stacked')?stackedDiary:diary,
  continued:()=>shows.map(f=>({showId:f.id,title:f.title,posterPath:f.posterPath,watched:3,total:12,last:{season:1,episode:3,title:'The third episode'}})),
- showProgress:()=>({seasons:season(1)}),friends:()=>activities,plans:()=>plans,watchPlan:(_,id)=>plans.find(p=>p.id===id),
+ showProgress:()=>({seasons:season(1)}),friends:()=>activities,plans:()=>empty||params.has('noPlan')?[]:plans,watchPlan:(_,id)=>plans.find(p=>p.id===id),
  profileFriends:()=>people,friendRequests:()=>[{id:'fictional-request',from:people[1],to:me,status:'PENDING',createdAt:dates(-1)}],searchPeople:()=>people,
  pickerGroups:()=>[{id:'fictional-film-club',name:'The Friday Night Film Club',members:[me,...people]}],
  savedProviders:()=>providers.map(p=>({id:p.id,name:p.providerName})),providerChoices:()=>providers,
@@ -75,10 +82,17 @@ const apiData={
 window.responsiveFixture={missing:[],calls:[],mutations:0};
 const api=new Proxy({}, {get:(_,key)=>async(...args)=>{window.responsiveFixture.calls.push(String(key));if(apiData[key])return apiData[key](...args);window.responsiveFixture.missing.push(String(key));throw Error('Missing local fixture method: '+String(key));}});
 window.responsiveSession={api,user:guest?null:me,identity:guest?null:{uid:me.externalId},loading:false,error:'',local:false,signIn:async()=>{},join:async()=>{},provider:async()=>{},signOut:async()=>{},reset:async()=>{},reloadProfile:async()=>{}};
+// Exercise inter-guide spacing even with a single published post in the local snapshot.
+const fixturePicks = params.has('guides') && published.posts.length === 1
+  ? [published.posts[0], ...['Four films to watch with friends','A quiet night in','One more twist','Films for a Sunday afternoon'].map((name,i) => {
+      const post=published.posts[0];
+      const films=movies.slice(i*4,i*4+4).map(item=>({id:String(item.id),title:item.title,posterPath:item.posterPath,mediaId:item.id,mediaKind:'movie'}));
+      return {...post,title:name,slug:'fictional-guide-'+i,films,coverFilmIds:films.map(f=>f.id),mediaCount:films.length};
+    })] : published.posts;
 window.fetch=async(url,options={})=>{
  if(options.method&&!['GET','HEAD'].includes(options.method))throw Error('Account writes are disabled in this local fixture.');
  const path=new URL(String(url),location.origin).pathname;
- if(path==='/picks')return Response.json({items:published.posts,hasMore:false,page:1});
+ if(path==='/picks')return Response.json({items:fixturePicks,hasMore:false,page:1});
  if(path.startsWith('/picks/')){const post=published.posts.find(p=>p.slug===decodeURIComponent(path.slice(7)));return post?Response.json(post):new Response('{}',{status:404});}
  throw Error('Live network fetch is disabled in this local fixture: '+path);
 };
@@ -93,8 +107,9 @@ await build({stdin:{contents:entry,resolveDir:process.cwd(),loader:'tsx'},bundle
  plugin.onLoad({filter:/.*/,namespace:'no-analytics'},()=>({loader:'js',contents:`export default {init(){},opt_in_capturing(){},opt_out_capturing(){},capture(){}};`}));
  plugin.onResolve({filter:/\/flixie-picks\.json$/},()=>({path:resolve('.generated/published-picks.json')}));
 }}]});
-const baseCss=(await readdir('dist/assets')).find(name=>/^index-.*\.css$/.test(name));
-await writeFile(resolve(directory,'base.css'),await readFile(resolve('dist/assets',baseCss)));
+const assets = resolve(process.env.FLIXIE_FIXTURE_DIST ?? 'dist','assets');
+const baseCss=(await readdir(assets)).find(name=>/^index-.*\.css$/.test(name));
+await writeFile(resolve(directory,'base.css'),await readFile(resolve(assets,baseCss)));
 await writeFile(resolve(directory,'index.html'),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Flixie local responsive review</title><link rel="stylesheet" href="/__responsive_fixture/base.css"><link rel="stylesheet" href="/__responsive_fixture/fixture.css"><style>body{margin:0;background:var(--fx-bg)}</style></head><body><div id="root"></div><script type="module" src="/__responsive_fixture/fixture.js"></script></body></html>');
 if(process.argv.includes('--build-only'))process.exit(0);
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.ttf':'font/ttf'};

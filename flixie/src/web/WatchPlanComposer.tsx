@@ -1,3 +1,4 @@
+import PickProgress from './PickProgress';
 import { Loading } from "./Loading";
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, CalendarPlus, Send } from 'lucide-react';
@@ -9,8 +10,8 @@ import { createPlanInput, localCalendarDay, WatchPlanSubmission, type PickPlanCo
 import { WatchPlanPreview } from './WatchPlans';
 import './watch-plan-composer.css';
 
-export default function WatchPlanComposer({ film, context, onBack, onClose, onSaved, onViewPlans }: {
-  film: Film; context: PickPlanContext; onBack: () => void; onClose: () => void; onSaved: () => void; onViewPlans: () => void;
+export default function WatchPlanComposer({ film, context, fromTitle = false, onBack, onClose, onSaved, onViewPlans }: {
+  fromTitle?: boolean; film: Film; context: PickPlanContext; onBack: () => void; onClose: () => void; onSaved: () => void; onViewPlans: () => void;
 }) {
   const { api, user } = useSession();
   const owner = useRef({uid:user!.externalId,id:user!.id}), active = useRef(true), attempt = useRef(new WatchPlanSubmission()), draftId = useRef(crypto.randomUUID());
@@ -36,7 +37,8 @@ export default function WatchPlanComposer({ film, context, onBack, onClose, onSa
   if(saved)return <WatchPlanPreview plan={saved} created onClose={onClose} onViewPlans={onViewPlans}/>;
   return <Sheet title="Make it a film night" presentation="modal" className="fx-plan-compose" dismissible={!busy} onClose={onClose}>
     <div className="fx-plan-compose-body">
-      <div className="fx-plan-compose-film"><Poster film={film}/><div><h3>{film.title}</h3><FilmMeta film={film}/><p>Make a plan from your pick. Add people, then choose the details together.</p></div></div>
+      {!fromTitle && <PickProgress current={3}/>}
+      <div className="fx-plan-compose-film"><Poster film={film}/><div><h3>{film.title}</h3><FilmMeta film={film}/><p>Add people, then choose the details together.</p></div></div>
       <form id="fx-plan-compose-form" onSubmit={e=>void save(e)}>
         <fieldset disabled={busy||uncertain}>
           <legend>Who’s coming?</legend>
@@ -66,7 +68,7 @@ export default function WatchPlanComposer({ film, context, onBack, onClose, onSa
       {busy&&<p role="status">Creating your plan{invitees.length?' and sending invitations':''}…</p>}
     </div>
     <footer className="fx-plan-compose-footer"><p>{invitees.length?`${invitees.length} ${invitees.length===1?'friend will':'friends will'} receive an invitation. They can join or decline in Flixie.`:audience==='solo'?'This plan is just for you.':'Choose friends or a group to invite.'}</p><div>
-      {uncertain?<button type="button" className="fx-button" disabled={busy} onClick={onViewPlans}>Check Watch Plans</button>:<button type="button" className="fx-button" disabled={busy} onClick={onBack}><ArrowLeft size={17} aria-hidden="true"/>Back to picks</button>}
+      {uncertain?<button type="button" className="fx-button" disabled={busy} onClick={onViewPlans}>Check Watch Plans</button>:<button type="button" className="fx-button" disabled={busy} onClick={onBack}><ArrowLeft size={17} aria-hidden="true"/>{fromTitle ? 'Back to film' : 'Back to picks'}</button>}
       <button type="submit" form="fx-plan-compose-form" className="fx-button fx-primary" disabled={busy||(!uncertain&&(directoryLoading||!!directoryError||unavailable||(audience==='group'&&!group)||(audience==='friends'&&!friendIds.length)))}>{invitees.length?<Send size={17} aria-hidden="true"/>:<CalendarPlus size={17} aria-hidden="true"/>}{busy?'Creating…':uncertain?'Retry same plan':audience!=='solo'?'Create plan & invite':'Create my plan'}</button>
     </div></footer>
   </Sheet>;

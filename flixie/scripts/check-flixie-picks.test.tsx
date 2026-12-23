@@ -18,10 +18,19 @@ test('the public Picks page and homepage teaser expose the real rewatch post wit
     assert(document.querySelector(`a[href="${pickPath(pick)}"]`));
     assert.equal(document.querySelectorAll('.fx-pick-card-art img').length,4);
     assert.equal(new Set([...document.querySelectorAll<HTMLImageElement>('.fx-pick-card-art img')].map(image=>image.src)).size,4);
-    assert(document.querySelector('.fx-pick-card-copy')?.textContent?.includes('Read the picks'));
+    if (document.querySelector('.fx-picks-home')) {
+      const link = document.querySelector('.fx-guide-link')!;
+      assert.equal(link.getAttribute('href'), pickPath(pick));
+      assert.equal(link.querySelector('h3')?.textContent, pick.title);
+      assert(link.querySelector('.fx-pick-card-art') && link.querySelector('.fx-pick-meta'));
+    } else assert(document.querySelector('.fx-pick-card-copy')?.textContent?.includes('Read the picks'));
   }
   for(const film of pick.films)await access('public'+pickPosterPath(film));
   assert.equal(pickCoverFilms(pick).length,4);
+  const first = pick.films[2].id;
+  const repaired = pickCoverFilms({...pick, coverFilmIds:[first,first,'missing']});
+  assert.equal(repaired[0].id,first);
+  assert.equal(new Set(repaired.map(film => film.id)).size,4);
 });
 
 test('the complete article has eight real film destinations, approved paragraphs and primary-source references',()=>{

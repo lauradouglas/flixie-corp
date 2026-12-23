@@ -11,6 +11,11 @@ export const appNavigation = [
   { page:'plans', href:'/app/plans', Icon:CalendarDays, label:'Watch Plans', mobileLabel:'Plans' },
   { page:'profile', href:'/app/profile', Icon:UserRound, label:'You', mobileLabel:'You' },
 ] as const;
+export const desktopNavigation = [
+  appNavigation[0],
+  { page:'explore', href:'/app/explore', label:'Explore' },
+  ...appNavigation.filter(item => item.page !== 'home' && item.page !== 'profile'),
+];
 export function activeNavigation(route:WebRoute,ownerId:string) {
   if(route.page==='user-profile') return route.id===ownerId?'profile':'friends';
   if(['title','person','search'].includes(route.page)) return 'home';

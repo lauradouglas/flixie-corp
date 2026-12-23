@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpDown, Check, History, Image, LockKeyhole, Pencil, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpDown, BadgeCheck, Check, Crown, Heart, Popcorn, Rocket, Shuffle, Image, LockKeyhole, Pencil, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { useSession } from './auth';
 import { Avatar, Empty, ErrorState, Link, Loading, Poster, Sheet } from './components';
 import { errorMessage, useLoad } from './hooks';
@@ -60,7 +60,19 @@ function ProfileFeed({id,reviews}:{id:string;reviews:boolean}) {
   const items=[...new Map([...(first.data?.items??[]),...extra].map(post=>[`${post.type}:${post.id}`,post])).values()];
   return <section className="fx-profile-section" aria-label={reviews?'Reviews':'Activity'}>{items.length?items.map(post=><ProfilePostRow key={`${post.type}:${post.id}`} post={post} reviews={reviews}/>):<Empty title={reviews?'No reviews yet':'No activity yet'}>{reviews?'Written film and TV reviews will appear here.':'Films and TV added, watched and rated will appear here.'}</Empty>}{error&&<p role="alert" className="fx-form-error">{error}</p>}{cursor&&<button className="fx-button" disabled={busy} onClick={()=>void more()}>{busy?'Loading…':error?'Try loading more again':reviews?'More reviews':'More activity'}<ArrowRight size={16}/></button>}</section>;
 }
-export default function UserProfilePage({id='me',revision}:{id?:string;revision:number}) {
+const badgeIcons = {FOUNDER:Crown, OG_USER:Popcorn, VERIFIED:BadgeCheck, EARLY_ADOPTER:Rocket, FOUNDING_FILM_FRIEND:Heart};
+
+function ProfileBadges({profile, select}: {profile: UserProfile; select: (key: string) => void}) {
+  const badges = Object.entries(badgeIcons).filter(([key]) => profile.profileBadges.includes(key));
+  if (!badges.length) return null;
+  return <div className="fx-profile-badges" role="group" aria-label="Profile badges">
+    {badges.map(([key, Icon]) => <button key={key} data-badge={key} onClick={() => select(key)}>
+      <Icon size={16} aria-hidden="true"/>{badgeLabels[key]}
+    </button>)}
+  </div>;
+}
+
+export default function UserProfilePage({id='me',revision,onPick}:{id?:string;revision:number;onPick?:(id:string)=>void}) {
   const {api,user}=useSession();
   const result=useLoad(`user-profile:${user!.id}:${id}:${revision}`,signal=>api.userProfile(id,signal));
   const [tab,setTab]=useState<'library'|'activity'|'reviews'>('library'),[editor,setEditor]=useState<'profile'|'avatar'|'border'|null>(null),[badge,setBadge]=useState('');
@@ -80,12 +92,35 @@ export default function UserProfilePage({id='me',revision}:{id?:string;revision:
   function closeEditor(){setEditor(null);result.retry();}
   return <div className="fx-user-profile">
     {!self&&<Link className="fx-text-button fx-profile-back" to="/app/friends"><ArrowLeft size={16}/>Your friends</Link>}
-    <header className="fx-profile-header"><div className="fx-profile-identity"><Avatar large person={profile}/><div><h1>{profile.firstName||profile.username}</h1><p className="fx-muted">@{profile.username}</p><p className="fx-small fx-muted">{profile.createdAt?`Member since ${new Date(profile.createdAt).toLocaleDateString('en-GB',{month:'short',year:'numeric'})}`:''}</p></div></div>
-      {self?<div className="fx-profile-actions"><button className="fx-button" onClick={()=>setEditor('profile')}><Pencil size={16}/>Edit profile</button><button className="fx-button" onClick={()=>setEditor('avatar')}><Image size={16}/>Change avatar</button><button className="fx-text-button" onClick={()=>setEditor('border')}><ShieldCheck size={16}/>Avatar border</button></div>:<p className="fx-profile-relationship">{profile.relationship==='friend'?<><Check size={16}/>Friends</>:<><Users size={16}/>Community member</>}</p>}
+    <header className="fx-profile-header">
+      <div className="fx-profile-identity">
+        <Avatar large person={profile}/>
+        <div>
+          <h1>{profile.firstName || profile.username}</h1>
+          <p className="fx-muted">@{profile.username}
+            {profile.createdAt && ` · Member since ${new Date(profile.createdAt).toLocaleDateString('en-GB',{month:'short',year:'numeric'})}`}
+          </p>
+          <ProfileBadges profile={profile} select={setBadge}/>
+        </div>
+      </div>
+      <div className="fx-profile-actions">
+        {self ? <>
+          <button className="fx-button" onClick={()=>setEditor('profile')}><Pencil size={16}/>Edit profile</button>
+          <button className="fx-button" onClick={()=>setEditor('avatar')}><Image size={16}/>Change avatar</button>
+          <button className="fx-button" onClick={()=>setEditor('border')}><ShieldCheck size={16}/>Avatar border</button>
+        </> : profile.relationship === 'friend' ? <>
+          <span className="fx-profile-relationship"><Check size={16}/>Friends</span>
+          {onPick && <button className="fx-button fx-primary" onClick={() => onPick(profile.id)}><Shuffle size={17}/>Pick for us tonight</button>}
+        </> : <span className="fx-profile-relationship"><Users size={16}/>Community member</span>}
+      </div>
     </header>
-    {self && <Link to="/app/watchlist?view=watched" className="fx-profile-history"><History size={22} aria-hidden="true"/><span><strong>Watch history</strong><small>{profile.stats ? `${profile.stats.films} ${profile.stats.films === 1 ? 'film' : 'films'} · ${profile.stats.shows} ${profile.stats.shows === 1 ? 'show' : 'shows'}` : 'Your watched films and shows'}</small></span><ArrowRight size={20} aria-hidden="true"/></Link>}
-    <div className="fx-profile-badges">{profile.profileBadges.filter(key=>badgeLabels[key]&&key!=='BORDER_CHRISTMAS_LIGHTS').map(key=><button type="button" key={key} onClick={()=>setBadge(key)}>{badgeLabels[key]}</button>)}</div>
-    {profile.bio&&<p className="fx-profile-bio">{profile.bio}</p>}
+    <div className="fx-profile-intro">
+      {profile.bio && <p className="fx-profile-bio">{profile.bio}</p>}
+      {self && <Link to="/app/watchlist?view=watched" className="fx-profile-history">
+        <span><strong>Watch history</strong><small className="fx-sr-only">{profile.stats ? `${profile.stats.films} ${profile.stats.films === 1 ? 'film' : 'films'} · ${profile.stats.shows} ${profile.stats.shows === 1 ? 'show' : 'shows'}` : 'Your watched films and shows'}</small></span>
+        <ArrowRight size={17} aria-hidden="true"/>
+      </Link>}
+    </div>
     {self&&<p className="fx-profile-privacy"><LockKeyhole size={15}/>{profile.sharing?'Your reviews are shared with the community.':'Your activity and reviews are shared with friends.'} Sharing settings are managed in the app.</p>}
     {profile.stats&&<dl className="fx-profile-totals">{[[profile.stats.films,'Films watched'],[profile.stats.shows,'TV watched'],[profile.stats.watchlist,'On watchlist'],[profile.stats.ratings,'Ratings'],[profile.stats.reviews,'Reviews']].map(([count,label])=><div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>}
     <nav className="fx-profile-tabs" aria-label="Profile sections">{([['library','Favourites'],...(profile.activityVisible?[['activity','Activity']]:[]),['reviews','Reviews']] as [typeof tab,string][]).map(([key,label])=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>

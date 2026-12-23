@@ -1,0 +1,236 @@
+/* The page and signed-in navigation use the same desktop margins. */
+.flixie-web:has(.fx-member-top) {
+  --member-gutter: clamp(1rem, 4.4vw, 84px);
+  --fx-bg: light-dark(#f8f8fc, #10111b);
+  --fx-surface: light-dark(#fff, #1c1d2c);
+  --fx-lift: light-dark(#ecebf6, #27283b);
+  --fx-line: light-dark(#d9dae6, #333447);
+  --fx-type-body: .875rem;
+}
+.flixie-web .fx-visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  white-space: nowrap; clip-path: inset(50%);
+}
+.flixie-web .fx-page-column { min-width: 0; }
+.flixie-web .fx-app-layout { display: block; min-height: calc(100dvh - var(--fx-header-height,76px)); }
+.flixie-web .fx-page-column > .fx-main:not(:has(> .fx-cinematic-title)) {
+  padding: clamp(20px,2vw,36px) var(--member-gutter) 48px;
+}
+.flixie-web .fx-top.fx-member-top {
+  position: sticky; top: 0; z-index: 40; min-height: 76px;
+  padding: 0 max(var(--member-gutter), (100% - 1752px)/2);
+  border-color: #222331; gap: clamp(16px, 2vw, 36px); flex-wrap: wrap;
+}
+.flixie-web .fx-main-links {
+  display: flex; align-self: stretch; align-items: stretch;
+  gap: clamp(14px,1.6vw,30px); flex-wrap: wrap;
+}
+.flixie-web .fx-main-links a {
+  position: relative; display: flex; align-items: center; min-height: 44px;
+  color: #b7c2d0; font-size: .9375rem; font-weight: 700;
+}
+.flixie-web .fx-main-links a:is(:hover,[aria-current]) { color: white; }
+.flixie-web .fx-main-links a[aria-current]::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 3px;
+  background: #aa89ff; border-radius: 3px 3px 0 0;
+}
+.flixie-web .fx-member-top .fx-search {
+  margin-left: auto; max-width: 416px; padding: 0 12px 0 0; min-height: 44px; gap: 0;
+  background: #1c1d2c; border: 0; border-radius: 12px;
+}
+.flixie-web .fx-member-top .fx-search button { order: -1; min-width: 44px; min-height: 44px; }
+.flixie-web .fx-search kbd {
+  border: 1px solid #44455b; border-radius: 4px; padding: 2px 5px;
+  font: 500 .75rem FlixieManrope, sans-serif; white-space: nowrap;
+}
+.flixie-web .fx-member-top .fx-top-actions { margin-left: 0; gap: clamp(8px,1.4vw,24px); }
+.flixie-web .fx-member-top .fx-header-log {
+  background: #27283b; color: white; min-height: 44px; padding: 10px 16px;
+  white-space: nowrap; font-size: .875rem; border-radius: 9px;
+}
+.flixie-web .fx-member-top .fx-mobile-explore { display: none; }
+.flixie-web .fx-mobile-account-tools { display: flex; justify-content: flex-end; margin-top: 28px; }
+.flixie-web .fx-app-layout .site-footer-inner { padding-block: 32px; }
+.flixie-web .fx-app-layout .site-footer-main { gap: 24px; }
+.flixie-web .fx-app-layout:has(.fx-download-prompt) .site-footer-download { display: none; }
+.flixie-web .fx-app-layout .fx-person-bio-preview .fx-person-bio-detail { display: none; }
+.flixie-web .fx-app-layout .fx-person-biography .fx-person-bio-toggle { display: inline-flex; }
+.flixie-web .fx-app-layout .site-footer :is(.site-footer-tagline,.site-footer-copy) { display: none; }
+.flixie-web .fx-app-layout .site-footer-link { font-size: .875rem; }
+@media(max-width: 85rem) {
+  .flixie-web .fx-search kbd { display: none; }
+  .flixie-web .fx-member-top .fx-header-log span { display: none; }
+  .flixie-web .fx-member-top .fx-header-log { min-width: 44px; padding: 10px; }
+  .flixie-web .fx-member-top .fx-main-links { gap: 16px; }
+}
+@media(max-width: 75rem) {
+  .flixie-web .fx-top.fx-member-top { padding-block: 12px 0; gap: 8px 20px; }
+  .flixie-web .fx-member-top .fx-main-links { order: 3; width: 100%; gap: 0 24px; }
+  .flixie-web .fx-member-top .fx-search { flex: 1 1 0; order: initial; }
+}
+@media (max-width:680px), (max-width:960px) and (max-height:500px) {
+  .flixie-web .fx-top.fx-member-top {
+    position: relative; min-height: 64px; gap: 6px;
+    padding: max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));
+  }
+  .flixie-web .fx-member-top .fx-main-links, .flixie-web .fx-member-top .fx-header-log { display: none; }
+  .flixie-web .fx-member-top .fx-top-actions { gap: 2px; }
+  .flixie-web .fx-top.fx-member-top .fx-mobile-explore { display: inline-flex; min-width: 44px; min-height: 44px; }
+  .flixie-web .fx-member-top .fx-wordmark img { width: 82px; height: auto; }
+  .flixie-web .fx-top.fx-member-top .fx-search { order: 3; flex-basis: 100%; max-width: none; }
+}
+
+/* Explore and saved titles */
+.flixie-web .fx-app-layout .fx-discovery-save { inset: auto 7px 7px auto; color: white; background: #11131f; border: 0; }
+.flixie-web .fx-app-layout .fx-discovery-save[aria-pressed=true] { color: #ffc857; }
+.flixie-web .fx-app-layout .fx-person-known-grid > div { min-width: 0; overflow-wrap: anywhere; }
+.flixie-web .fx-app-layout .fx-person-section { scroll-margin-top: calc(var(--fx-header-height,76px) + 16px); }
+.flixie-web .fx-app-layout :is(.fx-explore-header,.fx-library-heading,.fx-profile-intro) {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 12px; margin-bottom: 22px;
+}
+.flixie-web .fx-library-heading .fx-library-switch { margin: 0; }
+.flixie-web .fx-explore-header > div { max-width: min(100%,23rem); min-width: 0; }
+.flixie-web .fx-explore-header .fx-discovery-country { margin: 0; flex-wrap: wrap; }
+.flixie-web .fx-explore-header .fx-discovery-country select { flex: 1 1 10rem; background: var(--fx-lift); border-radius: 9px; }
+.flixie-web .fx-explore-header .fx-discovery-country-status { margin: 6px 0 0; min-block-size: 0; font-size: .8125rem; }
+.flixie-web .fx-explore-links {
+  display: flex; flex-wrap: wrap; gap: 6px 28px; border-bottom: 1px solid var(--fx-line);
+  margin: 0 0 28px; color: var(--fx-muted); font-weight: 700;
+}
+.flixie-web .fx-explore-links a { padding: 12px 0; min-height: 44px; }
+.flixie-web .fx-explore-links a:hover { color: var(--fx-ink); box-shadow: 0 2px var(--fx-purple); }
+.flixie-web .fx-main .fx-explore-guide {
+  display: grid; align-items: center; gap: 28px; grid-template-columns: 1fr minmax(0,45%);
+  background: var(--fx-surface); padding: clamp(22px,2.4vw,40px); border-radius: 16px;
+}
+.flixie-web .fx-explore-guide .fx-pick-card-art { grid-template-columns: repeat(4,minmax(0,1fr)); padding: 0; background: none; }
+.flixie-web .fx-explore-guide .fx-pick-poster { aspect-ratio: 2/3; object-fit: contain; }
+.flixie-web .fx-explore-guide .fx-button { color: var(--fx-bg); background: var(--fx-ink); }
+.flixie-web .fx-explore-guide p { color: var(--fx-muted); line-height: 1.6; margin: 14px 0 20px; max-width: 52ch; font-size: 1rem; }
+.flixie-web .fx-explore-guide h2 { font-size: clamp(1.5rem,2vw,2rem); }
+.flixie-web .fx-app-layout :is(.fx-watchlist-page, .fx-plans-page, .fx-person-page, .fx-user-profile) { max-width: none; }
+.flixie-web .fx-app-layout :is(.fx-watchlist-page .fx-collection,.fx-search-results) {
+  grid-template-columns: repeat(auto-fill,minmax(min(100%,11rem),1fr)); gap: 30px 20px;
+}
+.flixie-web .fx-app-layout .fx-watchlist-toolbar > .fx-watchlist-search { margin-right: auto; flex: 1 1 21rem; max-width: 32rem; }
+.flixie-web .fx-app-layout .fx-watchlist-toolbar > label:not(.fx-watchlist-search) { flex: 0 1 13rem; }
+.flixie-web .fx-app-layout :is(.fx-search-results, .fx-person-known-grid) { max-width: none; }
+.flixie-web .fx-app-layout :is(.fx-profile-posters, .fx-person-known-grid, .fx-plan-ideas .fx-film-shelf) {
+  display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,12rem),1fr)); gap: 24px 18px;
+}
+@media(min-width:80rem) {
+  .flixie-web .fx-app-layout :is(.fx-profile-posters, .fx-person-known-grid, .fx-plan-ideas .fx-film-shelf) { grid-template-columns: repeat(6,minmax(0,1fr)); }
+}
+@media(max-width:48rem) {
+  .flixie-web .fx-main .fx-explore-guide { grid-template-columns: minmax(0,1fr); gap: 18px; }
+  .flixie-web .fx-explore-guide .fx-pick-card-art { grid-row: 1; gap: 8px; }
+  .flixie-web .fx-app-layout :is(.fx-profile-posters,.fx-person-known-grid,.fx-plan-ideas .fx-film-shelf,.fx-watchlist-page .fx-collection,.fx-search-results) {
+    grid-template-columns: repeat(auto-fill,minmax(min(100%,8rem),1fr)); gap: 22px 14px;
+  }
+  .flixie-web .fx-app-layout .fx-watchlist-toolbar > label:not(.fx-watchlist-search) { flex: 1 1 9rem; }
+}
+
+/* A compact calendar beside the list opens the same full diary day view. */
+.flixie-web .fx-app-layout :is(.fx-diary-heading,.fx-diary,.fx-friends-page) { max-width: 78rem; margin-inline: auto; }
+.flixie-web .fx-diary-overview > .fx-diary-calendar { display: none; }
+.flixie-web .fx-friends-columns { display: grid; gap: 30px; }
+.flixie-web .fx-friends-columns > * { min-width: 0; }
+.flixie-web .fx-friends-feed .fx-activity { align-items: center; padding-block: 22px; gap: 16px; }
+.flixie-web .fx-friends-feed .fx-activity-poster, .flixie-web .fx-friends-feed .fx-activity-poster .fx-poster { width: 60px; height: 90px; }
+.flixie-web .fx-friend-filters {
+  display: flex; max-width: 100%; overflow-x: auto; width: fit-content;
+  gap: 6px; padding: 4px; margin: 18px 0; background: var(--fx-surface); border-radius: 10px;
+}
+.flixie-web .fx-friend-filters button {
+  min-height: 44px; white-space: nowrap; padding: 8px 16px; font-size: .875rem; font-weight: 700;
+  border: 0; background: transparent; color: var(--fx-muted); border-radius: 7px;
+}
+.flixie-web .fx-friend-filters [aria-pressed=true] { color: var(--fx-ink); background: var(--fx-lift); }
+.flixie-web .fx-plan-next { display: grid; gap: 28px; margin-bottom: 36px; }
+.flixie-web .fx-plan-next > * { min-width: 0; }
+.flixie-web .fx-plan-company h2 { margin-bottom: 16px; }
+.flixie-web .fx-plan-company > div { display: flex; gap: 12px; padding-block: 12px; align-items: center; overflow-wrap: anywhere; }
+.flixie-web .fx-plan-company > div + div { border-top: 1px solid var(--fx-line); }
+.flixie-web .fx-plan-company small { color: var(--fx-muted); }
+.flixie-web .fx-plan-ideas { margin-top: 36px; }
+@media(min-width:64rem) {
+  .flixie-web .fx-diary-overview {
+    display: grid; align-items: start; grid-template-columns: minmax(0, 1.5fr) minmax(25rem, 1fr); gap: 4vw;
+  }
+  .flixie-web .fx-diary-overview > .fx-diary-calendar {
+    display: block; border-radius: 16px; background: var(--fx-surface); padding: 20px;
+  }
+  .flixie-web .fx-diary-overview .fx-calendar-day { min-height: 44px; padding: 3px; position: relative; background: var(--fx-lift); }
+  .flixie-web .fx-diary-overview .fx-has-watches:has([data-count="1"]) > span:first-child {
+    position: absolute; inset: auto auto 1px 1px; z-index: 4; font-size: .8125rem; background: #121320e0; color: white; border-radius: 4px; padding-inline: 4px;
+  }
+  .flixie-web .fx-friends-columns { grid-template-columns: minmax(0, 1.9fr) minmax(21rem, 1fr); gap: 4vw; }
+  .flixie-web .fx-plan-next { grid-template-columns: minmax(0, 2.4fr) minmax(17rem,1fr); gap: 3vw; }
+  .flixie-web .fx-friends-columns .fx-social, .flixie-web .fx-plan-company { border-left: 1px solid var(--fx-line); padding-left: 2.5vw; }
+}
+
+/* Profiles and the border chooser use the member's earned colours. */
+.flixie-web .fx-app-layout .fx-profile-actions { align-items: center; }
+.flixie-web .fx-app-layout .fx-profile-intro { margin: 18px 0 0; }
+.flixie-web .fx-profile-intro .fx-profile-bio { margin: 0; }
+.flixie-web .fx-profile-intro .fx-profile-history { border: 0; margin: 0 0 0 auto; padding: 8px 0; min-height: 44px; color: var(--fx-purple); }
+.flixie-web .fx-profile-intro .fx-profile-history strong { font-size: .875rem; }
+.flixie-web .fx-profile-identity .fx-profile-badges { margin-top: 10px; }
+.flixie-web .fx-profile-identity .fx-profile-badges button {
+  --badge: var(--fx-purple);
+  display: inline-flex; align-items: center; gap: 7px;
+  background: color-mix(in srgb,var(--badge) 10%,var(--fx-bg));
+  border: 1px solid color-mix(in srgb,var(--badge) 36%,var(--fx-bg));
+  color: var(--badge); font-size: .8125rem;
+}
+.flixie-web .fx-profile-identity .fx-profile-badges [data-badge=FOUNDER] { --badge: light-dark(#805300,#ffcb65); }
+.flixie-web .fx-profile-identity .fx-profile-badges [data-badge=OG_USER] { --badge: light-dark(#982f23,#ff9b8b); }
+.flixie-web .fx-profile-identity .fx-profile-badges [data-badge=VERIFIED] { --badge: light-dark(#165f8f,#84d2ff); }
+.flixie-web .fx-profile-identity .fx-profile-badges [data-badge=FOUNDING_FILM_FRIEND] { --badge: light-dark(#166658,#72e8d1); }
+.flixie-web .fx-user-profile .fx-profile-totals {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap: 20px;
+  border-block: 1px solid var(--fx-line); padding: 24px 0;
+}
+.flixie-web .fx-user-profile .fx-profile-totals dd { font-size: 1.75rem; }
+.flixie-web .fx-border-preview { display: grid; justify-items: center; margin-top: 18px; gap: 10px; }
+.flixie-web .fx-border-preview + .fx-avatar-options { grid-template-columns: repeat(auto-fit,minmax(min(100%,7.5rem),1fr)); }
+@media(min-width: 62rem) {
+  .flixie-web .fx-profile-totals > div + div { border-left: 1px solid var(--fx-line); padding-left: 2vw; }
+  .flixie-web .fx-app-layout .fx-person-hero { grid-template-columns: clamp(10rem,14vw,13rem) minmax(0,1fr); align-content: center; }
+  .flixie-web .fx-app-layout .fx-person-heading { justify-content: space-between; }
+  .flixie-web .fx-person-hero .fx-person-biography p { max-width: 78ch; font-size: 1rem; }
+}
+@media(max-width: 32rem) {
+  .flixie-web .fx-profile-header .fx-profile-identity { flex-wrap: wrap; gap: 12px; }
+  .flixie-web .fx-profile-actions .fx-button { padding: 10px 12px; font-size: .875rem; }
+}
+
+
+/* Member title pages put the portrait beside the synopsis. Landscape
+   artwork fills the opposite edge and never replaces the full poster. */
+.flixie-web .fx-app-layout .fx-title-plan { width: 100%; margin-bottom: 24px; }
+.flixie-web .fx-app-layout main.fx-main:has(> .fx-cinematic-title) { --fx-cinematic-gutter: var(--member-gutter); }
+@container (width > 62rem) {
+  .flixie-web .fx-app-layout .fx-cinematic-title .fx-film-detail {
+    grid-template-columns: clamp(12rem,15vw,16rem) minmax(0,1fr);
+    column-gap: clamp(28px,2.6vw,48px); align-items: center;
+    padding-block: 4.25rem 3rem;
+  }
+  .flixie-web .fx-app-layout .fx-film-detail > .fx-poster { position: static; grid-column: 1; width: 100%; height: auto; }
+  .flixie-web .fx-app-layout .fx-cinematic-title .fx-detail-body { grid-column: 2; max-width: min(41rem,48vw); }
+  .flixie-web .fx-app-layout .fx-cinematic-title .fx-title-artwork { left: 40%; }
+  .flixie-web .fx-app-layout .fx-cinematic-title .fx-title-artwork::after {
+    background: linear-gradient(90deg,var(--fx-bg),color-mix(in srgb,var(--fx-bg) 88%,transparent) 26%,transparent 70%),
+      linear-gradient(0deg,var(--fx-bg), transparent 34%);
+  }
+  .flixie-web .fx-app-layout .fx-cinematic-title .fx-title-about > h2 { display: none; }
+  .flixie-web .fx-app-layout .fx-detail-lower .fx-title-rating { order: -1; padding: 0; margin: 4px 0; min-height: 0; border: 0; }
+  .flixie-web .fx-app-layout .fx-title-rating .fx-rating-number,
+  .flixie-web .fx-app-layout .fx-title-rating .fx-rating-number small { font-size: 1.125rem; padding: 0; border: 0; background: transparent; }
+  .flixie-web .fx-app-layout .fx-cinematic-title .fx-detail-actions { order: 1; }
+  .flixie-web .fx-app-layout .fx-cinematic-title .fx-open-app { order: 2; margin: 0; }
+  .flixie-web .fx-app-layout .fx-cinematic-title .fx-title-rate { color: var(--fx-bg); background: var(--fx-ink); }
+  .flixie-web .fx-app-layout .fx-cinematic-title .fx-film-detail h1 { font-size: clamp(2.25rem,3.5vw,3.75rem); line-height: 1.1; }
+  .flixie-web .fx-app-layout .fx-cinematic-title .fx-tagline { font-size: .875rem; margin: 8px 0; }
+}

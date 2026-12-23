@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { act, createElement } from 'react';
 import { plan, type Plan } from '../src/web/models';
-import { planIsPastFor, planIsUpcoming, selectPlans } from '../src/web/planSelection';
+import { homePlan, planIsPastFor, planIsUpcoming, selectPlans } from '../src/web/planSelection';
 
 const viewer = 'fictional-alex';
 function fixture(id: string, extra: Record<string, unknown> = {}): Plan {
@@ -120,4 +120,14 @@ test('loading, retry and stale account responses retain their expected boundarie
     await slow.render('fictional-maya'); await act(async () => resolvers[1]([next]));
     await act(async () => resolvers[0]([cancelled])); assert.deepEqual(slow.titles(), [next.id]);
   } finally { await slow.close(); }
+});
+
+test('Home features the nearest accepted date even with replies pending, excluding changes and expired plans', () => {
+  const now = new Date('2026-12-05T12:00Z');
+  const waiting = fixture('Waiting', {confirmed:false, schedule:{at:'2026-12-06T10:00Z'},
+    people:[{response:'joined',user:{id:viewer}},{response:'pending',user:{id:'maya'}}]});
+  const overdue = fixture('Late', {schedule:{at:'2026-12-04T19:00Z'}});
+  assert.equal(homePlan([past,next,pending,overdue,cancelled,waiting], viewer, now),waiting);
+  assert.equal(homePlan([waiting], 'maya', now),undefined);
+  assert.equal(homePlan([past,pending,cancelled,overdue,{...waiting,changesProposed:true}],viewer,now),undefined);
 });

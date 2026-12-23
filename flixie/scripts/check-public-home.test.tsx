@@ -80,9 +80,13 @@ test('signed-out Home shows the latest five published posts with article links a
       const section=dom.window.document.querySelector('.fx-picks-home');
       const cards=[...dom.window.document.querySelectorAll('.fx-picks-home .fx-pick-card')];
       assert.equal(cards.length,Math.min(count,5));
-      assert.deepEqual(cards.map(card=>card.querySelector('h2')?.textContent),available.slice(0,5).map(post=>post.title));
+      assert.deepEqual(cards.map(card=>card.querySelector('h3')?.textContent),available.slice(0,5).map(post=>post.title));
       for(const [index,card] of cards.entries()){
-        assert.equal(card.querySelector('a.fx-button')?.getAttribute('href'),pickPath(posts[index]));
+        assert.equal(card.querySelectorAll('a').length, 1);
+        const guide = card.querySelector('a')!;
+        assert.equal(guide.getAttribute('href'),pickPath(posts[index]));
+        assert(guide.querySelector('h3') && guide.querySelector('.fx-pick-meta'));
+        assert.equal(guide.querySelectorAll('.fx-pick-card-art img').length, 4);
         const posters=[...card.querySelectorAll<HTMLImageElement>('img')];
         assert.equal(posters.length,4);
         assert.equal(new Set(posters.map(image=>image.src)).size,4);

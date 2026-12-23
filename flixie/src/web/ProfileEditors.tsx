@@ -49,6 +49,10 @@ export function AvatarEditor({ profile, borders=false, onClose }: {profile:UserP
   }
   return <Sheet title={borders?'Choose your avatar border':'Choose your avatar'} onClose={onClose} dismissible={!busy}>
     <p className="fx-muted">{borders?'Choose from your earned borders.':'The same Flixie avatars you use in the app.'}</p>
+    {borders && <div className="fx-border-preview" aria-live="polite">
+      <Avatar large person={{...profile,profileBadges:[...profile.profileBadges.filter(key=>!key.startsWith('FRAME:')),`FRAME:${border}`]}}/>
+      <strong>{border === 'NONE' ? 'No border' : badgeLabels[border]}</strong>
+    </div>}
     {borders?<div className="fx-avatar-options" aria-label="Avatar borders">
       {['NONE',...Object.keys(badgeLabels).filter(key=>profile.profileBadges.includes(key))].map(key=><button type="button" key={key} aria-pressed={border===key} onClick={()=>setBorder(key)} disabled={busy}>
         <Avatar large person={{...profile,profileBadges:[...profile.profileBadges.filter(b=>!b.startsWith('FRAME:')),`FRAME:${key}`]}} />

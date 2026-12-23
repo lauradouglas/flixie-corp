@@ -171,6 +171,78 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
     setMonth(shiftDiaryMonth(month, by));
     setSelected(null);
   }
+  const calendar = (
+    <section className="fx-diary-calendar" aria-label="Watch calendar">
+      <div className="fx-calendar-heading">
+        <button
+          className="fx-icon-button"
+          aria-label="Previous month"
+          onClick={() => moveMonth(-1)}
+        >
+          <ChevronLeft />
+        </button>
+        <h2 aria-live="polite">
+          {diaryDateLabel(month, { month: "long", year: "numeric" })}
+        </h2>
+        <button
+          className="fx-icon-button"
+          aria-label="Next month"
+          onClick={() => moveMonth(1)}
+        >
+          <ChevronRight />
+        </button>
+        <button
+          className="fx-text-button"
+          onClick={() => {
+            setMonth(currentMonth);
+            setSelected(null);
+          }}
+        >
+          This month
+        </button>
+      </div>
+      <div className="fx-calendar-weekdays" aria-hidden="true">
+        {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((day) => (
+          <span key={day}>{day}</span>
+        ))}
+      </div>
+      <div className="fx-calendar-days">
+        {diaryCalendarDays(month).map((key, index) => {
+          const watches = key
+            ? monthEntries.filter(
+                (entry) => diaryDateKey(entry.watchedAt) === key,
+              )
+            : [];
+          return key ? (
+            <button
+              key={key}
+              type="button"
+              className={`fx-calendar-day ${watches.length ? "fx-has-watches" : ""}`}
+              aria-pressed={view === 'calendar' && selected === key}
+              aria-label={`${diaryDateLabel(key)}, ${watches.length} ${watches.length === 1 ? "watch" : "watches"}`}
+              onClick={() => {
+                setSelected(view === 'list' || selected !== key ? key : null);
+                setView('calendar');
+              }}
+            >
+              <span>{Number(key.slice(8))}</span>
+              {watches.length > 0 && <span className="fx-calendar-artwork" data-count={Math.min(watches.length, 3)}>
+                <span className="fx-calendar-posters" data-count={Math.min(watches.length, 3)} aria-hidden="true">
+                  {watches.slice(0, 3).map(entry => <Poster key={entry.id} film={entry.movie} />)}
+                </span>
+                <small>{watches.length > 1 ? `×${watches.length}` : ""}</small>
+              </span>}
+            </button>
+          ) : (
+            <span
+              className="fx-calendar-blank"
+              key={`blank-${index}`}
+            />
+          );
+        })}
+      </div>
+    </section>
+  );
   return (
     <div className="fx-diary">
       <div className="fx-diary-tools">
@@ -207,6 +279,7 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
         </span>
       </div>
       {view === "list" ? (
+        <div className="fx-diary-overview">
         <div className="fx-diary-list">
           {[...groups]
             .sort(([a], [b]) =>
@@ -238,76 +311,12 @@ export function DiaryViews({ entries }: { entries: DiaryEntry[] }) {
             </Empty>
           )}
         </div>
+        {calendar}
+        </div>
       ) : (
         <>
           <div className="fx-diary-calendar-layout">
-            <section className="fx-diary-calendar" aria-label="Watch calendar">
-              <div className="fx-calendar-heading">
-                <button
-                  className="fx-icon-button"
-                  aria-label="Previous month"
-                  onClick={() => moveMonth(-1)}
-                >
-                  <ChevronLeft />
-                </button>
-                <h2 aria-live="polite">
-                  {diaryDateLabel(month, { month: "long", year: "numeric" })}
-                </h2>
-                <button
-                  className="fx-icon-button"
-                  aria-label="Next month"
-                  onClick={() => moveMonth(1)}
-                >
-                  <ChevronRight />
-                </button>
-                <button
-                  className="fx-text-button"
-                  onClick={() => {
-                    setMonth(currentMonth);
-                    setSelected(null);
-                  }}
-                >
-                  This month
-                </button>
-              </div>
-              <div className="fx-calendar-weekdays" aria-hidden="true">
-                {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((day) => (
-                  <span key={day}>{day}</span>
-                ))}
-              </div>
-              <div className="fx-calendar-days">
-                {diaryCalendarDays(month).map((key, index) => {
-                  const watches = key
-                    ? monthEntries.filter(
-                        (entry) => diaryDateKey(entry.watchedAt) === key,
-                      )
-                    : [];
-                  return key ? (
-                    <button
-                      key={key}
-                      type="button"
-                      className={`fx-calendar-day ${watches.length ? "fx-has-watches" : ""}`}
-                      aria-pressed={selected === key}
-                      aria-label={`${diaryDateLabel(key)}, ${watches.length} ${watches.length === 1 ? "watch" : "watches"}`}
-                      onClick={() => setSelected(selected === key ? null : key)}
-                    >
-                      <span>{Number(key.slice(8))}</span>
-                      {watches.length > 0 && <span className="fx-calendar-artwork" data-count={Math.min(watches.length, 3)}>
-                        <span className="fx-calendar-posters" data-count={Math.min(watches.length, 3)} aria-hidden="true">
-                          {watches.slice(0, 3).map(entry => <Poster key={entry.id} film={entry.movie} />)}
-                        </span>
-                        <small>{watches.length > 1 ? `×${watches.length}` : ""}</small>
-                      </span>}
-                    </button>
-                  ) : (
-                    <span
-                      className="fx-calendar-blank"
-                      key={`blank-${index}`}
-                    />
-                  );
-                })}
-              </div>
-            </section>
+            {calendar}
             <section className="fx-calendar-selection">
               <div className="fx-section-head">
                 <h2>

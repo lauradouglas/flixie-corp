@@ -77,10 +77,12 @@ export const pickForPath = (path: string) =>
   flixiePicks.find((pick) => pickPath(pick) === path.replace(/\/$/, ''));
 export const isPicksPath = (path: string) =>
   path === picksPath || /^\/picks\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path);
-export const pickCoverFilms = (pick: FlixiePick) =>
-  pick.coverFilmIds
-    .map((id) => pick.films.find((film) => film.id === id)!)
-    .filter(Boolean);
+export function pickCoverFilms(pick: FlixiePick) {
+  // Respect the editor's order, then fill missing or repeated cover slots.
+  const byId = new Map(pick.films.map(film => [film.id, film]));
+  const ids = new Set([...pick.coverFilmIds, ...byId.keys()]);
+  return [...ids].filter(id => byId.has(id)).slice(0, 4).map(id => byId.get(id)!);
+}
 export const pickPages = Object.fromEntries(
   flixiePicks.map((pick) => [
     `pick-${pick.slug}`,
