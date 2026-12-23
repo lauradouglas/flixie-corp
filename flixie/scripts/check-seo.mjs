@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, access, readdir } from 'node:fs/promises';
 import { pages, site, isIndexable, flixiePicks } from '../.ssr/entry-server.js';
+import { deployedIndex } from './sync-picks.mjs';
 
 const config = JSON.parse(await readFile('dist/staticwebapp.config.json', 'utf8'));
 assert.equal(config.navigationFallback, undefined, 'Unknown paths must not become the homepage');
@@ -13,14 +14,35 @@ for (const rule of config.routes) {
   assert.ok(!(rule.rewrite && rule.redirect), `${rule.route}: cannot rewrite and redirect together`);
 }
 const sitemap = await readFile('dist/sitemap.xml', 'utf8');
+// Check the actual publication input independently of the generated page
+// registry. A missing article in both the router and sitemap must still fail.
+const published = JSON.parse(await readFile('.generated/published-picks.json', 'utf8')).posts;
+assert.deepEqual(deployedIndex(sitemap), published.map(({slug, updatedAt, publishedAt}) => ({
+  slug, updatedAt: new Date(updatedAt ?? publishedAt).toISOString(),
+})), 'Every published article and its latest edit must be in the sitemap');
 const listed = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
 assert.deepEqual(listed, Object.keys(pages).filter(isIndexable).map(key => site.origin + pages[key].path));
 assert.match(await readFile('dist/robots.txt', 'utf8'), /Sitemap: https:\/\/www\.flixie\.co\.uk\/sitemap\.xml/);
 const documents = new Map();
+const entry = (await readFile('dist/index.html', 'utf8')).match(/<script[^>]+src="(\/assets\/index-[^"]+\.js)"/)?.[1];
+assert.ok(entry, 'Missing shared browser entry');
+const sharedCode = await readFile('dist' + entry, 'utf8');
 for (const [key, page] of Object.entries(pages)) {
-  const file = key === 'home' ? 'index.html' : page.path.slice(1) + (key.startsWith('pick-') ? '/index.html' : '.html');
+  const directory = key.startsWith('pick-') || key.startsWith('title-');
+  const file = key === 'home' ? 'index.html' : page.path.slice(1) + (directory ? '/index.html' : '.html');
   const html = await readFile(`dist/${file}`, 'utf8');
   documents.set(page.path, html);
+  const picks = JSON.parse(html.match(/<script type="application\/json" id="flixie-picks">(.*?)<\/script>/s)?.[1] ?? '[]');
+  if (key.startsWith('pick-')) {
+    assert.deepEqual(picks, flixiePicks.filter(pick => 'pick-' + pick.slug === key), key + ': full article for hydration');
+  } else {
+    const count = key === 'picks' ? flixiePicks.length : ['home','webApp'].includes(key) ? 5 : 0;
+    assert.deepEqual(picks.map(p => p.slug), flixiePicks.slice(0, count).map(p => p.slug));
+    for (const pick of picks) {
+      assert.equal(pick.intro.length, 0);
+      assert.ok(pick.films.length <= 4 && pick.films.every(film => !film.paragraphs.length));
+    }
+  }
   const embedded = html.match(/<script type="application\/json" id="flixie-snapshot">(.*?)<\/script>/s);
   if (key.startsWith('person-') || key.startsWith('title-')) {
     assert.ok(embedded, key + ': missing initial detail');
@@ -64,6 +86,10 @@ for (const [key, page] of Object.entries(pages)) {
     assert.equal(schema.length, 1);
     const graph = JSON.parse(schema[0][1]);
     assert.ok(graph['@graph'].some(entity => entity['@type'] === 'SoftwareApplication'));
+    if (key.startsWith('title-')) {
+      const type = key.startsWith('title-movie-') ? 'Movie' : 'TVSeries';
+      assert.ok(graph['@graph'].some(entity => entity['@type'] === type && entity.name === page.label), key);
+    }
     const organization = graph['@graph'].find(entity => entity['@type'] === 'Organization');
     assert.ok(organization, `${key}: brand organization is present`);
     const logo = new URL(organization.logo);
@@ -91,6 +117,10 @@ for (const [key, page] of Object.entries(pages)) {
       assert.equal(rule.rewrite, undefined);
     } else if (key.startsWith('pick-')) {
       assert.equal(rule, undefined, 'Azure serves the article directory at its canonical URL');
+    } else if (key.startsWith('title-')) {
+      assert.deepEqual(rule, {route: page.path}, key + ': serve the directory index');
+      const fallback = config.routes.find(route => route.route === '/' + page.path.split('/')[1] + '/*');
+      assert.ok(config.routes.indexOf(rule) < config.routes.indexOf(fallback), key + ': must precede noindex wildcard');
     } else {
       assert.equal(rule.rewrite, `/${file}`);
     }
@@ -102,6 +132,8 @@ for (const [key, page] of Object.entries(pages)) {
 }
 for (const pick of flixiePicks) {
   const path = '/picks/' + pick.slug;
+  const paragraph = pick.intro.find(text => text.length > 40);
+  if (paragraph) assert.ok(!sharedCode.includes(JSON.stringify(paragraph)), path + ': article copy in the shared bundle');
   const html = documents.get(path);
   const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'];
   const article = graph.find(entity => entity['@type'] === 'BlogPosting');

@@ -17,6 +17,12 @@ Azure serves `picks/<slug>/index.html` directly. The initial HTML includes the
 article, film links, publication dates, canonical URL and BlogPosting metadata.
 The hub links to the articles, and the sitemap records the last publication edit.
 
+Each article supplies its own browser data in the HTML. The hub supplies cover
+summaries and Home shows up to five. Publishing more articles leaves the shared
+browser entry independent of the archive. The SEO check compares the sitemap
+directly with every slug and modification date in the build's published feed.
+It also checks the full article data, canonical markup and links from the hub.
+
 The production workflow checks the public feed against the deployed sitemap
 hourly. It rebuilds for additions, publication changes and withdrawals. A failed
 API read stops a production build before deployment. Development builds can

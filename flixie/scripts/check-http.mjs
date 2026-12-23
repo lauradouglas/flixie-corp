@@ -55,9 +55,13 @@ try {
   }
 
   for (const path of Object.keys(pages).filter(isIndexable).map(key => pages[key].path)) {
-    const response = await fetch(base + path);
+    const response = await fetch(base + path, {redirect:'manual'});
     assert.equal(response.status, 200, path);
-    assert.match(await response.text(), /<h1\b/);
+    assert.equal(response.headers.get('x-robots-tag'), null, path);
+    const html = await response.text();
+    assert.match(html, /<h1\b/);
+    assert.ok(html.includes('rel="canonical" href="https://www.flixie.co.uk' + path + '"'), path);
+    assert.doesNotMatch(html, /name="robots" content="noindex/);
   }
   for (const path of Object.keys(pages).filter(key => key !== 'home' && isIndexable(key)).map(key => pages[key].path)) {
     const response = await fetch(base + path + '/', { redirect: 'manual' });
@@ -108,12 +112,16 @@ try {
       sha256_cert_fingerprints: ['71:D8:A2:A5:A0:ED:E1:E5:44:94:F0:EE:91:7C:DB:2A:23:ED:43:DF:4A:E8:3F:68:CF:EA:23:7A:B6:5A:97:D5'],
     },
   }]);
-  for (const path of ['/movies/348', '/shows/1399']) {
+  for (const path of ['/movies/348', '/shows/1399', '/shows/2147483647']) {
     const shared = await fetch(base + path);
     assert.equal(shared.status, 200);
-    assert.equal(shared.headers.get('x-robots-tag'), path==='/movies/348'?null:'noindex');
+    assert.equal(shared.headers.get('x-robots-tag'), path==='/shows/2147483647'?'noindex':null);
     const body = await shared.text();
     assert.match(body, /Get Flixie|Download Flixie/);
+    if (path === '/shows/1399') {
+      assert.match(body, /<h1>Game of Thrones<\/h1>/);
+      assert.match(body, /"@type":"TVSeries"/);
+    }
     if(path==='/movies/348'){assert.match(body, /<h1>Alien<\/h1>/);assert.match(body, /https:\/\/www\.flixie\.co\.uk\/movies\/348/);assert.match(body, /\"@type\":\"Movie\"/);}
     assert.doesNotMatch(body, /dev_web_|PRIVATE WEB FIXTURE|LOCAL WEB CHECK|Bearer /);
     assert.match(body, /apple-itunes-app/);

@@ -312,10 +312,10 @@
 }
 @font-face {
   font-family: "Flixie Google Sans";
-  src: url("/web/providers/google-sans-medium.ttf") format("truetype");
+  src: url("/web/providers/google-sans-medium-sign-in.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
-  font-display: optional;
+  font-display: swap;
 }
 .flixie-web .fx-provider-button {
   display: flex;

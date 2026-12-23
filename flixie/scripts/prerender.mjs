@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { render, snapshotForPage, renderHead, flixiePicks, pages, isIndexable, site } from '../.ssr/entry-server.js';
+import { render, snapshotForPage, renderHead, flixiePicks, pages, isIndexable, site, picksForPage } from '../.ssr/entry-server.js';
 import { assertHostingBudget } from './lib/hosting-budget.mjs';
 
 const template = await readFile('dist/index.html', 'utf8');
@@ -9,22 +9,27 @@ const config = JSON.parse(await readFile('public/staticwebapp.config.json', 'utf
 await writeFile('dist/.well-known/apple-app-site-association.json', await readFile('public/.well-known/apple-app-site-association'));
 const fallbackRoutes=(config.routes||[]).filter(rule=>['/movies/*','/shows/*','/people/*'].includes(rule.route));
 const routes = [...(config.routes || []).filter(rule=>!fallbackRoutes.includes(rule)), { route: '/index.html', redirect: '/', statusCode: 301 }];
-// Preserve the original published .html aliases. New numeric title pages need
-// only their canonical rewrite: their file URLs already fall under noindex
-// media fallbacks, so generating a second rule per new title wastes Azure's budget.
+// Preserve the original published .html aliases. New numeric title URLs
+// have no public .html alias.
 // This compatibility list is frozen; do not append every newly indexed movie.
 const legacyTitleAliases=new Set(['/movies/348','/movies/1368337','/movies/634649',
   '/movies/157336','/movies/666277','/movies/1339713','/shows/15621','/shows/76331']);
 await mkdir('dist/snapshots', {recursive:true});
 for (const [key, page] of Object.entries(pages)) {
   const article = key.startsWith('pick-');
-  const file = key === 'home' ? 'index.html' : page.path.slice(1) + (article ? '/index.html' : '.html');
+  const title = key.startsWith('title-');
+  const file = key === 'home' ? 'index.html' : page.path.slice(1) + (article || title ? '/index.html' : '.html');
   const snapshot = snapshotForPage(key);
   let embedded = '';
   if (snapshot) {
     const data = JSON.stringify(snapshot).replace(/</g, '\\u003c');
     await writeFile('dist/snapshots/' + key + '.json', data);
     embedded = '<script type="application/json" id="flixie-snapshot">' + data + '</script>';
+  }
+  const picks = picksForPage(key);
+  if (picks.length) {
+    const data = JSON.stringify(picks).replace(/</g, '\\u003c');
+    embedded += '<script type="application/json" id="flixie-picks">' + data + '</script>';
   }
   const html = template.replace('<!--page-head-->', () => renderHead(key) + embedded).replace('<div id="root"></div>', `<div id="root" data-prerendered="true" data-page="${key}" data-year="${year}">${await render(key, year)}</div>`);
   if (html.includes('<!--page-head-->') || !html.includes('data-prerendered')) throw new Error(`Rendering failed for ${key}`);
@@ -33,8 +38,14 @@ for (const [key, page] of Object.entries(pages)) {
   // Azure trailingSlash=never serves each article directory at its clean URL.
   if (key === 'home' || article) continue;
   // Azure treats trailing-slash variants as the same route; trailingSlash handles redirects.
-  if (key !== 'notFound' && (!key.startsWith('title-') || legacyTitleAliases.has(page.path)))
-    routes.push({ route: `/${file}`, redirect: page.path, statusCode: 301 });
+  if (key !== 'notFound' && (!title || legacyTitleAliases.has(page.path)))
+    routes.push({ route: page.path + '.html', redirect: page.path, statusCode: 301 });
+  if (title) {
+    // Azure stops at the first match. Serve the directory's own index.html
+    // before the noindex wildcard, without repeating every ID in a rewrite.
+    routes.push({route: page.path});
+    continue;
+  }
   routes.push({ route: page.path, ...(key === 'notFound' ? { statusCode: 404 } : { rewrite: `/${file}` }), ...(isIndexable(key) ? {} : { headers: { 'X-Robots-Tag': 'noindex' } }) });
 }
 // Azure counts actual bytes. Whitespace need not grow with the catalogue.

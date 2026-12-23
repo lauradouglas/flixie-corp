@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2026-12-13",
+  "updatedAt": "2026-12-23",
   "coverage": {
     "mode": "weekly-popular",
-    "maximumMovies": 202,
+    "maximumMovies": 300,
     "priorityIds": [
       27205,
       155,
@@ -3112,6 +3112,1103 @@
       ]
     },
     {
+      "id": 447332,
+      "kind": "movie",
+      "title": "A Quiet Place",
+      "posterPath": "/nAU74GmpUk7t5iklEp3bufwDq4n.jpg",
+      "releaseDate": "2018-04-03",
+      "runtime": 91,
+      "overview": "A family is forced to live in silence while hiding from creatures that hunt by sound.",
+      "tagline": "If they hear you, they hunt you.",
+      "genres": [
+        "Drama",
+        "Horror",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 122906,
+      "kind": "movie",
+      "title": "About Time",
+      "posterPath": "/iR1bVfURbN7r1C46WHFbwCkVve.jpg",
+      "releaseDate": "2013-09-04",
+      "runtime": 123,
+      "overview": "The night after another unsatisfactory New Year's party, Tim's father reveals to him that the men in their family have the ability to travel through time. They can't change history, but they can change what happens and has happened in their own lives. Thus begins the start of a lesson in learning to appreciate life itself as it is, as it comes, and most importantly, the people living alongside us.",
+      "tagline": "What if every moment in life came with a second chance?",
+      "genres": [
+        "Drama",
+        "Fantasy",
+        "Romance"
+      ]
+    },
+    {
+      "id": 965150,
+      "kind": "movie",
+      "title": "Aftersun",
+      "posterPath": "/evKz85EKouVbIr51zy5fOtpNRPg.jpg",
+      "releaseDate": "2022-10-21",
+      "runtime": 101,
+      "overview": "Sophie reflects on the shared joy and private melancholy of a holiday she took with her father twenty years earlier. Memories fill the gaps between camcorder footages as she tries to reconcile the father she knew with the troubled man she didn't.",
+      "tagline": "Memory burns.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 1452168,
+      "kind": "movie",
+      "title": "Behemoth!",
+      "posterPath": "/bcyGYWfcXr0GnXewaE5gkvYy1iQ.jpg",
+      "releaseDate": "2026-12-02",
+      "runtime": 127,
+      "overview": "Gifted cellist Alex Serian returns home to Los Angeles after 20 years on the road. Music, which has been the constant, all-consuming river of his life, begins to carry Alex on an adventure that will change him forever.",
+      "tagline": "A life. In pieces.",
+      "genres": [
+        "Drama",
+        "Music"
+      ]
+    },
+    {
+      "id": 529862,
+      "kind": "movie",
+      "title": "Brittany Runs a Marathon",
+      "posterPath": "/aSWePCEtLpNdD7ykW6OuZqvVhyn.jpg",
+      "releaseDate": "2019-08-23",
+      "runtime": 103,
+      "overview": "Hilarious and outgoing, Brittany Forgler, is everybody’s best friend ― except her own. Her partying, underemployment and toxic relationships are catching up with her. She receives a startling wake-up call when a visit to the doctor reveals how unhealthy she is. Motivated to lose weight, but too broke for a gym and too proud to ask for help, Brit is at a loss, until her neighbor pushes her to run one sweaty block. Soon, she sets an almost unthinkable goal: the New York City Marathon.",
+      "tagline": "You can't rush progress.",
+      "genres": [
+        "Comedy",
+        "Drama"
+      ]
+    },
+    {
+      "id": 822119,
+      "kind": "movie",
+      "title": "Captain America: Brave New World",
+      "posterPath": "/pzIddUEMWhWzfvLI3TwxUG2wGoi.jpg",
+      "releaseDate": "2025-02-12",
+      "runtime": 119,
+      "overview": "After meeting with newly elected U.S. President Thaddeus Ross, Sam finds himself in the middle of an international incident. He must discover the reason behind a nefarious global plot before the true mastermind has the entire world seeing red.",
+      "tagline": "The future favors the brave.",
+      "genres": [
+        "Action",
+        "Science Fiction",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 1771,
+      "kind": "movie",
+      "title": "Captain America: The First Avenger",
+      "posterPath": "/vSNxAJTlD0r02V9sPYpOjqDZXUK.jpg",
+      "releaseDate": "2011-07-22",
+      "runtime": 124,
+      "overview": "During World War II, Steve Rogers is a sickly man from Brooklyn who's transformed into super-soldier Captain America to aid in the war effort. Rogers must stop the Red Skull – Adolf Hitler's ruthless head of weaponry, and the leader of an organization that intends to use a mysterious device of untold powers for world domination.",
+      "tagline": "The one who never gives up awakens.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 100402,
+      "kind": "movie",
+      "title": "Captain America: The Winter Soldier",
+      "posterPath": "/tVFRpFw3xTedgPGqxW0AOI8Qhh0.jpg",
+      "releaseDate": "2014-03-20",
+      "runtime": 136,
+      "overview": "After the cataclysmic events in New York with The Avengers, Steve Rogers, aka Captain America is living quietly in Washington, D.C. and trying to adjust to the modern world. But when a S.H.I.E.L.D. colleague comes under attack, Steve becomes embroiled in a web of intrigue that threatens to put the world at risk. Joining forces with the Black Widow, Captain America struggles to expose the ever-widening conspiracy while fighting off professional assassins sent to silence him at every turn. When the full scope of the villainous plot is revealed, Captain America and the Black Widow enlist the help of a new ally, the Falcon. However, they soon find themselves up against an unexpected and formidable enemy—the Winter Soldier.",
+      "tagline": "In heroes we trust.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 7340,
+      "kind": "movie",
+      "title": "Carrie",
+      "posterPath": "/uc3OvgmbnYaS5Y0BOjSmC1EmSz1.jpg",
+      "releaseDate": "1976-11-03",
+      "runtime": 98,
+      "overview": "Withdrawn and sensitive teenager Carrie White faces bullying from her classmates and abuse from her fanatically pious mother. When she begins to suspect that she has supernatural powers, things take a dark and violent turn.",
+      "tagline": "If you've got a taste for terror...Take Carrie to the prom!",
+      "genres": [
+        "Horror",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 621304,
+      "kind": "movie",
+      "title": "Children of Blood and Bone",
+      "posterPath": "/qxUPu92DF5Bo6jcCDhnMTHFPEEc.jpg",
+      "releaseDate": "2027-01-13",
+      "runtime": 146,
+      "overview": "In the world of Orïsha, a young woman goes on a quest to reclaim the magic that was violently stolen from her people. She and her brother ally with the daughter and son of the king to fight back against his brutal rule.",
+      "tagline": "Welcome to Orïsha.",
+      "genres": [
+        "Adventure",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 312221,
+      "kind": "movie",
+      "title": "Creed",
+      "posterPath": "/1BfTsk5VWuw8FCocAhCyqnRbEzq.jpg",
+      "releaseDate": "2015-11-25",
+      "runtime": 133,
+      "overview": "The former World Heavyweight Champion Rocky Balboa serves as a trainer and mentor to Adonis Johnson, the son of his late friend and former rival Apollo Creed.",
+      "tagline": "Your legacy is more than a name.",
+      "genres": [
+        "Action",
+        "Drama"
+      ]
+    },
+    {
+      "id": 284052,
+      "kind": "movie",
+      "title": "Doctor Strange",
+      "posterPath": "/xf8PbyQcR5ucXErmZNzdKR0s8ya.jpg",
+      "releaseDate": "2016-10-25",
+      "runtime": 115,
+      "overview": "After his career is destroyed, a brilliant but arrogant surgeon gets a new lease on life when a sorcerer takes him under her wing and trains him to defend the world against evil.",
+      "tagline": "The impossibilities are endless.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 1599230,
+      "kind": "movie",
+      "title": "Elsinore",
+      "posterPath": "/kohUtEueIVyDXC30MaOdi36aAwn.jpg",
+      "releaseDate": "2026-11-20",
+      "runtime": 111,
+      "overview": "The true story of a gifted actor who faces his own mortality with courage, wit and grace, turning his greatest personal challenge into a source of strength and inspiration for those around him.",
+      "tagline": "Live. Gloriously.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 1288438,
+      "kind": "movie",
+      "title": "Godzilla x Kong: Supernova",
+      "posterPath": "/gEGDDG6QMDFZ1sV32CGxvzaVPnv.jpg",
+      "releaseDate": "2027-03-25",
+      "runtime": null,
+      "overview": "Features several new human characters alongside the beloved and iconic Titans Godzilla and Kong as they face off against a cataclysmic world-ending threat.",
+      "tagline": "",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 210577,
+      "kind": "movie",
+      "title": "Gone Girl",
+      "posterPath": "/ts996lKsxvjkO2yiYG0ht4qAicO.jpg",
+      "releaseDate": "2014-10-01",
+      "runtime": 149,
+      "overview": "With his wife's disappearance having become the focus of an intense media circus, a man sees the spotlight turned on him when it's suspected that he may not be innocent.",
+      "tagline": "You don't know what you've got 'til it's...",
+      "genres": [
+        "Drama",
+        "Mystery",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 118340,
+      "kind": "movie",
+      "title": "Guardians of the Galaxy",
+      "posterPath": "/r7vmZjiyZw9rpJMQJdXpjgiCOk9.jpg",
+      "releaseDate": "2014-07-30",
+      "runtime": 121,
+      "overview": "Light years from Earth, 26 years after being abducted, Peter Quill finds himself the prime target of a manhunt after discovering an orb wanted by Ronan the Accuser.",
+      "tagline": "All heroes start somewhere.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 1024,
+      "kind": "movie",
+      "title": "Heavenly Creatures",
+      "posterPath": "/uvb86wVCIqD3Rlbr0GTNgWDF7Zo.jpg",
+      "releaseDate": "1994-09-12",
+      "runtime": 109,
+      "overview": "Precocious teenager Juliet moves to New Zealand with her family and soon befriends the quiet, brooding Pauline through their shared love of fantasy and literature. This friendship gradually develops into an intense and obsessive bond.",
+      "tagline": "Not all angels are innocent.",
+      "genres": [
+        "Drama",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 771,
+      "kind": "movie",
+      "title": "Home Alone",
+      "posterPath": "/onTSipZ8R3bliBdKfPtsDuHTdlL.jpg",
+      "releaseDate": "1990-11-16",
+      "runtime": 103,
+      "overview": "Eight-year-old Kevin McCallister makes the most of the situation after his family unwittingly leaves him behind when they go on Christmas vacation. When thieves try to break into his home, he puts up a fight like no other.",
+      "tagline": "A family comedy without the family.",
+      "genres": [
+        "Comedy",
+        "Family"
+      ]
+    },
+    {
+      "id": 4935,
+      "kind": "movie",
+      "title": "Howl's Moving Castle",
+      "posterPath": "/13kOl2v0nD2OLbVSHnHk8GUFEhO.jpg",
+      "releaseDate": "2004-09-09",
+      "runtime": 119,
+      "overview": "Sophie, a young milliner, is turned into an elderly woman by a witch who enters her shop and curses her. She encounters a wizard named Howl and gets caught up in his resistance to fighting for the king.",
+      "tagline": "A magician, a witch, a castle that has life. A fantastic journey into the world of imagination.",
+      "genres": [
+        "Adventure",
+        "Animation",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 10138,
+      "kind": "movie",
+      "title": "Iron Man 2",
+      "posterPath": "/6WBeq4fCfn7AN0o21W9qNcRF2l9.jpg",
+      "releaseDate": "2010-04-28",
+      "runtime": 124,
+      "overview": "With the world now aware of his dual life as the armored superhero Iron Man, billionaire inventor Tony Stark faces pressure from the government, the press and the public to share his technology with the military. Unwilling to let go of his invention, Stark, with Pepper Potts and James 'Rhodey' Rhodes at his side, must forge new alliances – and confront powerful enemies.",
+      "tagline": "It's not the armor that makes the hero, but the man inside.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 68721,
+      "kind": "movie",
+      "title": "Iron Man 3",
+      "posterPath": "/qhPtAc1TKbMPqNvcdXSOn9Bn7hZ.jpg",
+      "releaseDate": "2013-04-18",
+      "runtime": 130,
+      "overview": "Plagued with worry and insomnia since saving New York from destruction, Tony Stark, now, is more dependent on the suits that give him his Iron Man persona—so much so that every aspect of his life is affected, including his relationship with Pepper. After a malevolent enemy known as the Mandarin reduces his personal world to rubble, Tony must rely solely on instinct and ingenuity to avenge his losses and protect the people he loves, as he begins an odyssey of rebuilding and retribution.",
+      "tagline": "Unleash the power behind the armor.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 346364,
+      "kind": "movie",
+      "title": "It",
+      "posterPath": "/9E2y5Q7WlCVNEhP5GiVTjhEhx1o.jpg",
+      "releaseDate": "2017-09-06",
+      "runtime": 135,
+      "overview": "In a small town in Maine, seven children known as The Losers Club come face to face with life problems, bullies and a monster that takes the shape of a clown called Pennywise.",
+      "tagline": "You'll float too.",
+      "genres": [
+        "Horror"
+      ]
+    },
+    {
+      "id": 19994,
+      "kind": "movie",
+      "title": "Jennifer's Body",
+      "posterPath": "/wrkjsGcFJxcQqR56kJUYAEKKg2T.jpg",
+      "releaseDate": "2009-09-18",
+      "runtime": 107,
+      "overview": "Jennifer, a gorgeous, seductive cheerleader takes evil to a whole new level after she's possessed by a sinister demon. Now it's up to her best friend to stop Jennifer's reign of terror before it's too late.",
+      "tagline": "She's evil... and not just high school evil.",
+      "genres": [
+        "Comedy",
+        "Horror"
+      ]
+    },
+    {
+      "id": 475557,
+      "kind": "movie",
+      "title": "Joker",
+      "posterPath": "/udDclJoHjfjb8Ekgsd4FDteOkCU.jpg",
+      "releaseDate": "2019-10-01",
+      "runtime": 122,
+      "overview": "During the 1980s, a failed stand-up comedian is driven insane and turns to a life of crime and chaos in Gotham City while becoming an infamous psychopathic crime figure.",
+      "tagline": "Put on a happy face.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 1260649,
+      "kind": "movie",
+      "title": "Jumanji: Open World",
+      "posterPath": "/qv0X60rC2SUWVvOkbgixpRoOSoq.jpg",
+      "releaseDate": "2026-12-23",
+      "runtime": 121,
+      "overview": "Our heroes have escaped the ever-changing jungles of Jumanji before, but this time the game comes to us - as Jumanji breaks free of its console, unleashing its chaos into our world.",
+      "tagline": "One. Last. Game.",
+      "genres": [
+        "Adventure",
+        "Comedy",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 1145110,
+      "kind": "movie",
+      "title": "King",
+      "posterPath": "/Aq5J3pzesN7WJLIzEkWD2b4FqV9.jpg",
+      "releaseDate": "2026-12-24",
+      "runtime": 197,
+      "overview": "Mentor and disciple embark on a perilous journey, pushing their survival skills to the limit against overwhelming odds and unforgiving environments.",
+      "tagline": "",
+      "genres": [
+        "Action",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 508965,
+      "kind": "movie",
+      "title": "Klaus",
+      "posterPath": "/q125RHUDgR4gjwh1QkfYuJLYkL.jpg",
+      "releaseDate": "2019-11-08",
+      "runtime": 96,
+      "overview": "A selfish postman and a reclusive toymaker form an unlikely friendship, delivering joy to a cold, dark town that desperately needs it.",
+      "tagline": "A true selfless act always sparks another.",
+      "genres": [
+        "Adventure",
+        "Animation",
+        "Comedy",
+        "Family",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 8835,
+      "kind": "movie",
+      "title": "Legally Blonde",
+      "posterPath": "/9ohlMrJHQqKhfUKh7Zr3JQqHNLZ.jpg",
+      "releaseDate": "2001-07-13",
+      "runtime": 96,
+      "overview": "Fashionable sorority queen Elle Woods has it all, but, she wants nothing more than to be Mrs. Warner Huntington III. But he dumps her before heading to Harvard Law School. Elle rallies all of her resources and gets into Harvard, determined to win him back. While there, she figures out that there is more to herself than just good looks.",
+      "tagline": "Boldly going where no blonde has gone.",
+      "genres": [
+        "Comedy",
+        "Romance"
+      ]
+    },
+    {
+      "id": 10625,
+      "kind": "movie",
+      "title": "Mean Girls",
+      "posterPath": "/fXm3YKXAEjx7d2tIWDg9TfRZtsU.jpg",
+      "releaseDate": "2004-04-30",
+      "runtime": 97,
+      "overview": "Cady Heron is a hit with The Plastics, the A-list girl clique at her new school, until she makes the mistake of falling for Aaron Samuels, the ex-boyfriend of alpha Plastic Regina George.",
+      "tagline": "Watch your back.",
+      "genres": [
+        "Comedy",
+        "Drama"
+      ]
+    },
+    {
+      "id": 1147572,
+      "kind": "movie",
+      "title": "Narnia: The Magician's Nephew",
+      "posterPath": "/5qVKTxZ40Zn0Ke2SPw79CtKuG3N.jpg",
+      "releaseDate": "2027-02-10",
+      "runtime": 120,
+      "overview": "Two children discover a wood full of pools leading to other worlds. One takes them to a dead city beneath a dying sun, where they wake a queen who exterminated its population and accidentally bring her back to London.",
+      "tagline": "A universe begins.",
+      "genres": [
+        "Adventure",
+        "Family",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 1284046,
+      "kind": "movie",
+      "title": "Onslaught",
+      "posterPath": "/cOGtvhc6Ij9KvzM6jZsfQyg0B0O.jpg",
+      "releaseDate": "2026-09-02",
+      "runtime": 92,
+      "overview": "When a rogue squad of genetically engineered super soldiers break loose in the desert, a badass Army sniper must unleash hell to protect her young daughter.",
+      "tagline": "They unleashed their deadliest weapon on us.",
+      "genres": [
+        "Action",
+        "Horror",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 10494,
+      "kind": "movie",
+      "title": "Perfect Blue",
+      "posterPath": "/6WTiOCfDPP8XV4jqfloiVWf7KHq.jpg",
+      "releaseDate": "1998-02-28",
+      "runtime": 81,
+      "overview": "Rising pop star Mima Kirigoe quits singing to pursue a career as an actress. After she takes up a role on a popular detective show, her handlers and collaborators begin turning up murdered. Harboring feelings of guilt and haunted by visions of her former self, Mima's reality and fantasy meld into a frenzied paranoia.",
+      "tagline": "\"excuse me... who are you?\"",
+      "genres": [
+        "Animation",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 539,
+      "kind": "movie",
+      "title": "Psycho",
+      "posterPath": "/yz4QVqPx3h1hD1DfqqQkCq3rmxW.jpg",
+      "releaseDate": "1960-06-22",
+      "runtime": 109,
+      "overview": "When larcenous real estate clerk Marion Crane goes on the lam with a wad of cash and hopes of starting a new life, she ends up at the notorious Bates Motel, where manager Norman Bates cares for his housebound mother.",
+      "tagline": "A new and altogether different screen excitement!",
+      "genres": [
+        "Horror",
+        "Mystery",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 421892,
+      "kind": "movie",
+      "title": "Shrek 5",
+      "posterPath": "/zVGvsXptUWd1PgptipLNoIQYytW.jpg",
+      "releaseDate": "2027-06-30",
+      "runtime": null,
+      "overview": "Shrek and Donkey team up for another whirlwind, big-city adventure, this time in the magical city of Further Further Away.",
+      "tagline": "The All-Star returns.",
+      "genres": [
+        "Adventure",
+        "Animation",
+        "Comedy",
+        "Family",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 11324,
+      "kind": "movie",
+      "title": "Shutter Island",
+      "posterPath": "/nrmXQ0zcZUL8jFLrakWc90IR8z9.jpg",
+      "releaseDate": "2010-02-14",
+      "runtime": 138,
+      "overview": "World War II soldier-turned-U.S. Marshal Teddy Daniels investigates the disappearance of a patient from a hospital for the criminally insane, but his efforts are compromised by troubling visions and a mysterious doctor.",
+      "tagline": "Someone is missing.",
+      "genres": [
+        "Drama",
+        "Mystery",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 508442,
+      "kind": "movie",
+      "title": "Soul",
+      "posterPath": "/hm58Jw4Lw8OIeECIq5qyPYhAeRJ.jpg",
+      "releaseDate": "2020-12-25",
+      "runtime": 101,
+      "overview": "Joe Gardner is a middle school teacher with a love for jazz music. After a successful audition at the Half Note Club, he suddenly gets into an accident that separates his soul from his body and is transported to the You Seminar, a center in which souls develop and gain passions before being transported to a newborn child. Joe must enlist help from the other souls-in-training, like 22, a soul who has spent eons in the You Seminar, in order to get back to Earth.",
+      "tagline": "Everybody has a soul. Joe Gardner is about to find his.",
+      "genres": [
+        "Animation",
+        "Comedy",
+        "Family",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 557,
+      "kind": "movie",
+      "title": "Spider-Man",
+      "posterPath": "/or6XJBVpcEbIkma0V9zshnbEtx4.jpg",
+      "releaseDate": "2002-05-01",
+      "runtime": 121,
+      "overview": "After being bitten by a genetically altered spider at Oscorp, nerdy but endearing high school student Peter Parker is endowed with amazing powers to become the superhero known as Spider-Man.",
+      "tagline": "Go for the ultimate spin.",
+      "genres": [
+        "Action",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 558,
+      "kind": "movie",
+      "title": "Spider-Man 2",
+      "posterPath": "/aGuvNAaaZuWXYQQ6N2v7DeuP6mB.jpg",
+      "releaseDate": "2004-06-25",
+      "runtime": 127,
+      "overview": "Peter Parker is going through a major identity crisis. Burned out from being Spider-Man, he decides to shelve his superhero alter ego, which leaves the city suffering in the wake of carnage left by the evil Doc Ock. In the meantime, Parker still can't act on his feelings for Mary Jane Watson, a girl he's loved since childhood. A certain anger begins to brew in his best friend Harry Osborn as well...",
+      "tagline": "There's a hero in all of us.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 559,
+      "kind": "movie",
+      "title": "Spider-Man 3",
+      "posterPath": "/qFmwhVUoUSXjkKRmca5yGDEXBIj.jpg",
+      "releaseDate": "2007-05-01",
+      "runtime": 139,
+      "overview": "Peter Parker finally has the girl of his dreams, Mary Jane Watson, and New York City is in the throes of Spider-mania! But when a strange alien symbiote turns Spider-Man's suit black, his darkest demons come to light changing Spider-Man inside as well as out. Spider-Man is in for the fight of his life against a lethal mix of villains - the deadly Sandman, Venom, and the New Goblin - as well as the enemy within himself.",
+      "tagline": "The greatest battle lies within.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 911916,
+      "kind": "movie",
+      "title": "Spider-Man: Beyond the Spider-Verse",
+      "posterPath": "/jsMslDmt9Epo7Psq1JQph6Wukm3.jpg",
+      "releaseDate": "2027-06-16",
+      "runtime": null,
+      "overview": "Hunted by Miguel O'Hara's Spider Society and uncertain whether he can trust the friends who once stood beside him, Miles finds himself trapped in a universe where he comes face-to-face with the Prowler - an alternate version of himself who never became Spider-Man. With his father's life at stake, Miles has to find his way home and fight to change a future he refuses to believe is already written.",
+      "tagline": "You gotta make a choice. Or the choice makes you.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Animation",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 429617,
+      "kind": "movie",
+      "title": "Spider-Man: Far From Home",
+      "posterPath": "/4q2NNj4S5dG2RLF9CpXsej7yXl.jpg",
+      "releaseDate": "2019-06-28",
+      "runtime": 129,
+      "overview": "Peter Parker and his friends go on a summer trip to Europe. However, they will hardly be able to rest - Peter will have to agree to help Nick Fury uncover the mystery of creatures that cause natural disasters and destruction throughout the continent.",
+      "tagline": "It's time to step up.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 315635,
+      "kind": "movie",
+      "title": "Spider-Man: Homecoming",
+      "posterPath": "/c24sv2weTHPsmDa7jEMN0m2P3RT.jpg",
+      "releaseDate": "2017-07-05",
+      "runtime": 133,
+      "overview": "Following the events of Captain America: Civil War, Peter Parker, with the help of his mentor Tony Stark, tries to balance his life as an ordinary high school student in Queens, New York City, with fighting crime as his superhero alter ego Spider-Man as a new threat, the Vulture, emerges.",
+      "tagline": "Homework can wait. The city can't.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 632856,
+      "kind": "movie",
+      "title": "Spirited",
+      "posterPath": "/h3zAzTMs5EP3cKusOxFNGSFE1WI.jpg",
+      "releaseDate": "2022-11-10",
+      "runtime": 127,
+      "overview": "Each Christmas Eve, the Ghost of Christmas Present selects one dark soul to be reformed by a visit from three spirits. But this season, he picked the wrong Scrooge. Clint Briggs turns the tables on his ghostly host until Present finds himself reexamining his own past, present and future.",
+      "tagline": "Start your holidays on a high note.",
+      "genres": [
+        "Comedy"
+      ]
+    },
+    {
+      "id": 1893,
+      "kind": "movie",
+      "title": "Star Wars: Episode I - The Phantom Menace",
+      "posterPath": "/6wkfovpn7Eq8dYNKaG5PY3q2oq6.jpg",
+      "releaseDate": "1999-05-19",
+      "runtime": 136,
+      "overview": "Anakin Skywalker, a young slave strong with the Force, is discovered on Tatooine. Meanwhile, the evil Sith have returned, enacting their plot for revenge against the Jedi.",
+      "tagline": "Every saga has a beginning.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 1894,
+      "kind": "movie",
+      "title": "Star Wars: Episode II - Attack of the Clones",
+      "posterPath": "/oZNPzxqM2s5DyVWab09NTQScDQt.jpg",
+      "releaseDate": "2002-05-15",
+      "runtime": 142,
+      "overview": "Following an assassination attempt on Senator Padmé Amidala, Jedi Knights Anakin Skywalker and Obi-Wan Kenobi investigate a mysterious plot into the heart of the Separatist movement and the beginning of the Clone Wars.",
+      "tagline": "A Jedi shall not know anger. Nor hatred. Nor love.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 1895,
+      "kind": "movie",
+      "title": "Star Wars: Episode III - Revenge of the Sith",
+      "posterPath": "/xfSAoBEm9MNBjmlNcDYLvLSMlnq.jpg",
+      "releaseDate": "2005-05-17",
+      "runtime": 140,
+      "overview": "When the sinister Sith unveil a thousand-year-old plot to rule the galaxy, the Republic crumbles and from its ashes rises the evil Galactic Empire. Jedi hero Anakin Skywalker must choose a side.",
+      "tagline": "Every story has a hero. Every hero has a destiny. Every saga has an end.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 1417668,
+      "kind": "movie",
+      "title": "Star Wars: Starfighter",
+      "posterPath": "/6LJetiEQjXUE9kDpXavXpZN1Vjk.jpg",
+      "releaseDate": "2027-05-26",
+      "runtime": null,
+      "overview": "An original story set approximately five years after the events of Star Wars: The Rise of Skywalker.",
+      "tagline": "",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 140607,
+      "kind": "movie",
+      "title": "Star Wars: The Force Awakens",
+      "posterPath": "/wqnLdwVXoBjKibFRR5U3y0aDUhs.jpg",
+      "releaseDate": "2015-12-15",
+      "runtime": 136,
+      "overview": "Thirty years after defeating the Galactic Empire, Han Solo and his allies face a new threat from the evil Kylo Ren and his army of Stormtroopers.",
+      "tagline": "Every generation has a story.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 181808,
+      "kind": "movie",
+      "title": "Star Wars: The Last Jedi",
+      "posterPath": "/kOVEVeg59E0wsnXmF9nrh6OmWII.jpg",
+      "releaseDate": "2017-12-13",
+      "runtime": 152,
+      "overview": "Rey develops her newly discovered abilities with the guidance of Luke Skywalker, who is unsettled by the strength of her powers. Meanwhile, the Resistance prepares to do battle with the First Order.",
+      "tagline": "Let the past die.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 181812,
+      "kind": "movie",
+      "title": "Star Wars: The Rise of Skywalker",
+      "posterPath": "/db32LaOibwEliAmSL2jjDF6oDdj.jpg",
+      "releaseDate": "2019-12-18",
+      "runtime": 142,
+      "overview": "The surviving Resistance faces the First Order once again as the journey of Rey, Finn and Poe Dameron continues. With the power and knowledge of generations behind them, the final battle begins.",
+      "tagline": "The saga concludes.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 645757,
+      "kind": "movie",
+      "title": "That Christmas",
+      "posterPath": "/uR3uhztTAxGGK7Co0yyxVy4Gc7H.jpg",
+      "releaseDate": "2024-11-27",
+      "runtime": 91,
+      "overview": "It's an unforgettable Christmas for the townsfolk of Wellington-on-Sea when the worst snowstorm in history alters everyone's plans — including Santa's.",
+      "tagline": "The story of a Christmas that needed more than just a sack full of fixing.",
+      "genres": [
+        "Adventure",
+        "Animation",
+        "Comedy",
+        "Family",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 1930,
+      "kind": "movie",
+      "title": "The Amazing Spider-Man",
+      "posterPath": "/3zbb5XD0hEA8IpAcUmv1J9Rej3B.jpg",
+      "releaseDate": "2012-06-23",
+      "runtime": 136,
+      "overview": "A teenage Peter Parker grapples with both high school and amazing super-human crises as his alter-ego Spider-Man.",
+      "tagline": "The untold story begins.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 1300926,
+      "kind": "movie",
+      "title": "The Angry Birds Movie 3",
+      "posterPath": "/oxaW6X3xohnzdFSBKCrCjRDckMe.jpg",
+      "releaseDate": "2026-12-23",
+      "runtime": 96,
+      "overview": "Red faces his greatest challenge yet - surviving fatherhood - while saving the world.",
+      "tagline": "One big angry family.",
+      "genres": [
+        "Animation",
+        "Comedy",
+        "Family"
+      ]
+    },
+    {
+      "id": 1440769,
+      "kind": "movie",
+      "title": "The Beekeeper 2",
+      "posterPath": "/xlutnD8qZkrZmaDVyzIRCJlrUPp.jpg",
+      "releaseDate": "2027-01-13",
+      "runtime": 116,
+      "overview": "Pulled back into the fight when the Beekeeper organization goes rogue and sets its sights on controlling the government, Clay must take on the very group that made him.",
+      "tagline": "He's been busy.",
+      "genres": [
+        "Action",
+        "Crime",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 411,
+      "kind": "movie",
+      "title": "The Chronicles of Narnia: The Lion, the Witch and the Wardrobe",
+      "posterPath": "/iREd0rNCjYdf5Ar0vfaW32yrkm.jpg",
+      "releaseDate": "2005-12-07",
+      "runtime": 143,
+      "overview": "Four kids travel through a wardrobe to the land of Narnia and learn of their destiny to free it with the guidance of a mystical lion.",
+      "tagline": "The beloved masterpiece comes to life.",
+      "genres": [
+        "Adventure",
+        "Family",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 617126,
+      "kind": "movie",
+      "title": "The Fantastic 4: First Steps",
+      "posterPath": "/nf5qaSEvyYSNeFH0YhSs5EsBLX9.jpg",
+      "releaseDate": "2025-07-23",
+      "runtime": 115,
+      "overview": "Against the vibrant backdrop of a 1960s-inspired, retro-futuristic world, Marvel's First Family is forced to balance their roles as heroes with the strength of their family bond, while defending Earth from a ravenous space god called Galactus and his enigmatic Herald, Silver Surfer.",
+      "tagline": "Welcome to the family.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 290098,
+      "kind": "movie",
+      "title": "The Handmaiden",
+      "posterPath": "/dLlH4aNHdnmf62umnInL8xPlPzw.jpg",
+      "releaseDate": "2016-06-01",
+      "runtime": 145,
+      "overview": "1930s Korea, in the period of Japanese occupation, a new girl, Sook-hee, is hired as a handmaiden to a Japanese heiress, Hideko, who lives a secluded life on a large countryside estate with her domineering Uncle Kouzuki. But the maid has a secret. She is a pickpocket recruited by a swindler posing as a Japanese Count to help him seduce the Lady to steal her fortune.",
+      "tagline": "You're the one being tricked.",
+      "genres": [
+        "Drama",
+        "Romance",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 70160,
+      "kind": "movie",
+      "title": "The Hunger Games",
+      "posterPath": "/yXCbOiVDCxO71zI7cuwBRXdftq8.jpg",
+      "releaseDate": "2012-03-12",
+      "runtime": 142,
+      "overview": "In a dystopian society where the Capitol forces each district to send two young tributes to fight to the death in a televised spectacle, a girl volunteers to take her sister’s place, setting the stage for a struggle of survival and defiance.",
+      "tagline": "The world will be watching.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 101299,
+      "kind": "movie",
+      "title": "The Hunger Games: Catching Fire",
+      "posterPath": "/xLOTc1DEMJseC2rGCk88Bjggg06.jpg",
+      "releaseDate": "2013-11-15",
+      "runtime": 146,
+      "overview": "After surviving the Hunger Games, Katniss and Peeta struggle with the consequences of their victory as unrest spreads across Panem. Forced back into the spotlight, they become symbols of hope and resistance while the Capitol prepares a new and deadly challenge that will change the future of the nation forever.",
+      "tagline": "Remember who the enemy is.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 131631,
+      "kind": "movie",
+      "title": "The Hunger Games: Mockingjay - Part 1",
+      "posterPath": "/4FAA18ZIja70d1Tu5hr5cj2q1sB.jpg",
+      "releaseDate": "2014-11-19",
+      "runtime": 123,
+      "overview": "After surviving the Quarter Quell, Katniss finds herself in the hidden stronghold of District 13, where the rebellion against the Capitol is gaining momentum. Struggling with the weight of becoming the symbol of resistance, she must navigate fragile alliances while trying to protect those she loves. As propaganda battles rage and Panem moves closer to full-scale war, Katniss is forced to confront the true cost of revolution.",
+      "tagline": "Fire burns brighter in the darkness.",
+      "genres": [
+        "Adventure",
+        "Science Fiction",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 131634,
+      "kind": "movie",
+      "title": "The Hunger Games: Mockingjay - Part 2",
+      "posterPath": "/lImKHDfExAulp16grYm8zD5eONE.jpg",
+      "releaseDate": "2015-11-18",
+      "runtime": 137,
+      "overview": "As the war between the Capitol and the districts reaches its peak, Katniss Everdeen embarks on a perilous mission to liberate Panem and confront President Snow. Joined by a team of trusted allies, she navigates deadly traps, shifting loyalties, and the heavy cost of rebellion, determined to bring freedom to her people and end the Hunger Games once and for all.",
+      "tagline": "The fire will burn forever.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 10437,
+      "kind": "movie",
+      "title": "The Muppet Christmas Carol",
+      "posterPath": "/ssrV29QSVVJuemBHho0Qx7pFYak.jpg",
+      "releaseDate": "1992-12-11",
+      "runtime": 89,
+      "overview": "A retelling of the classic Dickens tale of Ebenezer Scrooge, miser extraordinaire. He is held accountable for his dastardly ways during nighttime visitations by the Ghosts of Christmas Past, Present and Future.",
+      "tagline": "",
+      "genres": [
+        "Comedy",
+        "Drama",
+        "Family",
+        "Fantasy",
+        "Music"
+      ]
+    },
+    {
+      "id": 1402,
+      "kind": "movie",
+      "title": "The Pursuit of Happyness",
+      "posterPath": "/lBYOKAMcxIvuk9s9hMuecB9dPBV.jpg",
+      "releaseDate": "2006-12-14",
+      "runtime": 117,
+      "overview": "A struggling salesman takes custody of his son as he's poised to begin a life-changing professional career.",
+      "tagline": "For his son, one man will reach for the impossible.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 116745,
+      "kind": "movie",
+      "title": "The Secret Life of Walter Mitty",
+      "posterPath": "/iAo1hlzsPV9XpYcLQp6Ud065tGO.jpg",
+      "releaseDate": "2013-12-18",
+      "runtime": 114,
+      "overview": "A timid magazine photo manager who lives life vicariously through daydreams embarks on a true-life adventure when a negative goes missing.",
+      "tagline": "Stop dreaming. Start living.",
+      "genres": [
+        "Adventure",
+        "Comedy",
+        "Drama",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 694,
+      "kind": "movie",
+      "title": "The Shining",
+      "posterPath": "/uAR0AWqhQL1hQa69UDEbb2rE5Wx.jpg",
+      "releaseDate": "1980-05-23",
+      "runtime": 144,
+      "overview": "Jack Torrance accepts a caretaker job at the Overlook Hotel, where he, along with his wife Wendy and their son Danny, must live isolated from the rest of the world for the winter. But they aren't prepared for the madness that lurks within.",
+      "tagline": "A masterpiece of modern horror.",
+      "genres": [
+        "Horror",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 745,
+      "kind": "movie",
+      "title": "The Sixth Sense",
+      "posterPath": "/4AfSDjjCy6T5LA1TMz0Lh2HlpRh.jpg",
+      "releaseDate": "1999-08-06",
+      "runtime": 107,
+      "overview": "Following an unexpected tragedy, child psychologist Malcolm Crowe meets a nine year old boy named Cole Sear, who is hiding a dark secret.",
+      "tagline": "Not every gift is a blessing.",
+      "genres": [
+        "Drama",
+        "Mystery",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 106646,
+      "kind": "movie",
+      "title": "The Wolf of Wall Street",
+      "posterPath": "/kW9LmvYHAaS9iA0tHmZVq8hQYoq.jpg",
+      "releaseDate": "2013-12-25",
+      "runtime": 180,
+      "overview": "A New York stockbroker refuses to cooperate in a large securities fraud case involving corruption on Wall Street, corporate banking world and mob infiltration. Based on Jordan Belfort's autobiography.",
+      "tagline": "Earn. Spend. Party.",
+      "genres": [
+        "Comedy",
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 10195,
+      "kind": "movie",
+      "title": "Thor",
+      "posterPath": "/prSfAi1xGrhLQNxVSUFh61xQ4Qy.jpg",
+      "releaseDate": "2011-04-27",
+      "runtime": 115,
+      "overview": "Against his father Odin's will, The Mighty Thor - a powerful but arrogant warrior god - recklessly reignites an ancient war. Thor is cast down to Earth and forced to live among humans as punishment. Once here, Thor learns what it takes to be a true hero when the most dangerous villain of his world sends the darkest forces of Asgard to invade Earth.",
+      "tagline": "Courage is immortal.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 616037,
+      "kind": "movie",
+      "title": "Thor: Love and Thunder",
+      "posterPath": "/pIkRyD18kl4FhoCNQuWxWu5cBLM.jpg",
+      "releaseDate": "2022-07-06",
+      "runtime": 119,
+      "overview": "After his retirement is interrupted by Gorr the God Butcher, a galactic killer who seeks the extinction of the gods, Thor Odinson enlists the help of King Valkyrie, Korg, and ex-girlfriend Jane Foster, who now wields Mjolnir as the Mighty Thor. Together they embark upon a harrowing cosmic adventure to uncover the mystery of the God Butcher’s vengeance and stop him before it’s too late.",
+      "tagline": "The one is not the only.",
+      "genres": [
+        "Action",
+        "Comedy",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 284053,
+      "kind": "movie",
+      "title": "Thor: Ragnarok",
+      "posterPath": "/rzRwTcFvttcN1ZpX2xv4j3tSdJu.jpg",
+      "releaseDate": "2017-10-24",
+      "runtime": 131,
+      "overview": "Thor is imprisoned on the other side of the universe and finds himself in a race against time to get back to Asgard to stop Ragnarok, the destruction of his home-world and the end of Asgardian civilization, at the hands of a powerful new threat, the ruthless Hela.",
+      "tagline": "No hammer. No problem.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Comedy",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 76338,
+      "kind": "movie",
+      "title": "Thor: The Dark World",
+      "posterPath": "/wp6OxE4poJ4G7c0U2ZIXasTSMR7.jpg",
+      "releaseDate": "2013-10-30",
+      "runtime": 112,
+      "overview": "Thor fights to restore order across the cosmos… but an ancient race led by the vengeful Malekith returns to plunge the universe back into darkness. Faced with an enemy that even Odin and Asgard cannot withstand, Thor must embark on his most perilous and personal journey yet, one that will reunite him with Jane Foster and force him to sacrifice everything to save us all.",
+      "tagline": "Delve into the darkness.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Fantasy"
+      ]
+    },
+    {
+      "id": 986056,
+      "kind": "movie",
+      "title": "Thunderbolts*",
+      "posterPath": "/hqcexYHbiTBfDIdDWxrxPtVndBX.jpg",
+      "releaseDate": "2025-04-30",
+      "runtime": 127,
+      "overview": "After finding themselves ensnared in a death trap, seven disillusioned castoffs must embark on a dangerous mission that will force them to confront the darkest corners of their pasts.",
+      "tagline": "Everyone deserves a second shot.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
+      "id": 1421903,
+      "kind": "movie",
+      "title": "Werwulf",
+      "posterPath": "/imnkSt4PSQpxIuyiRpJCiLk3SZz.jpg",
+      "releaseDate": "2026-12-25",
+      "runtime": 121,
+      "overview": "A harrowing tale of devotion, damnation and the devil within.",
+      "tagline": "Devoureth all mankynde.",
+      "genres": [
+        "Horror"
+      ]
+    },
+    {
+      "id": 127585,
+      "kind": "movie",
+      "title": "X-Men: Days of Future Past",
+      "posterPath": "/tYfijzolzgoMOtegh1Y7j2Enorg.jpg",
+      "releaseDate": "2014-05-15",
+      "runtime": 132,
+      "overview": "The ultimate X-Men ensemble fights a war for the survival of the species across two time periods as they join forces with their younger selves in an epic battle that must change the past – to save our future.",
+      "tagline": "To save the future, they must alter the past.",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science Fiction"
+      ]
+    },
+    {
       "id": 15621,
       "kind": "show",
       "title": "The Newsroom",
@@ -3250,6 +4347,1272 @@
       "genres": [
         "Animation",
         "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 15260,
+      "kind": "show",
+      "title": "Adventure Time",
+      "posterPath": "/qk3eQ8jW4opJ48gFWYUXWaMT4l.jpg",
+      "releaseDate": "2010-04-05",
+      "runtime": null,
+      "overview": "Young Finn and his shape-shifting dog buddy, Jake, go on a series of surreal adventures as they journey through the postapocalyptic Land of Ooo.",
+      "tagline": "They’re not righteous, they’re wrongteous!",
+      "genres": [
+        "Animation",
+        "Comedy",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 1433,
+      "kind": "show",
+      "title": "American Dad!",
+      "posterPath": "/eb9sH2am9IUSQ8GhXTNAVoujk8W.jpg",
+      "releaseDate": "2005-02-06",
+      "runtime": 23,
+      "overview": "The series focuses on an eccentric motley crew that is the Smith family and their three housemates: Father, husband, and breadwinner Stan Smith; his better half housewife, Francine Smith; their college-aged daughter, Hayley Smith; and their high-school-aged son, Steve Smith. Outside of the Smith family, there are three additional main characters, including Hayley's boyfriend turned husband, Jeff Fischer; the family's man-in-a-goldfish-body pet, Klaus; and most notably the family's zany alien, Roger, who is \"full of masquerades, brazenness, and shocking antics.\"",
+      "tagline": "From the creator of \"Family Guy\" comes a man who will stop at nothing to protect his country.",
+      "genres": [
+        "Animation",
+        "Comedy"
+      ]
+    },
+    {
+      "id": 83867,
+      "kind": "show",
+      "title": "Andor",
+      "posterPath": "/khZqmwHQicTYoS7Flreb9EddFZC.jpg",
+      "releaseDate": "2022-09-21",
+      "runtime": null,
+      "overview": "In an era filled with danger, deception and intrigue, Cassian Andor will discover the difference he can make in the struggle against the tyrannical Galactic Empire. He embarks on a path that is destined to turn him into a rebel hero.",
+      "tagline": "The Rebellion begins.",
+      "genres": [
+        "Drama",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 1412,
+      "kind": "show",
+      "title": "Arrow",
+      "posterPath": "/u8ZHFj1jC384JEkTt3vNg1DfWEb.jpg",
+      "releaseDate": "2012-10-10",
+      "runtime": 44,
+      "overview": "Spoiled billionaire playboy Oliver Queen is missing and presumed dead when his yacht is lost at sea. He returns five years later a changed man, determined to clean up the city as a hooded vigilante armed with a bow.",
+      "tagline": "Heroes fall. Legends rise.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Action & Adventure"
+      ]
+    },
+    {
+      "id": 246,
+      "kind": "show",
+      "title": "Avatar: The Last Airbender",
+      "posterPath": "/9RQhVb3r3mCMqYVhLoCu4EvuipP.jpg",
+      "releaseDate": "2005-02-21",
+      "runtime": 25,
+      "overview": "In a war-torn world of elemental magic, a young boy reawakens to undertake a dangerous mystic quest to fulfill his destiny as the Avatar, and bring peace to the world.",
+      "tagline": "Water. Earth. Fire. Air.",
+      "genres": [
+        "Animation",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 62852,
+      "kind": "show",
+      "title": "Billions",
+      "posterPath": "/edwYPQdZE998d748AdwWLsfy0rl.jpg",
+      "releaseDate": "2016-01-17",
+      "runtime": null,
+      "overview": "Shrewd, savvy U.S. Attorney Chuck Rhoades and the brilliant, ambitious hedge fund king Bobby \"Axe\" Axelrod are on an explosive collision course, with each using all of his considerable smarts, power and influence to outmaneuver the other. The stakes are in the billions in this timely, provocative series.",
+      "tagline": "Go for broke.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 42009,
+      "kind": "show",
+      "title": "Black Mirror",
+      "posterPath": "/seN6rRfN0I6n8iDXjlSMk1QjNcq.jpg",
+      "releaseDate": "2011-12-04",
+      "runtime": 90,
+      "overview": "Twisted tales run wild in this mind-bending anthology series that reveals humanity's worst traits, greatest innovations and more.",
+      "tagline": "The future is bright.",
+      "genres": [
+        "Drama",
+        "Mystery",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 91239,
+      "kind": "show",
+      "title": "Bridgerton",
+      "posterPath": "/luoKpgVwi1E5nQsi7W0UuKHu2Rq.jpg",
+      "releaseDate": "2020-12-25",
+      "runtime": null,
+      "overview": "Wealth, lust, and betrayal set in the backdrop of Regency era England, seen through the eyes of the powerful Bridgerton family.",
+      "tagline": "Even a wallflower can bloom.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 1427,
+      "kind": "show",
+      "title": "Broadchurch",
+      "posterPath": "/2NhBFUTg5KVBmGwafxtLwVdsqrr.jpg",
+      "releaseDate": "2013-03-04",
+      "runtime": null,
+      "overview": "The murder of a young boy in a small coastal town brings a media frenzy, which threatens to tear the community apart.",
+      "tagline": "A town wrapped in secrets.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Mystery"
+      ]
+    },
+    {
+      "id": 95,
+      "kind": "show",
+      "title": "Buffy the Vampire Slayer",
+      "posterPath": "/y7fVZkyheCEQHDUEHwNmYENGfT2.jpg",
+      "releaseDate": "1997-03-10",
+      "runtime": null,
+      "overview": "Into every generation a slayer is born: one girl in all the world, a chosen one. She alone will wield the strength and skill to fight the vampires, demons, and the forces of darkness; to stop the spread of their evil and the swell of their number. She is the Slayer.",
+      "tagline": "Get home before dark.",
+      "genres": [
+        "Comedy",
+        "Drama",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 114410,
+      "kind": "show",
+      "title": "Chainsaw Man",
+      "posterPath": "/npdB6eFzizki0WaZ1OvKcJrWe97.jpg",
+      "releaseDate": "2022-10-12",
+      "runtime": null,
+      "overview": "Denji has a simple dream—to live a happy and peaceful life, spending time with a girl he likes. This is a far cry from reality, however, as Denji is forced by the yakuza into killing devils in order to pay off his crushing debts. Using his pet devil Pochita as a weapon, he is ready to do anything for a bit of cash.",
+      "tagline": "",
+      "genres": [
+        "Animation",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 58841,
+      "kind": "show",
+      "title": "Chicago P.D.",
+      "posterPath": "/w7R4ooo2IbOfBKOoMDwaiMGsNQf.jpg",
+      "releaseDate": "2014-01-08",
+      "runtime": 52,
+      "overview": "A riveting police drama about the men and women of the Chicago Police Department's District 21 who put it all on the line to serve and protect their community. District 21 is made up of two distinctly different groups: the uniformed cops who patrol the beat and go head-to-head with the city's street crimes and the Intelligence Unit that combats the city's major offenses - organized crime, drug trafficking, high profile murders and beyond.",
+      "tagline": "Welcome home.",
+      "genres": [
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 202555,
+      "kind": "show",
+      "title": "Daredevil: Born Again",
+      "posterPath": "/xDUoAsU8lQHOOoRkFiBuarmACDN.jpg",
+      "releaseDate": "2025-03-04",
+      "runtime": 61,
+      "overview": "Matt Murdock, a blind lawyer with heightened abilities, is fighting for justice through his bustling law firm, while former mob boss Wilson Fisk pursues his own political endeavors in New York. When their past identities begin to emerge, both men find themselves on an inevitable collision course.",
+      "tagline": "All hell breaks loose.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Action & Adventure"
+      ]
+    },
+    {
+      "id": 13916,
+      "kind": "show",
+      "title": "Death Note",
+      "posterPath": "/tCZFfYTIwrR7n94J6G14Y4hAFU6.jpg",
+      "releaseDate": "2006-10-04",
+      "runtime": 22,
+      "overview": "Light Yagami is an ace student with great prospects—and he’s bored out of his mind. But all that changes when he finds the Death Note, a notebook dropped by a rogue Shinigami death god. Any human whose name is written in the notebook dies, and Light has vowed to use the power of the Death Note to rid the world of evil. But will Light succeed in his noble goal, or will the Death Note turn him into the very thing he fights against?",
+      "tagline": "The human whose name is written in this note shall die.",
+      "genres": [
+        "Animation",
+        "Mystery",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 85937,
+      "kind": "show",
+      "title": "Demon Slayer: Kimetsu no Yaiba",
+      "posterPath": "/xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg",
+      "releaseDate": "2019-04-06",
+      "runtime": null,
+      "overview": "It is the Taisho Period in Japan. Tanjiro, a kindhearted boy who sells charcoal for a living, finds his family slaughtered by a demon. To make matters worse, his younger sister Nezuko, the sole survivor, has been transformed into a demon herself. Though devastated by this grim reality, Tanjiro resolves to become a “demon slayer” so that he can turn his sister back into a human, and kill the demon that massacred his family.",
+      "tagline": "",
+      "genres": [
+        "Animation",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 1405,
+      "kind": "show",
+      "title": "Dexter",
+      "posterPath": "/i8ORB1biusVy703lGxUi5Rle6zA.jpg",
+      "releaseDate": "2006-10-01",
+      "runtime": 58,
+      "overview": "Dexter Morgan, a blood spatter pattern analyst for the Miami Metro Police also leads a secret life as a serial killer, hunting down criminals who have slipped through the cracks of justice.",
+      "tagline": "A serial killer with a heart..... just pray it's not yours.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Mystery"
+      ]
+    },
+    {
+      "id": 57243,
+      "kind": "show",
+      "title": "Doctor Who",
+      "posterPath": "/lHfmc6d8pOVFrD0eOKPiDbjeucG.jpg",
+      "releaseDate": "2005-03-26",
+      "runtime": null,
+      "overview": "The Doctor is a Time Lord: a 900 year old alien with 2 hearts, part of a gifted civilization who mastered time travel. The Doctor saves planets for a living—more of a hobby actually, and the Doctor's very, very good at it.",
+      "tagline": "Space. For all.",
+      "genres": [
+        "Drama",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 76669,
+      "kind": "show",
+      "title": "Elite",
+      "posterPath": "/3NTAbAiao4JLzFQw6YxP1YZppM8.jpg",
+      "releaseDate": "2018-10-05",
+      "runtime": null,
+      "overview": "When three working class kids enroll in the most exclusive school in Spain, the clash between the wealthy and the poor students leads to tragedy.",
+      "tagline": "",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Mystery"
+      ]
+    },
+    {
+      "id": 106379,
+      "kind": "show",
+      "title": "Fallout",
+      "posterPath": "/AnsSKR9LuK0T9bAOcPVA3PUvyWj.jpg",
+      "releaseDate": "2024-04-10",
+      "runtime": 75,
+      "overview": "The story of haves and have-nots in a world in which there’s almost nothing left to have. 200 years after the apocalypse, the gentle denizens of luxury fallout shelters are forced to return to the irradiated hellscape their ancestors left behind — and are shocked to discover an incredibly complex, gleefully weird, and highly violent universe waiting for them.",
+      "tagline": "The world deserves a better ending.",
+      "genres": [
+        "Drama",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 1434,
+      "kind": "show",
+      "title": "Family Guy",
+      "posterPath": "/3PFsEuAiyLkWsP4GG6dIV37Q6gu.jpg",
+      "releaseDate": "1999-01-31",
+      "runtime": null,
+      "overview": "Sick, twisted, politically incorrect and Freakin' Sweet animated series featuring the adventures of the dysfunctional Griffin family. Bumbling Peter and long-suffering Lois have three kids. Stewie (a brilliant but sadistic baby bent on killing his mother and taking over the world), Meg (the oldest, and is the most unpopular girl in town) and Chris (the middle kid, he's not very bright but has a passion for movies). The final member of the family is Brian - a talking dog and much more than a pet, he keeps Stewie in check whilst sipping Martinis and sorting through his own life issues.",
+      "tagline": "Don't die laughing. We could get sued.",
+      "genres": [
+        "Animation",
+        "Comedy"
+      ]
+    },
+    {
+      "id": 1437,
+      "kind": "show",
+      "title": "Firefly",
+      "posterPath": "/vZcKsy4sGAvWMVqLluwYuoi11Kj.jpg",
+      "releaseDate": "2002-09-20",
+      "runtime": 88,
+      "overview": "In the year 2517, the universe is a vast frontier where lawlessness reigns and adventure awaits! Join Captain Malcolm Reynolds and his ragtag crew aboard the spaceship Serenity as they navigate the fringes of society, battling the oppressive Alliance and facing off against ruthless bounty hunters.",
+      "tagline": "You can't take the sky from me.",
+      "genres": [
+        "Drama",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 67070,
+      "kind": "show",
+      "title": "Fleabag",
+      "posterPath": "/27vEYsRKa3eAniwmoccOoluEXQ1.jpg",
+      "releaseDate": "2016-07-21",
+      "runtime": null,
+      "overview": "A portrait into the mind of a dry-witted, sexual, angry, porn-watching, grief-riddled woman, trying to make sense of the world. As she hurls herself headlong at modern living, Fleabag is thrown roughly up against the walls of contemporary London, with all its frenetic energy, late nights, and bright lights.",
+      "tagline": "Hilarious and hurtful.",
+      "genres": [
+        "Comedy",
+        "Drama"
+      ]
+    },
+    {
+      "id": 1668,
+      "kind": "show",
+      "title": "Friends",
+      "posterPath": "/2koX1xLkpTQM4IZebYvKysFW1Nh.jpg",
+      "releaseDate": "1994-09-22",
+      "runtime": 52,
+      "overview": "Six young people from New York City, on their own and struggling to survive in the real world, find the companionship, comfort and support they get from each other to be the perfect antidote to the pressures of life.",
+      "tagline": "I'll be there for you.",
+      "genres": [
+        "Comedy"
+      ]
+    },
+    {
+      "id": 209867,
+      "kind": "show",
+      "title": "Frieren: Beyond Journey's End",
+      "posterPath": "/dqZENchTd7lp5zht7BdlqM7RBhD.jpg",
+      "releaseDate": "2023-09-29",
+      "runtime": 26,
+      "overview": "After the party of heroes defeated the Demon King, they restored peace to the land and returned to lives of solitude. Generations pass, and the elven mage Frieren comes face to face with humanity's mortality. She takes on a new apprentice and promises to fulfill old friends' dying wishes. Can an elven mind make peace with the nature of life and death? Frieren embarks on her quest to find out.",
+      "tagline": "Living means being known and remembered by someone.",
+      "genres": [
+        "Animation",
+        "Drama",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 124364,
+      "kind": "show",
+      "title": "FROM",
+      "posterPath": "/pRtJagIxpfODzzb0T0NAvZSzErC.jpg",
+      "releaseDate": "2022-02-20",
+      "runtime": null,
+      "overview": "Unravel the mystery of a nightmarish town in middle America that traps all those who enter. As the unwilling residents fight to keep a sense of normalcy and search for a way out, they must also survive the threats of the surrounding forest – including the terrifying creatures that come out when the sun goes down.",
+      "tagline": "",
+      "genres": [
+        "Drama",
+        "Mystery",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 1399,
+      "kind": "show",
+      "title": "Game of Thrones",
+      "posterPath": "/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg",
+      "releaseDate": "2011-04-17",
+      "runtime": 82,
+      "overview": "Seven noble families fight for control of the mythical land of Westeros. Friction between the houses leads to full-scale war. All while a very ancient evil awakens in the farthest north. Amidst the war, a neglected military order of misfits, the Night's Watch, is all that stands between the realms of men and icy horrors beyond.",
+      "tagline": "Winter is coming.",
+      "genres": [
+        "Drama",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 1416,
+      "kind": "show",
+      "title": "Grey's Anatomy",
+      "posterPath": "/hjJkrLXhWvGHpLeLBDFznpBTY1S.jpg",
+      "releaseDate": "2005-03-27",
+      "runtime": 86,
+      "overview": "Follows the personal and professional lives of a group of doctors at Seattle's Grey Sloan Memorial Hospital.",
+      "tagline": "Begin again.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 1408,
+      "kind": "show",
+      "title": "House",
+      "posterPath": "/3Cz7ySOQJmqiuTdrc6CY0r65yDI.jpg",
+      "releaseDate": "2004-11-16",
+      "runtime": 88,
+      "overview": "Dr. Gregory House, a drug-addicted, unconventional, misanthropic medical genius, leads a team of diagnosticians at the fictional Princeton–Plainsboro Teaching Hospital in New Jersey.",
+      "tagline": "Everybody lies.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 1425,
+      "kind": "show",
+      "title": "House of Cards",
+      "posterPath": "/hKWxWjFwnMvkWQawbhvC0Y7ygQ8.jpg",
+      "releaseDate": "2013-02-01",
+      "runtime": 60,
+      "overview": "Betrayed by the White House, Congressman Frank Underwood embarks on a ruthless rise to power. Blackmail, seduction and ambition are his weapons.",
+      "tagline": "There are two kinds of pain.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 94997,
+      "kind": "show",
+      "title": "House of the Dragon",
+      "posterPath": "/7V0Ebks0GgpKvQ7QbLAIdX5dos4.jpg",
+      "releaseDate": "2022-08-21",
+      "runtime": 70,
+      "overview": "The Targaryen dynasty is at the absolute apex of its power, with more than 15 dragons under their yoke. Most empires crumble from such heights. In the case of the Targaryens, their slow fall begins when King Viserys breaks with a century of tradition by naming his daughter Rhaenyra heir to the Iron Throne. But when Viserys later fathers a son, the court is shocked when Rhaenyra retains her status as his heir, and seeds of division sow friction across the realm.",
+      "tagline": "Win or die.",
+      "genres": [
+        "Drama",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 1100,
+      "kind": "show",
+      "title": "How I Met Your Mother",
+      "posterPath": "/b34jPzmB0wZy7EjUZoleXOl2RRI.jpg",
+      "releaseDate": "2005-09-19",
+      "runtime": null,
+      "overview": "A father recounts to his children - through a series of flashbacks - the journey he and his four best friends took leading up to him meeting their mother.",
+      "tagline": "A love story in reverse.",
+      "genres": [
+        "Comedy"
+      ]
+    },
+    {
+      "id": 90812,
+      "kind": "show",
+      "title": "Industry",
+      "posterPath": "/mZ7YFEOxAKfjXJKWm0sYFXQ8n8A.jpg",
+      "releaseDate": "2020-11-09",
+      "runtime": null,
+      "overview": "In the cutthroat world of international finance, a group of young graduates compete for a limited set of permanent positions at a top investment bank in London. The boundaries between colleague, friend, lover, and enemy soon blur as they immerse themselves in a company culture defined as much by sex, drugs and ego as it is by deals and dividends.",
+      "tagline": "The stakes have never been higher.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 95557,
+      "kind": "show",
+      "title": "INVINCIBLE",
+      "posterPath": "/4tblBrslcKSifMVZ3TmtT2ukMor.jpg",
+      "releaseDate": "2021-03-25",
+      "runtime": 56,
+      "overview": "Mark Grayson is a normal teenager except for the fact that his father is the most powerful superhero on the planet. Shortly after his seventeenth birthday, Mark begins to develop powers of his own and enters into his father's tutelage.",
+      "tagline": "Almost there.",
+      "genres": [
+        "Animation",
+        "Drama",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 95479,
+      "kind": "show",
+      "title": "Jujutsu Kaisen",
+      "posterPath": "/fHpKWq9ayzSk8nSwqRuaAUemRKh.jpg",
+      "releaseDate": "2020-10-03",
+      "runtime": null,
+      "overview": "Yuji Itadori is a boy with tremendous physical strength, though he lives a completely ordinary high school life. One day, to save a classmate who has been attacked by curses, he eats the finger of Ryomen Sukuna, taking the curse into his own soul. From then on, he shares one body with Ryomen Sukuna. Guided by the most powerful of sorcerers, Satoru Gojo, Itadori is admitted to Tokyo Jujutsu High School, an organization that fights the curses... and thus begins the heroic tale of a boy who became a curse to exorcise a curse, a life from which he could never turn back.",
+      "tagline": "A boy fights... for \"the right death.\"",
+      "genres": [
+        "Animation",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 2734,
+      "kind": "show",
+      "title": "Law & Order: Special Victims Unit",
+      "posterPath": "/pHNhUwSXuDQ9jPZOCb8SgJaQZsc.jpg",
+      "releaseDate": "1999-09-20",
+      "runtime": null,
+      "overview": "In the criminal justice system, sexually-based offenses are considered especially heinous. In New York City, the dedicated detectives who investigate these vicious felonies are members of an elite squad known as the Special Victims Unit. These are their stories.",
+      "tagline": "Hope in the darkness.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Mystery"
+      ]
+    },
+    {
+      "id": 84958,
+      "kind": "show",
+      "title": "Loki",
+      "posterPath": "/kEl2t3OhXc3Zb9FBh1AuYzRTgZp.jpg",
+      "releaseDate": "2021-06-09",
+      "runtime": 59,
+      "overview": "After stealing the Tesseract during the events of “Avengers: Endgame,” an alternate version of Loki is brought to the mysterious Time Variance Authority, a bureaucratic organization that exists outside of time and space and monitors the timeline. They give Loki a choice: face being erased from existence due to being a “time variant” or help fix the timeline and stop a greater threat.",
+      "tagline": "Loki's time has come.",
+      "genres": [
+        "Drama",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 4607,
+      "kind": "show",
+      "title": "Lost",
+      "posterPath": "/og6S0aTZU6YUJAbqxeKjCa3kY1E.jpg",
+      "releaseDate": "2004-09-22",
+      "runtime": 105,
+      "overview": "Stripped of everything, the survivors of a horrific plane crash must work together to stay alive. But the island holds many secrets.",
+      "tagline": "Everything happens for a reason.",
+      "genres": [
+        "Drama",
+        "Mystery",
+        "Action & Adventure"
+      ]
+    },
+    {
+      "id": 63174,
+      "kind": "show",
+      "title": "Lucifer",
+      "posterPath": "/ekZobS8isE6mA53RAiGDG93hBxL.jpg",
+      "releaseDate": "2016-01-25",
+      "runtime": 62,
+      "overview": "Bored and unhappy as the Lord of Hell, Lucifer Morningstar abandoned his throne and retired to Los Angeles, where he has teamed up with LAPD detective Chloe Decker to take down criminals. But the longer he's away from the underworld, the greater the threat that the worst of humanity could escape.",
+      "tagline": "It's good to be bad.",
+      "genres": [
+        "Crime",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 1104,
+      "kind": "show",
+      "title": "Mad Men",
+      "posterPath": "/5jOedTeytYzlJZwU66MFjmLHhHX.jpg",
+      "releaseDate": "2007-07-19",
+      "runtime": null,
+      "overview": "Set in 1960-1970 New York, this sexy, stylized and provocative drama follows the lives of the ruthlessly competitive men and women of Madison Avenue advertising.",
+      "tagline": "Where the truth lies.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 61889,
+      "kind": "show",
+      "title": "Marvel's Daredevil",
+      "posterPath": "/QWbPaDxiB6LW2LjASknzYBvjMj.jpg",
+      "releaseDate": "2015-04-10",
+      "runtime": null,
+      "overview": "Lawyer-by-day Matt Murdock uses his heightened senses from being blinded as a young boy to fight crime at night on the streets of Hell’s Kitchen as Daredevil.",
+      "tagline": "Do not fear the dark. Become it.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Action & Adventure"
+      ]
+    },
+    {
+      "id": 62126,
+      "kind": "show",
+      "title": "Marvel's Luke Cage",
+      "posterPath": "/yzM1hMB3PUJqbISX0f421b3xOjB.jpg",
+      "releaseDate": "2016-09-30",
+      "runtime": 69,
+      "overview": "Given superstrength and durability by a sabotaged experiment, a wrongly accused man escapes prison to become a superhero for hire.",
+      "tagline": "Hero is your word, not mine.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Action & Adventure"
+      ]
+    },
+    {
+      "id": 1421,
+      "kind": "show",
+      "title": "Modern Family",
+      "posterPath": "/k5Qg5rgPoKdh3yTJJrLtyoyYGwC.jpg",
+      "releaseDate": "2009-09-23",
+      "runtime": 24,
+      "overview": "The Pritchett-Dunphy-Tucker clan is a wonderfully large and blended family. They give us an honest and often hilarious look into the sometimes warm, sometimes twisted, embrace of the modern family.",
+      "tagline": "One big (straight, gay, multi-cultural, traditional) happy family.",
+      "genres": [
+        "Comedy"
+      ]
+    },
+    {
+      "id": 71446,
+      "kind": "show",
+      "title": "Money Heist",
+      "posterPath": "/reEMJA1uzscCbkpeRJeTT2bjqUp.jpg",
+      "releaseDate": "2017-05-02",
+      "runtime": 90,
+      "overview": "To carry out the biggest heist in history, a mysterious man called The Professor recruits a band of eight robbers who have a single characteristic: none of them has anything to lose. Five months of seclusion - memorizing every step, every detail, every probability - culminate in eleven days locked up in the National Coinage and Stamp Factory of Spain, surrounded by police forces and with dozens of hostages in their power, to find out whether their suicide wager will lead to everything or nothing.",
+      "tagline": "The perfect robbery.",
+      "genres": [
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 62560,
+      "kind": "show",
+      "title": "Mr. Robot",
+      "posterPath": "/kv1nRqgebSsREnd7vdC2pSGjpLo.jpg",
+      "releaseDate": "2015-06-24",
+      "runtime": 66,
+      "overview": "A young programmer, Elliot, suffers from a debilitating anti-social disorder and decides that he can only connect to people by hacking them. He wields his skills as a weapon to protect the people that he cares about. Elliot finds himself in the intersection between a cybersecurity firm he works for and the underworld organizations that are recruiting him to bring down corporate America.",
+      "tagline": "Control is an illusion.",
+      "genres": [
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 63351,
+      "kind": "show",
+      "title": "Narcos",
+      "posterPath": "/rTmal9fDbwh5F0waol2hq35U4ah.jpg",
+      "releaseDate": "2015-08-28",
+      "runtime": 61,
+      "overview": "A gritty chronicle of the war against Colombia's infamously violent and powerful drug cartels.",
+      "tagline": "There's no business like blow business.",
+      "genres": [
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 89905,
+      "kind": "show",
+      "title": "Normal People",
+      "posterPath": "/tbKSsFd4ImzUgbYolttkq4pmOPQ.jpg",
+      "releaseDate": "2020-04-26",
+      "runtime": null,
+      "overview": "Marianne and Connell weave in and out of each other's lives in this exploration of sex, power and the desire to love and be loved.",
+      "tagline": "Drawn together. Driven apart.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 37854,
+      "kind": "show",
+      "title": "One Piece",
+      "posterPath": "/dB4EDhre2dsC2kxYDavyKWqLQwi.jpg",
+      "releaseDate": "1999-10-20",
+      "runtime": 49,
+      "overview": "Years ago, the fearsome Pirate King, Gol D. Roger was executed leaving a huge pile of treasure and the famous \"One Piece\" behind. Whoever claims the \"One Piece\" will be named the new King of the Pirates.\n\nMonkey D. Luffy, a boy who consumed a \"Devil Fruit,\" decides to follow in the footsteps of his idol, the pirate Shanks, and find the One Piece. It helps, of course, that his body has the properties of rubber and that he's surrounded by a bevy of skilled fighters and thieves to help him along the way.\n\nLuffy will do anything to get the One Piece and become King of the Pirates!",
+      "tagline": "Set sail for One Piece!",
+      "genres": [
+        "Animation",
+        "Comedy",
+        "Action & Adventure"
+      ]
+    },
+    {
+      "id": 107113,
+      "kind": "show",
+      "title": "Only Murders in the Building",
+      "posterPath": "/tvdmO28R440JQVdThrNPrOl5vBm.jpg",
+      "releaseDate": "2021-08-31",
+      "runtime": 41,
+      "overview": "Three strangers share an obsession with true crime and suddenly find themselves wrapped up in one.",
+      "tagline": "The building always wins.",
+      "genres": [
+        "Comedy",
+        "Crime",
+        "Mystery"
+      ]
+    },
+    {
+      "id": 100757,
+      "kind": "show",
+      "title": "Outer Banks",
+      "posterPath": "/ovDgO2LPfwdVRfvScAqo9aMiIW.jpg",
+      "releaseDate": "2020-04-15",
+      "runtime": 85,
+      "overview": "On a North Carolina island of haves and have-nots, John B and his tight-knit crew of friends find mystery and adventure while hunting for lost treasure.",
+      "tagline": "Pogues for life.",
+      "genres": [
+        "Mystery",
+        "Action & Adventure"
+      ]
+    },
+    {
+      "id": 208825,
+      "kind": "show",
+      "title": "Parasyte: The Grey",
+      "posterPath": "/9UPneQ4NF7g6WDNSFE5qyt88wJn.jpg",
+      "releaseDate": "2024-04-05",
+      "runtime": null,
+      "overview": "When unidentified parasites violently take over human hosts and gain power, humanity must rise to combat the growing threat.",
+      "tagline": "The parasites hidden amongst us.",
+      "genres": [
+        "Sci-Fi & Fantasy",
+        "Action & Adventure",
+        "Drama"
+      ]
+    },
+    {
+      "id": 60574,
+      "kind": "show",
+      "title": "Peaky Blinders",
+      "posterPath": "/vUUqzWa2LnHIVqkaKVlVGkVcZIW.jpg",
+      "releaseDate": "2013-09-12",
+      "runtime": 79,
+      "overview": "A gangster family epic set in 1919 Birmingham, England and centered on a gang who sew razor blades in the peaks of their caps, and their fierce boss Tommy Shelby, who means to move up in the world.",
+      "tagline": "London's for the taking.",
+      "genres": [
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 103540,
+      "kind": "show",
+      "title": "Percy Jackson and the Olympians",
+      "posterPath": "/zofPiEpwCRYaezOncTlQwXebHFU.jpg",
+      "releaseDate": "2023-12-19",
+      "runtime": 49,
+      "overview": "Percy Jackson is on a dangerous quest. Outrunning monsters and outwitting gods, he must journey across America to return Zeus's master bolt and stop an all-out war. With the help of his friends Annabeth and Grover, Percy's journey will lead him closer to the answers he seeks: how to fit into a world where he feels out of place, and who he's destined to be.",
+      "tagline": "A Titan's curse. A hero's destiny.",
+      "genres": [
+        "Drama",
+        "Family",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 68595,
+      "kind": "show",
+      "title": "Planet Earth II",
+      "posterPath": "/5maYKYzWpE68ycxGh1luu4P2LOS.jpg",
+      "releaseDate": "2016-11-06",
+      "runtime": null,
+      "overview": "David Attenborough presents a documentary series exploring how animals meet the challenges of surviving in the most iconic habitats on earth.",
+      "tagline": "A new world revealed.",
+      "genres": [
+        "Documentary",
+        "Family"
+      ]
+    },
+    {
+      "id": 60625,
+      "kind": "show",
+      "title": "Rick and Morty",
+      "posterPath": "/owhkU6KRqdXoUQpjV8uyZGPtX58.jpg",
+      "releaseDate": "2013-12-02",
+      "runtime": null,
+      "overview": "Follows a sociopathic genius scientist who drags his inherently timid grandson on adventures across the universe.",
+      "tagline": "Science makes sense, family doesn't.",
+      "genres": [
+        "Animation",
+        "Comedy",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 1400,
+      "kind": "show",
+      "title": "Seinfeld",
+      "posterPath": "/aCw8ONfyz3AhngVQa1E2Ss4KSUQ.jpg",
+      "releaseDate": "1989-07-05",
+      "runtime": null,
+      "overview": "A stand-up comedian and his three offbeat friends weather the pitfalls and payoffs of life in New York City in the '90s. It's a show about nothing.",
+      "tagline": "A show about nothing.",
+      "genres": [
+        "Comedy"
+      ]
+    },
+    {
+      "id": 19885,
+      "kind": "show",
+      "title": "Sherlock",
+      "posterPath": "/7WTsnHkbA0FaG6R9twfFde0I9hl.jpg",
+      "releaseDate": "2010-07-25",
+      "runtime": null,
+      "overview": "A modern update finds the famous sleuth and his doctor partner solving crime in 21st century London.",
+      "tagline": "A new sleuth for the 21st century.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Mystery"
+      ]
+    },
+    {
+      "id": 126308,
+      "kind": "show",
+      "title": "Shōgun",
+      "posterPath": "/7O4iVfOMQmdCSxhOg1WnzG1AgYT.jpg",
+      "releaseDate": "2024-02-27",
+      "runtime": 71,
+      "overview": "In Japan in the year 1600, at the dawn of a century-defining civil war, Lord Yoshii Toranaga is fighting for his life as his enemies on the Council of Regents unite against him, when a mysterious European ship is found marooned in a nearby fishing village.",
+      "tagline": "An epic saga of war, passion, and power set in Feudal Japan.",
+      "genres": [
+        "Drama",
+        "War & Politics"
+      ]
+    },
+    {
+      "id": 125988,
+      "kind": "show",
+      "title": "Silo",
+      "posterPath": "/gMYZZvnkVNTqSVnVCphWbPXwWwb.jpg",
+      "releaseDate": "2023-05-04",
+      "runtime": 66,
+      "overview": "In a ruined and toxic future, thousands live in a giant silo deep underground. After its sheriff breaks a cardinal rule and residents die mysteriously, engineer Juliette starts to uncover shocking secrets and the truth about the silo.",
+      "tagline": "The key to the future lies in the past.",
+      "genres": [
+        "Drama",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 95480,
+      "kind": "show",
+      "title": "Slow Horses",
+      "posterPath": "/AdYr4DjOgXvDUMwu6vEhZy1Rnxk.jpg",
+      "releaseDate": "2022-04-01",
+      "runtime": null,
+      "overview": "Follow a dysfunctional team of MI5 agents—and their obnoxious boss, the notorious Jackson Lamb—as they navigate the espionage world's smoke and mirrors to defend England from sinister forces.",
+      "tagline": "MI5's most unruly spies are back and under attack.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Mystery"
+      ]
+    },
+    {
+      "id": 127532,
+      "kind": "show",
+      "title": "Solo Leveling",
+      "posterPath": "/geCRueV3ElhRTr0xtJuEWJt6dJ1.jpg",
+      "releaseDate": "2024-01-07",
+      "runtime": null,
+      "overview": "They say whatever doesn’t kill you makes you stronger, but that’s not the case for the world’s weakest hunter Sung Jinwoo. After being brutally slaughtered by monsters in a high-ranking dungeon, Jinwoo came back with the System, a program only he could see, that’s leveling him up in every way. Now, he’s inspired to discover the secrets behind his powers and the dungeon that spawned them.",
+      "tagline": "He used to be the weakest.",
+      "genres": [
+        "Animation",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 1409,
+      "kind": "show",
+      "title": "Sons of Anarchy",
+      "posterPath": "/yPLkf4EiCkR0NOvMfmpHMA2zfN3.jpg",
+      "releaseDate": "2008-09-03",
+      "runtime": null,
+      "overview": "The Sons of Anarchy (SOA) are an outlaw motorcycle club with many charters in the United States and overseas. The show focused on the original and founding charter, Sons of Anarchy Motorcycle Club, Redwood Original, often referred to by the acronym SAMCRO, Sam Crow, or simply Redwood Charter. The charter operates both legal and illegal businesses in the small town of Charming, California. They combine gun-running and a garage, and involvement in porn film industry. Clay, the charter president, likes it old school and violent; while Jax, his stepson and the club's VP, has thoughts about changing the way things are done. Their conflict has effects on both the club and their personal relationship, especially when Jax goes on a personal quest to cleanse the SAMCRO name and image.",
+      "tagline": "Let freedom ride.",
+      "genres": [
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 120089,
+      "kind": "show",
+      "title": "SPY x FAMILY",
+      "posterPath": "/7NAvPYPAu7MeHwP8E9sn81PqsRh.jpg",
+      "releaseDate": "2022-04-09",
+      "runtime": null,
+      "overview": "A spy, an assassin and a telepath come together to pose as a family, each for their own reasons, while hiding their true identities from each other.",
+      "tagline": "The father... a spy. The mother... an assassin. The daughter... a telepath.",
+      "genres": [
+        "Animation",
+        "Comedy",
+        "Action & Adventure"
+      ]
+    },
+    {
+      "id": 93405,
+      "kind": "show",
+      "title": "Squid Game",
+      "posterPath": "/dDlEmu3EZ0Pgg93K2SVNLCjCSvE.jpg",
+      "releaseDate": "2021-09-17",
+      "runtime": 63,
+      "overview": "Hundreds of cash-strapped players accept a strange invitation to compete in children's games. Inside, a tempting prize awaits — with deadly high stakes.",
+      "tagline": "45.6 billion won is child's play.",
+      "genres": [
+        "Drama",
+        "Mystery",
+        "Action & Adventure"
+      ]
+    },
+    {
+      "id": 85949,
+      "kind": "show",
+      "title": "Star Trek: Picard",
+      "posterPath": "/nIlAKIrLKxOeoEnc0Urb65yNCp.jpg",
+      "releaseDate": "2020-01-23",
+      "runtime": null,
+      "overview": "Set twenty years after the events of Star Trek Nemesis, we follow the now-retired Admiral Picard into the next chapter of his life.",
+      "tagline": "The end is only the beginning.",
+      "genres": [
+        "Drama",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 119769,
+      "kind": "show",
+      "title": "Taxi Driver",
+      "posterPath": "/lghfb8beej1aH9ML8QyeSixniom.jpg",
+      "releaseDate": "2021-04-09",
+      "runtime": 76,
+      "overview": "A former special forces soldier delivers revenge for victims of injustice while working for a secret organization that fronts as a taxi company.",
+      "tagline": "For the wronged victims whom no one protects.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Action & Adventure"
+      ]
+    },
+    {
+      "id": 97546,
+      "kind": "show",
+      "title": "Ted Lasso",
+      "posterPath": "/uRHsiw1wLxPHFXkkv4Ix1s0O6f4.jpg",
+      "releaseDate": "2020-08-14",
+      "runtime": null,
+      "overview": "Ted Lasso, an American football coach, moves to England when he's hired to manage a soccer team—despite having no experience. With cynical players and a doubtful town, will he get them to see the Ted Lasso Way?",
+      "tagline": "Ted's back.",
+      "genres": [
+        "Comedy",
+        "Drama"
+      ]
+    },
+    {
+      "id": 136315,
+      "kind": "show",
+      "title": "The Bear",
+      "posterPath": "/4fVddnbhcmzRZE14NJY03GKS6Fn.jpg",
+      "releaseDate": "2022-06-23",
+      "runtime": 70,
+      "overview": "Carmy, a young fine-dining chef, comes home to Chicago to run his family sandwich shop. As he fights to transform the shop and himself, he works alongside a rough-around-the-edges crew that ultimately reveal themselves as his chosen family.",
+      "tagline": "Back for seconds.",
+      "genres": [
+        "Comedy",
+        "Drama"
+      ]
+    },
+    {
+      "id": 1418,
+      "kind": "show",
+      "title": "The Big Bang Theory",
+      "posterPath": "/euKFiO5M125rpngFRBbSW83beeI.jpg",
+      "releaseDate": "2007-09-24",
+      "runtime": 42,
+      "overview": "Physicists Leonard and Sheldon find their nerd-centric social circle with pals Howard and Raj expanding when aspiring actress Penny moves in next door.",
+      "tagline": "Smart is the new sexy.",
+      "genres": [
+        "Comedy"
+      ]
+    },
+    {
+      "id": 76479,
+      "kind": "show",
+      "title": "The Boys",
+      "posterPath": "/in1R2dDc421JxsoRWaIIAqVI2KE.jpg",
+      "releaseDate": "2019-07-25",
+      "runtime": 71,
+      "overview": "A group of vigilantes known informally as “The Boys” set out to take down corrupt superheroes with no more than blue-collar grit and a willingness to fight dirty.",
+      "tagline": "Never meet your heroes.",
+      "genres": [
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 65494,
+      "kind": "show",
+      "title": "The Crown",
+      "posterPath": "/1M876KPjulVwppEpldhdc8V4o68.jpg",
+      "releaseDate": "2016-11-04",
+      "runtime": null,
+      "overview": "The gripping, decades-spanning inside story of Her Majesty Queen Elizabeth II and the Prime Ministers who shaped Britain's post-war destiny. \n\nThe Crown tells the inside story of two of the most famous addresses in the world – Buckingham Palace and 10 Downing Street – and the intrigues, love lives and machinations behind the great events that shaped the second half of the 20th century. Two houses, two courts, one Crown.",
+      "tagline": "Duty lasts a lifetime.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 60735,
+      "kind": "show",
+      "title": "The Flash",
+      "posterPath": "/yZevl2vHQgmosfwUdVNzviIfaWS.jpg",
+      "releaseDate": "2014-10-07",
+      "runtime": 44,
+      "overview": "After being struck by lightning, CSI investigator Barry Allen awakens from a nine-month coma to discover he has been  granted the gift of super speed.  Teaming up with S.T.A.R. Labs, Barry takes on the persona of The Flash, the Fastest  Man Alive, to protect his city.",
+      "tagline": "The fastest man alive.",
+      "genres": [
+        "Drama",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 63333,
+      "kind": "show",
+      "title": "The Last Kingdom",
+      "posterPath": "/8eJf0hxgIhE6QSxbtuNCekTddy1.jpg",
+      "releaseDate": "2015-10-10",
+      "runtime": null,
+      "overview": "A show of heroic deeds and epic battles with a thematic depth that embraces politics, religion, warfare, courage, love, loyalty and our universal search for identity. Combining real historical figures and events with fictional characters, it is the story of how a people combined their strength under one of the most iconic kings of history in order to reclaim their land for themselves and build a place they call home.",
+      "tagline": "England is born",
+      "genres": [
+        "Drama",
+        "Action & Adventure",
+        "War & Politics"
+      ]
+    },
+    {
+      "id": 100088,
+      "kind": "show",
+      "title": "The Last of Us",
+      "posterPath": "/uKvVjHNqB5VmOrdxqAt2F7J78ED.jpg",
+      "releaseDate": "2023-01-15",
+      "runtime": 81,
+      "overview": "Twenty years after modern civilization has been destroyed, Joel, a hardened survivor, is hired to smuggle Ellie, a 14-year-old girl, out of an oppressive quarantine zone. What starts as a small job soon becomes a brutal, heartbreaking journey, as they both must traverse the United States and depend on each other for survival.",
+      "tagline": "When you're lost in the darkness, look for the light.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 82856,
+      "kind": "show",
+      "title": "The Mandalorian",
+      "posterPath": "/eU1i6eHXlzMOlEq0ku1Rzq7Y4wA.jpg",
+      "releaseDate": "2019-11-12",
+      "runtime": 58,
+      "overview": "After the fall of the Galactic Empire, lawlessness has spread throughout the galaxy. A lone gunfighter makes his way through the outer reaches, earning his keep as a bounty hunter.",
+      "tagline": "This is the way.",
+      "genres": [
+        "Drama",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 2316,
+      "kind": "show",
+      "title": "The Office",
+      "posterPath": "/7DJKHzAi83BmQrWLrYYOqcoKfhR.jpg",
+      "releaseDate": "2005-03-24",
+      "runtime": 44,
+      "overview": "The everyday lives of office employees in the Scranton, Pennsylvania branch of the fictional Dunder Mifflin Paper Company.",
+      "tagline": "A comedy for anyone whose boss is an idiot.",
+      "genres": [
+        "Comedy"
+      ]
+    },
+    {
+      "id": 194764,
+      "kind": "show",
+      "title": "The Penguin",
+      "posterPath": "/vOWcqC4oDQws1doDWLO7d3dh5qc.jpg",
+      "releaseDate": "2024-09-19",
+      "runtime": 70,
+      "overview": "With the city in peril following the seawall's collapse, Oswald \"Oz\" Cobb seeks to fill the power vacuum left by the death of Carmine Falcone and finally give his mother Francis the life he's always promised. But first, Oz must confront his enemies and his own demoralizing reputation as \"the Penguin.\"",
+      "tagline": "The city will be his.",
+      "genres": [
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 250307,
+      "kind": "show",
+      "title": "The Pitt",
+      "posterPath": "/kvFSpESyBZMjaeOJDx7RS3P1jey.jpg",
+      "releaseDate": "2025-01-09",
+      "runtime": null,
+      "overview": "The staff of Pittsburgh's Trauma Medical Center work around the clock to save lives in an overcrowded and underfunded emergency department.",
+      "tagline": "The work never stops.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 456,
+      "kind": "show",
+      "title": "The Simpsons",
+      "posterPath": "/tf0CUEynk6GfmrlHIQKQ5mfFP5P.jpg",
+      "releaseDate": "1989-12-17",
+      "runtime": null,
+      "overview": "Set in Springfield, the average American town, the show focuses on the antics and everyday adventures of the Simpson family; Homer, Marge, Bart, Lisa and Maggie, as well as a virtual cast of thousands. Since the beginning, the series has been a pop culture icon, attracting hundreds of celebrities to guest star. The show has also made name for itself in its fearless satirical take on politics, media and American life in general.",
+      "tagline": "Just a product of society that's lost its good manners.",
+      "genres": [
+        "Animation",
+        "Comedy"
+      ]
+    },
+    {
+      "id": 1398,
+      "kind": "show",
+      "title": "The Sopranos",
+      "posterPath": "/rTc7ZXdroqjkKivFPvCPX0Ru7uw.jpg",
+      "releaseDate": "1999-01-10",
+      "runtime": 75,
+      "overview": "The story of New Jersey-based Italian-American mobster Tony Soprano and the difficulties he faces as he tries to balance the conflicting requirements of his home life and the criminal organization he heads. Those difficulties are often highlighted through his ongoing professional relationship with psychiatrist Jennifer Melfi. The show features Tony's family members and Mafia associates in prominent roles and story arcs, most notably his wife Carmela and his cousin and protégé Christopher Moltisanti.",
+      "tagline": "Family. Redefined.",
+      "genres": [
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 1402,
+      "kind": "show",
+      "title": "The Walking Dead",
+      "posterPath": "/aN29llVoCFtBTwDZFtqdD9d8dHb.jpg",
+      "releaseDate": "2010-10-31",
+      "runtime": 68,
+      "overview": "Sheriff's deputy Rick Grimes awakens from a coma to find a post-apocalyptic world dominated by flesh-eating zombies. He sets out to find his family and encounters many other survivors along the way.",
+      "tagline": "Fight the dead. Fear the living.",
+      "genres": [
+        "Drama",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 111803,
+      "kind": "show",
+      "title": "The White Lotus",
+      "posterPath": "/gbSaK9v1CbcYH1ISgbM7XObD2dW.jpg",
+      "releaseDate": "2021-07-11",
+      "runtime": null,
+      "overview": "Follow the exploits of various guests and employees at an exclusive tropical resort over the span of a week as with each passing day, a darker complexity emerges in these picture-perfect travelers, the hotel’s cheerful employees and the idyllic locale itself.",
+      "tagline": "Same luxury. New reservations.",
+      "genres": [
+        "Comedy",
+        "Drama",
+        "Mystery"
+      ]
+    },
+    {
+      "id": 71912,
+      "kind": "show",
+      "title": "The Witcher",
+      "posterPath": "/AoGsDM02UVt0npBA8OvpDcZbaMi.jpg",
+      "releaseDate": "2019-12-20",
+      "runtime": 68,
+      "overview": "Geralt of Rivia, a mutated monster-hunter for hire, journeys toward his destiny in a turbulent world where people often prove more wicked than beasts.",
+      "tagline": "Destiny is a beast.",
+      "genres": [
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 153312,
+      "kind": "show",
+      "title": "Tulsa King",
+      "posterPath": "/y13WOeZ2rz2Ezpws0RJ0I8sQpG4.jpg",
+      "releaseDate": "2022-11-13",
+      "runtime": 48,
+      "overview": "New York mafia capo Dwight \"The General\" Manfredi is released from prison after 25 years and exiled by his boss to set up shop in Tulsa, Oklahoma. Realizing that his mob family may not have his best interests in mind, Dwight slowly builds a crew.",
+      "tagline": "Storms break. Kings don't.",
+      "genres": [
+        "Comedy",
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 1920,
+      "kind": "show",
+      "title": "Twin Peaks",
+      "posterPath": "/lA9CNSdo50iQPZ8A2fyVpMvJZAf.jpg",
+      "releaseDate": "1990-04-08",
+      "runtime": null,
+      "overview": "The body of Laura Palmer is washed up on a beach near the small Washington state town of Twin Peaks. FBI Special Agent Dale Cooper is called in to investigate her strange demise only to uncover a web of mystery that ultimately leads him deep into the heart of the surrounding woodland and his very own soul.",
+      "tagline": "It is happening again.",
+      "genres": [
+        "Drama",
+        "Mystery"
+      ]
+    },
+    {
+      "id": 88803,
+      "kind": "show",
+      "title": "Vinland Saga",
+      "posterPath": "/vUHlpA5c1NXkds59reY3HMb4Abs.jpg",
+      "releaseDate": "2019-07-08",
+      "runtime": null,
+      "overview": "For a thousand years, the Vikings have made quite a name and reputation for themselves as the strongest families with a thirst for violence. Thorfinn, the son of one of the Vikings' greatest warriors, spends his boyhood in a battlefield enhancing his skills in his adventure to redeem his most-desired revenge after his father was murdered.",
+      "tagline": "I have no enemies.",
+      "genres": [
+        "Animation",
+        "Drama",
+        "Action & Adventure",
+        "War & Politics"
+      ]
+    },
+    {
+      "id": 85271,
+      "kind": "show",
+      "title": "WandaVision",
+      "posterPath": "/ijWWwINc8h71NQ8j1LTJMFSj5wr.jpg",
+      "releaseDate": "2021-01-15",
+      "runtime": 51,
+      "overview": "Wanda Maximoff and Vision—two super-powered beings living idealized suburban lives—begin to suspect that everything is not as it seems.",
+      "tagline": "Experience a new vision of reality.",
+      "genres": [
+        "Drama",
+        "Mystery",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 119051,
+      "kind": "show",
+      "title": "Wednesday",
+      "posterPath": "/9PFonBhy4cQy7Jz20NpMygczOkv.jpg",
+      "releaseDate": "2022-11-23",
+      "runtime": 70,
+      "overview": "Smart, sarcastic and a little dead inside, Wednesday Addams investigates twisted mysteries while making new friends — and foes — at Nevermore Academy.",
+      "tagline": "The wait has been torture.",
+      "genres": [
+        "Comedy",
+        "Mystery",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 63247,
+      "kind": "show",
+      "title": "Westworld",
+      "posterPath": "/ALlSU9du9iRiKIIoY1sREGNqQ5.jpg",
+      "releaseDate": "2016-10-02",
+      "runtime": 91,
+      "overview": "A dark odyssey about the dawn of artificial consciousness and the evolution of sin. Set at the intersection of the near future and the reimagined past, it explores a world in which every human appetite, no matter how noble or depraved, can be indulged.",
+      "tagline": "These violent delights have violent ends.",
+      "genres": [
+        "Western",
         "Sci-Fi & Fantasy"
       ]
     }

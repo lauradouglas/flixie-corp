@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, writeFile, unlink } from "node:fs/promises";
+import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
@@ -84,6 +84,22 @@ test('a saved session keeps one opening state until the profile resolves and cle
     assert.equal(localStorage.getItem('flixie-returning'), null);
   } finally { await t.close(); }
 });
+test("the Google sign-in button uses a small, self-hosted font subset", async () => {
+  const t = await setup();
+  try {
+    assert.equal(t.dom.window.document.querySelector(".fx-provider-google")?.textContent, "Sign in with Google",
+      "Regenerate the font for new button text using public/web/providers/SOURCES.md");
+    const css = await readFile("src/web/production.css", "utf8");
+    const face = css.match(/@font-face\s*\{[^}]*Flixie Google Sans[^}]*\}/g) ?? [];
+    assert.equal(face.length, 1);
+    const path = face[0].match(/url\(["']?(\/web\/providers\/[\w-]+\.woff2)["']?\)/)?.[1];
+    assert(path, "Sign-in must not download the full Google Sans TTF");
+    const font = await readFile("public" + path);
+    assert.equal(font.toString("ascii", 0, 4), "wOF2");
+    assert(font.byteLength < 8192, "Keep the button font below 8 KiB");
+  } finally { await t.close(); }
+});
+
 test("Apple and Google use Firebase's complete provider exchange and restore the same existing member", async () => {
   for (const [label, id] of [["Apple", "apple.com"], ["Google", "google.com"]]) {
     const t = await setup();

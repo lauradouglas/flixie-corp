@@ -23,7 +23,9 @@ export default defineConfig(({command, isSsrBuild}) => {
         } : {}),
         '@': path.resolve(__dirname, '.'),
         ...(command === 'build' ? {
-          './flixie-picks.json': path.resolve(__dirname, '.generated/published-picks.json'),
+          './flixie-picks.json': path.resolve(__dirname, browser
+            ? 'src/editorial/picksData.browser.ts'
+            : '.generated/published-picks.json'),
         } : {}),
       },
     },

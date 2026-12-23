@@ -6,6 +6,7 @@ import priorityMovies from './catalog-priority-movies.json';
 import {catalogTitles} from '../src/catalog';
 import catalogSnapshot from '../src/catalog/titles.json';
 import excludedMovies from './catalog-excluded-movies.json';
+import {maximumPublicMovies} from './catalog-limits';
 const row=(id:number)=>({id,title:`Film ${id}`,posterPath:'/poster.jpg',releaseDate:'2020-02-20',runtime:100,
   overview:'A complete public synopsis.',tagline:'A film.',genres:['Drama'],userId:'PRIVATE',reviews:['PRIVATE'],voteAverage:8});
 const ref=(id:number)=>({kind:'movie' as const,id});
@@ -47,9 +48,9 @@ test('the published snapshot covers every editorial major movie with no duplicat
     assert(catalogTitles.some(t=>t.kind==='movie'&&t.id===expected.id),`Missing required film ${expected.title}`);
 });
 test('curated snapshot honours the exact user removals and keeps the four Dune films and all six Avengers films once each',()=>{
-  assert.equal(catalogSnapshot.coverage.maximumMovies,202);
+  assert.equal(catalogSnapshot.coverage.maximumMovies,maximumPublicMovies);
   assert(['curated','weekly-popular'].includes(catalogSnapshot.coverage.mode));
-  assert(catalogTitles.filter(t=>t.kind==='movie').length<=202);
+  assert(catalogTitles.filter(t=>t.kind==='movie').length<=maximumPublicMovies);
   assert.deepEqual(excludedMovies.map(t=>t.reviewNumber),[8,10,15,24,25,26,34,43,45,46,48,49,53,55,58,59,62,69,71,72,79,90,91,93,95]);
   assert.equal(new Set(excludedMovies.map(t=>t.id)).size,25);
   assert.deepEqual(catalogSnapshot.coverage.excludedIds,excludedMovies.map(t=>t.id));
@@ -63,6 +64,15 @@ test('user exclusions override previous titles, required movies and feed results
   const result=await expandMovies([movie,removed],[],200,async({id})=>{calls.push(id);return row(id);},[ref(2),ref(3)],[2]);
   assert.deepEqual(result.map(t=>t.id),[1,3]);assert.deepEqual(calls.sort(),[1,3]);
   assert.throws(()=>selectMovieReferences([],[],[],200,[-1]),/Invalid excluded movie ID/);
+});
+test('popular series and films from published Picks have complete public pages, including overlapping IDs',()=>{
+  for (const [kind, ids] of [['movie',[771,1402,116745,11324,315635]], ['show',[1399,1402,1668,84958,100088]]] as const) {
+    for (const id of ids) {
+      const title = catalogTitles.find(row => row.kind === kind && row.id === id);
+      assert(title, `Missing ${kind}/${id}`);
+      assert.deepEqual(publicTitle(title, {kind,id}), title);
+    }
+  }
 });
 test('refresh bounds requests, retains ordering and fails rather than returning a partial catalogue',async()=>{
   let active=0,peak=0;
