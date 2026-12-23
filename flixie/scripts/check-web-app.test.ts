@@ -214,6 +214,20 @@ test("account changes discard an in-flight private response", async () => {
   );
   await assert.rejects(api.request("/users/alex/watchlists"), SessionChanged);
 });
+test('member title reviews reject an account change and never substitute the guest preview on failure', async () => {
+  let current: Identity | null = identity;
+  const paths: string[] = [];
+  const api = new FlixieApi(local, () => current, async url => {
+    paths.push(String(url));
+    if (paths.length === 1) return reply({}, 503);
+    current = null;
+    return reply([{ id: 'late-review', body: 'For the previous viewer' }]);
+  });
+  await assert.rejects(api.titleReviews(348, 'movie', 'another-uid'), SessionChanged);
+  await assert.rejects(api.titleReviews(348, 'movie', identity.uid), ApiError);
+  await assert.rejects(api.titleReviews(348, 'movie', identity.uid), SessionChanged);
+  assert.deepEqual(paths, [local + '/users/MOVIE/348/reviews', local + '/users/MOVIE/348/reviews']);
+});
 test("guest metadata omits reviews and bearer token; save uses the show endpoint", async () => {
   const calls: { path: string; init: RequestInit | undefined }[] = [];
   const api = new FlixieApi(

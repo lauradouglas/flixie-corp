@@ -34,7 +34,7 @@ async function setup(path='/movies/348'){
  return {dom,doc:dom.window.document,render:async(node:React.ReactNode)=>act(async()=>root.render(node)),close:async()=>{await act(async()=>root.unmount());dom.window.close();}};
 }
 function session(api:Record<string,unknown>){return {user:null,identity:null,loading:false,error:'',local:false,api,signIn:async()=>{},join:async()=>{},provider:async()=>{},signOut:async()=>{},reset:async()=>{},reloadProfile:async()=>{}};}
-const apiDefaults={terms:async()=>({accepted:true}),credits:async()=>({cast:[],directors:[]}),publicReviews:async()=>[],options:async()=>({stream:[],rent:[],buy:[]}),detectedCountry:async()=>'GB',cinemaStatus:async()=>({}),seasons:async()=>[],images:async()=>[]};
+const apiDefaults={terms:async()=>({accepted:true}),credits:async()=>({cast:[],directors:[]}),titleReviews:async()=>[],options:async()=>({stream:[],rent:[],buy:[]}),detectedCountry:async()=>'GB',cinemaStatus:async()=>({}),seasons:async()=>[],images:async()=>[]};
 
 test('one consented view uses the matching public name, even with late navigation and session restoration', async () => {
  const t = await setup('/movies/340666?secret=PRIVATE');

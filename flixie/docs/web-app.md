@@ -14,7 +14,7 @@ From this website run `npm ci` then `npm run dev`. Open http://127.0.0.1:5174/ap
 
 - Email/username password sign-in; Google/Apple Firebase popup wiring (disabled locally; production readiness below); registration, reset email, current terms acceptance and sign-out.
 - Home, movie/TV watchlist save/remove, private film diary logging with date/rating/recommendation/notes/cinema, mood/time picks, next aired TV episode progress, friends’ activity and Watch Plans (including creation/invitations from picker results).
-- Public movie/show metadata, separately projected public reviews, spoiler reveal, regional stream/rent/buy options and existing app deep links.
+- Public movie/show metadata, member and guest title reviews, spoiler reveal, regional stream/rent/buy options and existing app deep links.
 - Mobile choices/confirmations use bounded, scrollable native dialog bottom sheets. Full 2:3 posters, Manrope, 14px body, wordmark/Pip and each user’s awarded/selected badge border are retained.
 
 The plan page shows existing plans; picker results can create a plan and invite friends as described in the dated extension below. Full plan editing, chat, games and full native-app parity remain outside this browser slice. Existing native app routes and association files are retained.
@@ -55,7 +55,9 @@ The first expanded sitemap was submitted successfully to the existing `https://w
 
 ## Backend and privacy
 
-New GET `/guest/titles/:kind/:id/reviews` validates the title, bounds results to six, selects only public review/person fields, retains profile badges, excludes deactivated/private authors, applies both-direction blocks when signed in, and uses no-store. An invalid supplied token fails authentication rather than silently falling back to anonymous. The older general movie response can contain reviews; the browser always requests `includeReviews=false` and reads reviews from this new projection.
+Signed-in film and show pages load the same reviews as the app through `GET /users/MOVIE/:id/reviews` or `GET /users/SHOW/:id/reviews`. The server excludes deactivated accounts and blocks in either direction. The page counts each review, including separate watches by one person, and shows the newest first. Guests see up to six public reviews through `GET /guest/titles/:kind/:id/reviews`. Both views preserve avatar badges and hide spoiler titles and text until revealed.
+
+The browser requests movie metadata with `includeReviews=false`. Reviews load separately on scroll or a jump to Reviews. The member request requires a matching profile and sign-in identity, bypasses the catalogue cache and clears on account change. A failed member request offers a retry.
 
 Account IDs come from the Firebase token-owner profile, not URL input. API requests refresh an expired token once, discard responses after account switches, and never retry a network-failed diary mutation automatically. Cached component data is scoped to the current account. Private notes are rendered only in the owner diary. Public static output includes no reviews, credentials, friends or user profiles.
 

@@ -55,7 +55,7 @@ import {
   type ContinuedShow,
   type DiaryEntry,
   type Film,
-  type PublicReview,
+  type TitleReview,
 } from "./models";
 import { personPath, profilePath, titlePath } from "./routing";
 import FriendManager from './FriendManager';
@@ -476,7 +476,7 @@ export function FriendsPage({
 }
 export { PlansPage } from './PlansPage';
 export { default as SearchPage } from './SearchPage';
-function ReviewCard({ review }: { review: PublicReview }) {
+function ReviewCard({ review }: { review: TitleReview }) {
   const [revealed, setRevealed] = useState(false);
   return (
     <article className="fx-review">
@@ -484,10 +484,7 @@ function ReviewCard({ review }: { review: PublicReview }) {
         <AvatarLink person={review.person} />
         <div>
           <Link to={profilePath(review.person.id)} className="fx-profile-name-link"><strong>{review.person.username}</strong></Link>
-          <small>
-            Public review ·{" "}
-            {review.containsSpoilers ? "contains spoilers" : "no spoilers"}
-          </small>
+          <small>{review.containsSpoilers ? "Contains spoilers" : "No spoilers"}</small>
         </div>
         {review.rating !== null && (
           <span className="fx-review-score">
@@ -751,22 +748,26 @@ export function TitlePage({
 }
 
 function TitleReviews({film: f, actions, revision}: {film: Film; actions: PageActions; revision: number}) {
-  const {api, identity, user} = useSession();
+  const {api, identity, user, loading: restoring} = useSession();
   const {kind, id} = f;
-  const reviews = useLoad(`reviews:${identity?.uid ?? 'guest'}:${kind}:${id}:${revision}`,
-    signal => api.publicReviews(id, kind, signal));
+  const viewerUid = user && identity?.uid === user.externalId ? user.externalId : null;
+  const waiting = restoring && !viewerUid;
+  const scope = viewerUid ? `member:${viewerUid}` : waiting ? 'pending' : 'guest';
+  const reviews = useLoad(`reviews:${scope}:${kind}:${id}:${revision}`,
+    signal => waiting ? Promise.resolve(undefined) : api.titleReviews(id, kind, viewerUid, signal));
+  const heading = viewerUid || waiting ? 'Reviews' : 'Public reviews';
   return (
     <section id="title-reviews" className="fx-title-reviews">
-      <h2>Around Flixie</h2>
-      {reviews.loading ? (
-        <Loading layout="activity" label="Loading public reviews…"/>
+      <h2>{heading}{viewerUid && reviews.data && ` (${reviews.data.length})`}</h2>
+      {waiting || reviews.loading ? (
+        <Loading layout="activity" label="Loading reviews…"/>
       ) : reviews.error ? (
         <ErrorState message={reviews.error} retry={reviews.retry} />
       ) : reviews.data?.length ? (
         reviews.data.map((r) => <ReviewCard key={r.id} review={r} />)
       ) : (
         <>
-          <p className="fx-muted fx-rail-copy">No public reviews yet.</p>
+          <p className="fx-muted fx-rail-copy">{viewerUid ? 'No reviews yet.' : 'No public reviews yet.'}</p>
           {kind === "movie" && <button type="button" className="fx-text-button fx-write-review" onClick={() => actions.open(user ? {type:"log",film:f} : {type:"login"})}>Write a review<ArrowRight size={16} aria-hidden="true"/></button>}
         </>
       )}
