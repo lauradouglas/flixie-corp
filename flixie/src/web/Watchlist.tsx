@@ -8,6 +8,7 @@ import {defaultWatchlistFilters, selectWatchlist, watchlistFilterCount, watchlis
 import './watchlist.css';
 import WatchedPage from './Watched';
 import {navigate} from './routing';
+import {useWatchlistPosition} from './watchlistPosition';
 
 interface Props {
   library: WatchlistLibrary;
@@ -49,11 +50,11 @@ function WatchlistContent(props: Props) {
 }
 function SavedWatchlist({library, actions, revision = 0}: Props) {
   const {user} = useSession();
-  const [filters, setFilters] = useState<WatchlistFilters>(defaultWatchlistFilters);
-  const [expanded, setExpanded] = useState(false);
   const filterId = useId();
   const details = useWatchlistItems(library, user, revision);
   const {items, ready} = details;
+  const {filters, setFilters, expanded, setExpanded, results, openTitle} =
+    useWatchlistPosition(library.loading || details.loading || !!library.error);
   const selected = selectWatchlist(items, filters), options = watchlistOptions(items);
   const count = watchlistFilterCount(filters);
   const hasFilters = count > 0 || Boolean(filters.query) || filters.media !== 'all' || filters.sort !== 'recent';
@@ -89,8 +90,8 @@ function SavedWatchlist({library, actions, revision = 0}: Props) {
         <p role="status" aria-live="polite" aria-atomic="true">{selected.length} of {items.length} {items.length === 1 ? 'title' : 'titles'}</p>
         {hasFilters && <button type="button" className="fx-text-button" onClick={clear}><X size={16} aria-hidden="true"/>Clear search &amp; filters</button>}
       </div>
-      <div id="watchlist-results">
-        {count > 0 && !ready && details.loading ? <Loading layout="collection" label="Applying your watchlist filters…"/> : selected.length ? <div className="fx-collection">{selected.map(item => <FilmCard key={`${item.kind}:${item.id}`} film={item} saved onSave={actions.save} busy={actions.busyIds.has(`${item.kind}:${item.id}`)}/>)}</div> :
+      <div id="watchlist-results" ref={results}>
+        {count > 0 && !ready && details.loading ? <Loading layout="collection" label="Applying your watchlist filters…"/> : selected.length ? <div className="fx-collection">{selected.map(item => <FilmCard key={`${item.kind}:${item.id}`} film={item} saved onOpen={openTitle} onSave={actions.save} busy={actions.busyIds.has(`${item.kind}:${item.id}`)}/>)}</div> :
           <Empty title="No matching titles">Try another search or filter, or <button type="button" className="fx-text-button" onClick={clear}>clear search &amp; filters</button>.</Empty>}
       </div>
     </> : <Empty title="Keep your next watch close">Search for a film above, then save it here for another night.</Empty>}

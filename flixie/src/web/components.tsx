@@ -31,6 +31,7 @@ export function Link({
   children,
   className = "",
   onNavigate,
+  onFollow,
   reloadDocument = false,
   ...props
 }: {
@@ -40,6 +41,7 @@ export function Link({
   "aria-label"?: string;
   "aria-current"?: "page";
   onNavigate?: () => void;
+  onFollow?: (link: HTMLAnchorElement) => void;
   reloadDocument?: boolean;
 }) {
   const click = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -52,7 +54,8 @@ export function Link({
       !event.altKey
     ) {
       event.preventDefault();
-      navigate(to);
+      if (onFollow) onFollow(event.currentTarget);
+      else navigate(to);
       onNavigate?.();
     }
   };
@@ -163,9 +166,11 @@ export function FilmCard({
   saved,
   onSave,
   busy = false,
+  onOpen,
 }: {
   film: Film;
   saved: boolean;
+  onOpen?: (link: HTMLAnchorElement) => void;
   onSave: (film: Film, enabled: boolean) => void;
   busy?: boolean;
 }) {
@@ -174,6 +179,7 @@ export function FilmCard({
       <div className="fx-artwork">
         <Link
           to={titlePath(film.id, film.kind)}
+          onFollow={onOpen}
           className="fx-poster-button"
           aria-label={`View ${film.title}`}
         >
@@ -190,7 +196,7 @@ export function FilmCard({
           {saved ? <BookmarkCheck /> : <BookmarkPlus />}
         </button>
       </div>
-      <Link to={titlePath(film.id, film.kind)} className="fx-film-title">
+      <Link to={titlePath(film.id, film.kind)} onFollow={onOpen} className="fx-film-title">
         {film.title}
       </Link>
       <p className="fx-film-meta">

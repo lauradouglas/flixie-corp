@@ -94,14 +94,14 @@ export function safeNext(raw: string | null): string {
     return "/app";
   }
 }
-export function navigate(path: string, replace = false) {
+export function navigate(path: string, replace = false, state: Record<string, unknown> | null = null) {
   const next = safeNext(path);
   if(isPicksPath(next.split(/[?#]/)[0])){
     if(replace)window.location.replace(next);else window.location.assign(next);
     return;
   }
-  if (replace) history.replaceState(null, "", next);
-  else history.pushState(null, "", next);
+  if (replace) history.replaceState(state, "", next);
+  else history.pushState(state, "", next);
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo({ top: 0, behavior: "instant" });
 }

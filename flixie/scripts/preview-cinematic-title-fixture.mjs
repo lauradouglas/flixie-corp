@@ -58,7 +58,7 @@ const populated=params.has('populated');
 const actualTitles=${JSON.stringify(publicTitles)};
 const me=account({id:'fictional-alex',externalId:'fictional-alex-uid',username:'fictional_alex',firstName:long?'Alexandra-Catherine':'Alex',completedSetup:true,country:{abbreviation:'GB'},profileBadges:['OG_USER','FRAME:OG_USER']},'fictional-alex-uid');
 const people=[{id:'fictional-maya',username:long?'maya_loves_long_films':'maya_cinema',firstName:'Maya',avatar:{},profileBadges:['VERIFIED','FRAME:VERIFIED']},{id:'fictional-robin',username:'robin_film_club',firstName:'Robin',avatar:{},profileBadges:['OG_USER','FRAME:OG_USER']}];
-const movies=catalogue.titles.filter(f=>f.kind==='movie').slice(0,18).map(f=>film(f));
+const movies=catalogue.titles.filter(f=>f.kind==='movie').slice(0,params.has('longWatchlist')?180:18).map(f=>film(f));
 const shows=catalogue.titles.filter(f=>f.kind==='show').map(f=>film(f,'show'));
 const titles=[...movies,...shows];
 const title=(id,kind='movie')=>{const result=actualTitles[id]?.title;if(result&&result.kind===kind){return params.has('noart')?{...result,raw:{...result.raw,backdropPath:'',backdropUrl:'',backdrop_path:''}}:long?{...result,title:result.title+' and a very long unexpected journey across the multiverse',overview:result.overview+' '+result.overview}:result;}return titles.find(f=>f.id===id&&f.kind===kind)??film({...catalogue.titles.find(f=>f.id===id),id,title:kind==='show'?'The Newsroom':'The Lord of the Rings: The Return of the King',genres:['Drama','Science Fiction']},kind)};

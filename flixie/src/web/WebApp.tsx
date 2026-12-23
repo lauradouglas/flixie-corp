@@ -138,6 +138,9 @@ export function ConnectedApp() {
   );
   const memberOwner = JSON.stringify([identity?.uid, user?.externalId, user?.id, user?.country]);
   const memberCache = useMemo(createMemberCache, [memberOwner]);
+  const backToWatchlist = user && route.page === 'title' &&
+    memberCache.watchlistPositions.get(window.history.state?.fxWatchlist)?.path === titlePath(route.id, route.kind)
+    ? () => window.history.back() : undefined;
   const library = useWatchlistLibrary(user, memberOwner, libraryRevision,
     route.page === 'watchlist', route.page === 'home' || (route.page === 'notifications' && wideNotifications));
   const { pending } = useSignupJourney();
@@ -286,6 +289,7 @@ export function ConnectedApp() {
           id={route.id}
           kind={route.kind}
           watchlist={library}
+          backToWatchlist={backToWatchlist}
           actions={actions}
           revision={historyRevision}
         />
@@ -351,7 +355,7 @@ export function ConnectedApp() {
         <Wordmark />
         <nav className="fx-main-links" aria-label="Main navigation">
           {desktopNavigation.map(({page, href, label}) => (
-            <Link key={page} to={href} aria-current={desktopPage === page ? 'page' : undefined}>
+            <Link key={page} to={href} onFollow={page === 'watchlist' ? backToWatchlist : undefined} aria-current={desktopPage === page ? 'page' : undefined}>
               {label}
               {page === 'watchlist' && library.data && <span className="fx-count fx-visually-hidden">{new Intl.NumberFormat('en-GB').format(library.data.length)}</span>}
             </Link>
@@ -490,7 +494,7 @@ export function ConnectedApp() {
       {action?.type === "plan" && (
         <WatchPlanPreview plan={action.plan} onClose={() => setAction(null)} />
       )}
-      {user && <MobileNavigation active={activePage}/>}
+      {user && <MobileNavigation active={activePage} backToWatchlist={backToWatchlist}/>}
       {user && <MobileAppPrompt />}
       {toast && (
         <div className="fx-toast" role="status" aria-live="polite">

@@ -4,6 +4,7 @@ import {useLoad} from './hooks';
 import type {Activity, ContinuedShow, DiaryEntry, Film, Person, Plan} from './models';
 import type {FriendRequest} from './social';
 import type {WatchedTitle} from './watchedLibrary';
+import type {WatchlistPosition} from './watchlistPosition';
 
 interface MemberFeed<T> {
   snapshot?: {key: string; data: T; savedAt: number};
@@ -23,6 +24,7 @@ export function createMemberCache() {
     activity: feed<Activity[]>(),
     connections: feed<{friends: Person[]; requests: FriendRequest[]}>(),
     watched: feed<WatchedTitle[]>(),
+    watchlistPositions: new Map<string, WatchlistPosition>(),
     soon: feed<Film[]>(),
     diary: feed<DiaryEntry[]>(),
     shows: feed<ContinuedShow[]>(),
