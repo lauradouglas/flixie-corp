@@ -60,6 +60,7 @@ export default function Footer({
             <a className="site-footer-link" href="/features">
               Features
             </a>
+            <a className="site-footer-link" href="/download">Get the app</a>
             <a className="site-footer-link" href="/about">
               About Flixie
             </a>

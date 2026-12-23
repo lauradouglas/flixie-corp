@@ -8,7 +8,7 @@ import {JSDOM} from 'jsdom';
 import {act,createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {Loading,type LoadingLayout} from '../src/web/Loading';
-import {account,film} from '../src/web/models';
+import {account,film,plan} from '../src/web/models';
 
 const output=resolve(`.impeccable/review/loading-states/test-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review/loading-states'),{recursive:true});
@@ -244,4 +244,37 @@ test('first-paint typography has one shared Manrope face with no late replacemen
   assert.match(faces[0],/src:[^;]+Manrope\.woff2/);
   assert.match(faces[0],/font-display:\s*optional/);
   assert((await readFile(resolve('src/index.css'),'utf8')).includes('@import "./theme.css"'),'the shared face must be in the initial stylesheet');
+});
+
+test('Home switches between a scheduled ticket and saved films with working film actions', async () => {
+  const t = await setup();
+  const user = account({id:'fictional-owner', externalId:'alex-uid', username:'alex'}, 'alex-uid');
+  const movies = [film({id:348,title:'Alien'}), film({id:157336,title:'Interstellar'})];
+  const ticket = plan({id:'fictional-night',status:'active',selectedMovieId:348,films:[movies[0].raw],
+    schedule:{at:'2099-12-23T00:00:00Z',dateOnly:true},
+    people:[{user,response:'joined'}, {user:{id:'maya',username:'Maya',profileBadges:['OG_USER','FRAME:OG_USER']},response:'pending'}]});
+  const opened: {type:string; film?:typeof movies[number]; plan?:typeof ticket}[] = [];
+  const api = {watchSoon:async()=>[film({id:1,title:'Removed'})],watchlistDetails:async()=>movies,
+    diary:async()=>[], continued:async()=>[], friends:async()=>[], title:async(id:number)=>movies.find(item=>item.id===id)};
+  const render = (revision:number) => t.render(createElement(runtime.SessionContext.Provider,
+    {value:{user,api:{...api,plans:async()=>revision===1?[ticket]:[]}}},
+    createElement(runtime.HomePage,{user,revision,library:{data:movies,loading:false,error:'',retry(){}},
+      actions:{...actions,open:(item:typeof opened[number])=>opened.push(item)}})));
+  const click = (selector:string) => act(async()=>t.doc.querySelector<HTMLButtonElement>(selector)!.click());
+  try {
+    await render(1);
+    assert(t.doc.querySelector('.fx-plan-featured [data-badges="OG_USER"]'));
+    assert.match(t.doc.querySelector('.fx-night-feature')!.textContent!, /Awaiting replies/);
+    assert.equal(t.doc.querySelector('.fx-ticket-date')?.getAttribute('datetime'),'2099-12-23');
+    await click('.fx-night-actions button');
+    assert.equal(opened.at(-1)?.plan?.id,ticket.id);
+    await render(2);
+    assert.equal(t.doc.querySelector('.fx-plan-featured'),null);
+    assert.equal(t.doc.querySelector('.fx-night-feature h2')?.textContent,'Alien');
+    await click('button[aria-label="Feature Interstellar"]');
+    assert.equal(t.doc.querySelector('.fx-night-feature h2')?.textContent,'Interstellar');
+    await click('.fx-night-actions button');
+    await click('.fx-night-actions button + button');
+    assert.deepEqual(opened.slice(1).map(item=>[item.type,item.film?.id]),[['options',157336],['log',157336]]);
+  } finally { await t.close(); }
 });

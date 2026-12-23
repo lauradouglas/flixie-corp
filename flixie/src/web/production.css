@@ -69,10 +69,6 @@
   outline: 3px solid #b9a0ff;
   outline-offset: 3px;
 }
-.flixie-web .fx-nav-button.fx-current {
-  background: var(--fx-lift);
-  color: var(--fx-ink);
-}
 .flixie-web .fx-footer {
   max-width: 1920px;
   margin: 0 auto;
@@ -83,12 +79,6 @@
   flex-wrap: wrap;
 }
 .flixie-web .fx-footer a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.flixie-web .fx-sidebar-note a {
-  display: block;
-  margin-top: 18px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -478,9 +468,6 @@
   .flixie-web .fx-auth input:not([type="checkbox"]),
   .flixie-web .fx-sheet :is(input, select, textarea) {
     font-size: var(--fx-type-control, 1rem);
-  }
-  .flixie-web .fx-nav-button {
-    min-height: 44px;
   }
 }
 @container (max-width:425px) {

@@ -96,7 +96,7 @@ test('watchlist controls search, combine filters, announce counts, clear empty r
     await t.set('Search your watchlist','Alien');
     await t.click('.fx-film button');assert.deepEqual(t.removed,['movie:348']);
     assert.equal(t.doc.querySelectorAll('.fx-film').length,0,'old detail response cannot restore a removed title');
-    await t.click('.fx-welcome button');assert.equal(t.opened.at(-1)?.type,'picker');
+    await t.click('.fx-library-heading > button');assert.equal(t.opened.at(-1)?.type,'picker');
   }finally{await t.close();}
 });
 test('a failed metadata load leaves search usable and retry restores advanced filters',async()=>{
@@ -193,7 +193,7 @@ test('removing a saved show updates the connected grid and counts without reload
     assert.ok(t.doc.querySelector('.fx-watchlist-search input') === search, 'keep the search control mounted');
     assert.equal((search as HTMLInputElement).value, 'The');
     assert.match(t.doc.querySelector('.fx-watchlist-results-summary')!.textContent!, /1 of 5 titles/);
-    assert.equal(t.doc.querySelector('.fx-sidebar a[href="/app/watchlist"] .fx-count')!.textContent, '5');
+    assert.equal(t.doc.querySelector('.fx-main-links a[href="/app/watchlist"] .fx-count')!.textContent, '5');
     assert.equal(t.doc.querySelector('.fx-watchlist-filter-toggle')!.getAttribute('aria-expanded'), 'true');
     assert.equal(t.doc.querySelector<HTMLFieldSetElement>('.fx-watchlist-filter-panel fieldset')!.disabled, false);
     assert.deepEqual(t.reads, {library: 1, details: 1, terms: 1}, 'removal must not refetch the whole library, filter metadata or account terms');

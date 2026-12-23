@@ -2,7 +2,8 @@ import './styles.css';
 import { StartupLoading } from "./Loading";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type CSSProperties } from "react";
 import {
-  Clapperboard,
+  Compass,
+  Plus,
   LogOut,
   Search,
 } from "lucide-react";
@@ -10,6 +11,7 @@ import { AuthProvider, useSession } from "./auth";
 import AuthForm from "./AuthForm";
 import { PendingSaveNotice, usePendingSave, useSaveLink, useSignupJourney } from "./SignupContinuation";
 import { pendingFilm, signupEntry, signupJourney, signupOwner } from "./signupJourney";
+import WatchPlanComposer from './WatchPlanComposer';
 import ShowRating from './ShowRating';
 import AccountGate from "./AccountGate";
 import Footer from "../components/Footer";
@@ -51,7 +53,7 @@ import DownloadPrompt from "./DownloadPrompt";
 import { renderHead } from "../seo";
 import { pageFromPath } from "../site";
 import NotificationsPage, { NotificationBell, NotificationPanel } from './Notifications';
-import MobileNavigation, { appNavigation, activeNavigation } from "./MobileNavigation";
+import MobileNavigation, { desktopNavigation, activeNavigation } from "./MobileNavigation";
 import PublicBrowseHeader from './PublicBrowseHeader';
 import PublicHomePage,{PublicHomeShell} from './PublicHome';
 import WebsiteAnalyticsChoice from '../components/WebsiteAnalyticsChoice';
@@ -86,7 +88,6 @@ export function ConnectedApp() {
     [toast, setToast] = useState(""),
     [query, setQuery] = useState(""),
     [busyIds, setBusyIds] = useState<Set<string>>(new Set());
-  const [analyticsSidebar, setAnalyticsSidebar] = useState<HTMLDivElement | null>(null);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [wideNotifications, setWideNotifications] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 641px)').matches);
   const [notificationOwner, setNotificationOwner] = useState<string | null>(null);
@@ -187,6 +188,17 @@ export function ConnectedApp() {
     if (appTitle && window.location.pathname.startsWith('/app')) setPageTitle(appTitle);
   }, [JSON.stringify(route)]);
   useEffect(() => { setMobileSearchOpen(false); }, [JSON.stringify(route), identity?.uid]);
+  useEffect(() => {
+    if (!user) return;
+    function focusSearch(event: KeyboardEvent) {
+      if ((!event.metaKey && !event.ctrlKey) || event.key.toLowerCase() !== 'k' || document.querySelector('[aria-modal="true"]')) return;
+      event.preventDefault();
+      if (!searchField.current?.offsetWidth) setMobileSearchOpen(true);
+      else searchField.current.focus();
+    }
+    window.addEventListener('keydown', focusSearch);
+    return () => window.removeEventListener('keydown', focusSearch);
+  }, [user]);
   useEffect(() => { if (mobileSearchOpen) searchField.current?.focus(); }, [mobileSearchOpen]);
   async function signOut() {
     try { await session.signOut(); navigate('/app'); }
@@ -280,18 +292,19 @@ export function ConnectedApp() {
       case "diary":
         return <DiaryPage user={user} revision={revision} />;
       case "friends":
-        return <FriendsPage user={user} revision={revision} onChanged={refresh}/>;
+        return <FriendsPage onPick={() => actions.open({type:"picker"})} user={user} revision={revision} onChanged={refresh}/>;
       case "profile":
         return <UserProfilePage key={`${user.id}:me`} revision={revision}/>;
       case "user-profile":
-        return <UserProfilePage key={`${user.id}:${route.id}`} id={route.id} revision={revision}/>;
+        return <UserProfilePage key={`${user.id}:${route.id}`} id={route.id} revision={revision}
+          onPick={friendId => actions.open({type:'picker',friendId})}/>;
       case "notifications":
         if (!wideNotifications) return <NotificationsPage key={user.id} revision={revision} onChanged={refreshNotifications}/>;
         // A direct inbox link on a wide screen opens over Home.
         return <HomePage user={user} library={library} actions={actions} revision={revision}/>;
       case "plans":
         return (
-          <PlansPage owner={user.id} revision={revision} actions={actions} planId={route.page === "plans" ? route.planId : undefined} />
+          <PlansPage library={library.data} owner={user.id} revision={revision} actions={actions} planId={route.page === "plans" ? route.planId : undefined} />
         );
       default:
         return (
@@ -305,12 +318,11 @@ export function ConnectedApp() {
     }
   }
   const activePage = activeNavigation(route, user?.id ?? '');
-  // Keep the banner clearance inside the member column so scrolling to
-  // the bottom never pushes the sticky sidebar off the screen.
+  const desktopPage = ['explore', 'title', 'person', 'search'].includes(route.page) ? 'explore' : activePage;
   const footer = <>
     <Footer year={new Date().getFullYear()} compact />
     <WebsiteAnalyticsChoice page={route.page === 'title' || route.page === 'person' ? undefined : pageFromPath(window.location.pathname)}
-      pathname={window.location.pathname} sidebar={analyticsSidebar}
+      pathname={window.location.pathname}
       authenticated={session.loading ? 'pending' : Boolean(user || identity)} />
   </>;
   return (
@@ -325,106 +337,39 @@ export function ConnectedApp() {
       )}
       {!user ? <PublicBrowseHeader returnTo={continuation} query={query} onQueryChange={setQuery} onSearch={search} authPage={authPage?route.page as 'join'|'sign-in':undefined}/> : <header ref={memberHeader} className="fx-top fx-member-top" data-auth-page={authPage}>
         <Wordmark />
-          <form id="fx-header-search" className="fx-search" data-mobile-open={mobileSearchOpen} onSubmit={search} role="search" onKeyDown={event => { if(event.key === 'Escape') { setMobileSearchOpen(false); searchToggle.current?.focus(); } }}>
-            <Search size={18} aria-hidden="true" />
-            <input
-              ref={searchField}
-              aria-label="Search films, shows and people"
-              type="search"
-              placeholder="Search films, shows and people"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <button type="submit" aria-label="Search">
-              <Search size={16} />
-            </button>
-          </form>
+        <nav className="fx-main-links" aria-label="Main navigation">
+          {desktopNavigation.map(({page, href, label}) => (
+            <Link key={page} to={href} aria-current={desktopPage === page ? 'page' : undefined}>
+              {label}
+              {page === 'watchlist' && library.data && <span className="fx-count fx-visually-hidden">{new Intl.NumberFormat('en-GB').format(library.data.length)}</span>}
+            </Link>
+          ))}
+        </nav>
+        <form id="fx-header-search" className="fx-search" data-mobile-open={mobileSearchOpen} onSubmit={search} role="search" onKeyDown={event => { if(event.key === 'Escape') { setMobileSearchOpen(false); searchToggle.current?.focus(); } }}>
+          <input
+            ref={searchField}
+            aria-label="Search films, shows and people"
+            type="search"
+            placeholder="Search films, shows and people"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <button type="submit" aria-label="Search">
+            <Search size={16} />
+          </button>
+          <kbd aria-hidden="true">⌘ K</kbd>
+        </form>
         <div className="fx-top-actions">
+          <Link to="/app/explore" className="fx-icon-button fx-mobile-explore" aria-label="Explore films and TV" aria-current={desktopPage === 'explore' ? 'page' : undefined}><Compass size={21}/></Link>
           {!authPage && <button ref={searchToggle} type="button" className="fx-icon-button fx-mobile-search-toggle" aria-label={mobileSearchOpen ? 'Close search' : 'Search films, shows and people'} aria-expanded={mobileSearchOpen} aria-controls="fx-header-search" onClick={() => setMobileSearchOpen(open => !open)}><Search size={21} aria-hidden="true"/></button>}
-          {user ? (
-            <>
-              <button
-                className="fx-icon-button fx-header-sign-out"
-                aria-label="Sign out"
-                onClick={() => void signOut()}
-              >
-                <LogOut size={18} />
-              </button>
-              <NotificationBell key={user.id} revision={revision + notificationRevision} current={route.page === "notifications"} expanded={notificationsOpen} onOpen={wideNotifications ? () => setNotificationOwner(user.id) : undefined}/>
-              <Link to="/app/profile" className="fx-header-profile" aria-label="Your profile" aria-current={activePage === "profile" ? "page" : undefined}><Avatar person={user}/></Link>
-            </>
-          ) : (
-            <>
-              <Link
-                to={
-                  "/app/sign-in?next=" +
-                  encodeURIComponent(continuation)
-                }
-                className="fx-text-button fx-guest-sign-in"
-                aria-current={route.page === 'sign-in' ? 'page' : undefined}
-              >
-                Sign in
-              </Link>
-              <Link
-                to={
-                  "/app/join?next=" +
-                  encodeURIComponent(continuation)
-                }
-                className="fx-button fx-primary fx-guest-join"
-                aria-current={route.page === 'join' ? 'page' : undefined}
-              >
-                Join Flixie
-              </Link>
-            </>
-          )}
+          <button className="fx-button fx-header-log" aria-label="Log a watch" onClick={() => navigate("/app/search")}>
+            <Plus size={17} aria-hidden="true"/><span>Log a watch</span>
+          </button>
+          <NotificationBell key={user.id} revision={revision + notificationRevision} current={route.page === "notifications"} expanded={notificationsOpen} onOpen={wideNotifications ? () => setNotificationOwner(user.id) : undefined}/>
+          <Link to="/app/profile" className="fx-header-profile" aria-label="Your profile" aria-current={activePage === "profile" ? "page" : undefined}><Avatar person={user}/></Link>
         </div>
       </header>}
       <div className={user ? "fx-app-layout" : "fx-guest-layout"} style={{'--fx-header-height': `${headerHeight}px`} as CSSProperties}>
-        {user && (
-          <aside className="fx-sidebar">
-            <div className="fx-sidebar-menu">
-              <nav aria-label="Main navigation">
-                {appNavigation.map(({page, href:to, Icon, label}) => (
-                  <Link
-                    key={page}
-                    to={to}
-                    className={`fx-nav-button ${activePage === page ? "fx-current" : ""}`}
-                    aria-current={activePage === page ? "page" : undefined}
-                  >
-                    <Icon size={18} />
-                    <span className="fx-nav-label">{label}</span>
-                    {page === "watchlist" && library.data && (
-                      <span className="fx-count">{new Intl.NumberFormat('en-GB').format(library.data.length)}</span>
-                    )}
-                  </Link>
-                ))}
-              </nav>
-              <button
-                className="fx-button fx-primary"
-                onClick={() => navigate("/app/search")}
-              >
-                <Clapperboard size={17} />
-                Log a watch
-              </button>
-              <div className="fx-sidebar-note">
-                <div className="fx-sidebar-brand">
-                  <img src="/web/pip-hoodie.png" alt="Pip" />
-                  <p>
-                    Your films.
-                    <br />
-                    Your people.
-                    <br />
-                    Your next good watch.
-                  </p>
-                </div>
-                <Link to="/app/explore">Explore films &amp; TV</Link>
-                <a href="/download">Get the app</a>
-                <a href="/about">About Flixie</a>
-              </div>
-            </div>
-            <div ref={setAnalyticsSidebar} className="fx-analytics-slot" />
-          </aside>
-        )}
         <div className="fx-page-column">
         <main
           id="web-main"
@@ -493,10 +438,16 @@ export function ConnectedApp() {
         />
       )}
       {action?.type === 'rate-show' && user && <ShowRating key={`${user.id}:${action.film.id}`} film={action.film} onClose={() => setAction(null)} onSaved={() => { action.onSaved?.(); setAction(null); refresh(); setToast('Your show rating has been saved'); }}/>}
+      {action?.type === "plan-film" && user && (
+        <WatchPlanComposer key={user.id} film={action.film} context={{viewer:{type:'solo'},place:'undecided'}}
+          fromTitle onBack={() => setAction(null)} onClose={() => setAction(null)} onSaved={refresh}
+          onViewPlans={() => { setAction(null); navigate('/app/plans'); }}/>
+      )}
       {action?.type === "picker" && user && (
         <Picker
           key={user.id}
           initialMood={action.mood}
+          initialFriend={action.friendId}
           onPlanSaved={refresh}
           onViewPlans={() => { setAction(null); navigate('/app/plans'); }}
           onClose={() => setAction(null)}

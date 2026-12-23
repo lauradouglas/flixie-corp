@@ -10,7 +10,6 @@
 @import './mobile-navigation.css';
 @import './public-browse-header.css';
 @import './app-footer.css';
-@import './desktop-sidebar.css';
 @import './person-page.css';
 @import './public-home.css';
 @import './mobile-title.css';
@@ -21,6 +20,7 @@
 @import './signup.css';
 @import './cinematic-title.css';
 @import '../components/website-analytics.css';
+@import './member-layout.css';
 
 .fx-pick-pagination{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.fx-pick-pagination button:disabled{opacity:.45;cursor:default}
 

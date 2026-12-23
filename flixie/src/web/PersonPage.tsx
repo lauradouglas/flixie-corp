@@ -5,12 +5,12 @@ import Footer from "../components/Footer";
 import { useContext, useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ExternalLink, Users } from "lucide-react";
 import { useSession } from "./auth";
-import { Empty, ErrorState, Link, Loading, Poster, Sheet } from "./components";
+import { Empty, ErrorState, FilmCard, Link, Loading, Poster, Sheet } from "./components";
 import PublicBrowseHeader from './PublicBrowseHeader';
 import { useLoad } from "./hooks";
 import { useCatalogueVisit } from "./useCatalogueVisit";
 import { useCataloguePageView } from "./useCataloguePageView";
-import { imageUrl, type MediaKind } from "./models";
+import { film, imageUrl, type MediaKind } from "./models";
 import { personPath, titlePath } from "./routing";
 import { InitialPerson } from "./personContext";
 import { useCatalogSnapshot } from './useCatalogSnapshot';
@@ -42,29 +42,39 @@ function Biography({ person }: { person: Talent }) {
     </> : <p className="fx-muted">A biography is not available yet.</p>}
   </div>;
 }
-function PersonSectionLinks({ hasPhotos }: { hasPhotos: boolean }) {
+function PersonSectionLinks({ hasPhotos, hasKnownFor }: { hasPhotos: boolean; hasKnownFor: boolean }) {
   const [active, setActive] = useState('#person-credits');
   useEffect(() => {
-    const update = () => setActive(window.location.hash === '#person-photos' && hasPhotos ? '#person-photos' : '#person-credits');
+    const update = () => {
+      const hash = window.location.hash;
+      if (hasPhotos && hash === '#person-photos') setActive(hash);
+      else if (hasKnownFor && hash !== '#person-credits') setActive('#person-known-for');
+      else setActive('#person-credits');
+    };
     update();
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
-  }, [hasPhotos]);
+  }, [hasPhotos, hasKnownFor]);
   return <nav className="fx-title-section-links fx-person-section-links" aria-label="On this person">
+    {hasKnownFor && <a href="#person-known-for" aria-current={active === '#person-known-for' ? 'location' : undefined}
+      onClick={() => setActive('#person-known-for')}>Known for</a>}
     <a href="#person-credits" aria-current={active === '#person-credits' ? 'location' : undefined} onClick={() => setActive('#person-credits')}>Filmography</a>
     {hasPhotos && <a href="#person-photos" aria-current={active === '#person-photos' ? 'location' : undefined} onClick={() => setActive('#person-photos')}>Photos</a>}
   </nav>;
 }
+function creditRoles(credit: TalentCredit) {
+  return [...new Set([...credit.roles, ...credit.jobs.map(job => job.job)])].join(" · ");
+}
 function CreditCard({ credit }: { credit: TalentCredit }) {
-  const roles = [...new Set([...credit.roles, ...credit.jobs.map(j => j.job)])];
+  const roles = creditRoles(credit);
   return <Link to={titlePath(credit.id, credit.kind)} className="fx-person-credit">
     <Poster film={credit} />
     <strong>{credit.title}</strong>
     <span>{credit.kind === "movie" ? "Film" : "TV"}{credit.releaseDate ? ` · ${credit.releaseDate.slice(0, 4)}` : " · Date unavailable"}</span>
-    {roles.length > 0 && <small>{roles.join(" · ")}</small>}
+    {roles && <small>{roles}</small>}
   </Link>;
 }
-function Filmography({ credits }: { credits: TalentCredits }) {
+function Filmography({ credits, separateHighlights }: { credits: TalentCredits; separateHighlights: boolean }) {
   const [role, setRole] = useState<CreditRole>("all"), [media, setMedia] = useState<"all" | MediaKind>("all");
   const [sort, setSort] = useState<CreditSort>("newest"), [query, setQuery] = useState(""), [year, setYear] = useState("");
   const [limit, setLimit] = useState(24);
@@ -74,7 +84,7 @@ function Filmography({ credits }: { credits: TalentCredits }) {
   function reset() { setRole("all"); setMedia("all"); setQuery(""); setYear(""); setLimit(24); }
   return <section className="fx-person-section" id="person-credits" aria-labelledby="person-credits-heading">
     <div className="fx-section-head"><h2 id="person-credits-heading">Filmography</h2><span className="fx-muted">{credits.all.length} titles</span></div>
-    {credits.knownFor.length > 0 && <section className="fx-person-known-for" aria-labelledby="person-known-for-heading"><h3 id="person-known-for-heading">Known for</h3><div className="fx-person-known-grid">{credits.knownFor.map(c => <CreditCard credit={c} key={`${c.kind}:${c.id}`} />)}</div></section>}
+    {!separateHighlights && credits.knownFor.length > 0 && <section className="fx-person-known-for" aria-labelledby="person-known-for-heading"><h3 id="person-known-for-heading">Known for</h3><div className="fx-person-known-grid">{credits.knownFor.map(c => <CreditCard credit={c} key={`${c.kind}:${c.id}`} />)}</div></section>}
     <h3>All credits</h3>
     <div className="fx-person-role-filters" aria-label="Credit role">
       {roles.filter(([key]) => key === "all" || credits.all.some(c => creditHasRole(c, key))).map(([key, label]) =>
@@ -107,7 +117,7 @@ function Photos({ person }: { person: Talent }) {
     </Sheet>}
   </section>;
 }
-export function PersonContent({ person, credits, creditState, favouriteAction, favouriteFeedback }: { favouriteAction?: ReactNode; favouriteFeedback?: ReactNode; person: Talent; credits?: TalentCredits; creditState?: { loading: boolean; error: string; retry: () => void } }) {
+export function PersonContent({ person, credits, creditState, favouriteAction, favouriteFeedback, memberActions }: { memberActions?: PageActions; favouriteAction?: ReactNode; favouriteFeedback?: ReactNode; person: Talent; credits?: TalentCredits; creditState?: { loading: boolean; error: string; retry: () => void } }) {
   return <>
     <nav className="fx-breadcrumb" aria-label="Breadcrumb"><a href="/films">Films &amp; TV</a><ArrowRight size={13} aria-hidden="true" /><span>{person.name}</span></nav>
     <section className="fx-person-hero">
@@ -124,10 +134,23 @@ export function PersonContent({ person, credits, creditState, favouriteAction, f
       </div>
       <Biography person={person} />
     </section>
-    <PersonSectionLinks hasPhotos={person.photos.length > 0} />
-    {creditState?.loading ? <div id="person-credits"><Loading layout="collection" label="Loading credits…" /></div> : creditState?.error ? <div id="person-credits"><ErrorState message={creditState.error} retry={creditState.retry} /></div> : credits ? <Filmography credits={credits} /> : null}
+    <PersonSectionLinks hasPhotos={person.photos.length > 0} hasKnownFor={!!memberActions && !!credits?.knownFor.length} />
+    {memberActions && !!credits?.knownFor.length && <section id="person-known-for" className="fx-person-section">
+      <div className="fx-section-head"><h2>Known for</h2></div>
+      <div className="fx-person-known-grid">
+        {credits.knownFor.map(credit => {
+          const item = film(credit,credit.kind);
+          const key = `${credit.kind}:${credit.id}`;
+          return <div key={key}>
+            <FilmCard film={item} saved={memberActions.saved(item)} onSave={memberActions.save} busy={memberActions.busyIds.has(key)}/>
+            <small className="fx-muted">{creditRoles(credit)}</small>
+          </div>;
+        })}
+      </div>
+    </section>}
+    {creditState?.loading ? <div id="person-credits"><Loading layout="collection" label="Loading credits…" /></div> : creditState?.error ? <div id="person-credits"><ErrorState message={creditState.error} retry={creditState.retry} /></div> : credits ? <Filmography credits={credits} separateHighlights={!!memberActions}/> : null}
     <Photos person={person} />
-    <DownloadPrompt />
+    {!memberActions && <DownloadPrompt />}
     <p className="fx-small fx-muted">Person information, photos and credits supplied by TMDB.</p>
   </>;
 }
@@ -147,6 +170,6 @@ export default function PersonPage({ id, actions, revision = 0 }: { id: number; 
   usePublicPageMetadata(`/people/${id}`, person ? `${person.name} | Flixie` : undefined,
     person ? `Explore ${person.name}'s biography, photos and film and TV credits on Flixie. ${person.biography}`.slice(0,157).trim() : undefined);
   if (!person) return detail.error ? <ErrorState message={detail.error} retry={detail.retry} /> : <Loading layout="person" label="Loading person…" />;
-  const content = (action?: ReactNode, feedback?: ReactNode) => <PersonContent key={id} person={person} favouriteAction={action} favouriteFeedback={feedback} credits={credits.data ?? initial?.credits} creditState={{...credits,loading:credits.loading && !initial?.credits}} />;
+  const content = (action?: ReactNode, feedback?: ReactNode) => <PersonContent key={id} memberActions={user ? actions : undefined} person={person} favouriteAction={action} favouriteFeedback={feedback} credits={credits.data ?? initial?.credits} creditState={{...credits,loading:credits.loading && !initial?.credits}} />;
   return <div className="fx-person-page">{actions ? <PersonFavourite key={`${id}:${user?.externalId}:${user?.id}`} person={person} actions={actions} revision={revision}>{({action,feedback}) => content(action,feedback)}</PersonFavourite> : content()}{detail.error&&<ErrorState message="The latest person details could not be loaded. Showing saved public details." retry={detail.retry}/>}</div>;
 }

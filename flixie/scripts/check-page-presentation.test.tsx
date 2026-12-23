@@ -264,28 +264,30 @@ test('short biographies need no disclosure and the generic title fallback is a n
 });
 
 
-test('member navigation keeps the sidebar and one complete footer available while changing the main page',async()=>{
+test('member navigation keeps the header and one complete footer available while changing the main page',async()=>{
  const t=await setup('/app/search?q=Alien');
  const member={...session({...apiDefaults,searchCatalogue:async()=>({items:[],page:1,totalPages:1}),watchlist:async()=>[],inbox:async()=>({items:[],unreadCount:0,nextCursor:null})}),user:{id:'fictional-alex',externalId:'fictional-alex-uid',username:'fictional_alex',firstName:'Alex',country:'GB',avatar:{},profileBadges:[],completedSetup:true},identity:{uid:'fictional-alex-uid'}};
  try{
   await t.render(createElement(runtime.SessionContext.Provider,{value:member},createElement(runtime.ConnectedApp)));
-  const navigation=t.doc.querySelector('nav[aria-label="Main navigation"]')!,note=t.doc.querySelector('.fx-sidebar-note')!;
-  const analytics = t.doc.querySelector<HTMLButtonElement>('.fx-sidebar > .fx-analytics-slot > button');
-  assert.ok(analytics, 'Analytics stays outside the scrolling sidebar menu');
+  const navigation=t.doc.querySelector('nav[aria-label="Main navigation"]')!,header=t.doc.querySelector('.fx-member-top')!;
+  const analytics = t.doc.querySelector<HTMLButtonElement>('.fx-page-column .fx-analytics-settings button');
+  assert.ok(analytics, 'Analytics remains accessible alongside the footer');
   assert.ok(t.doc.querySelector('.fx-page-column .fx-analytics-panel'));
   await act(async () => t.doc.querySelector<HTMLButtonElement>('.fx-analytics-actions button')!.click());
   assert.equal(t.doc.querySelector('.fx-analytics-panel'), null);
   await act(async () => analytics.click());
   assert.ok(t.doc.querySelector('.fx-page-column .fx-analytics-panel'));
   assert.equal(t.doc.querySelectorAll('footer').length,1);
-  for(const path of ['/app/explore','/download','/about'])assert(note.querySelector(`a[href="${path}"]`));
+  assert.equal(t.doc.querySelector('.fx-sidebar'),null);
+  for(const path of ['/app','/app/explore','/app/watchlist','/app/diary','/app/friends','/app/plans'])assert(header.querySelector(`nav a[href="${path}"]`));
+  for(const path of ['/download','/about'])assert(t.doc.querySelector(`footer a[href="${path}"]`));
   const log=[...t.doc.querySelectorAll('button')].find(button=>button.textContent?.trim()==='Log a watch')!;
   await act(async()=>log.click());
   assert.equal(t.dom.window.location.pathname,'/app/search');
   assert.match(t.doc.querySelector('main h1')?.textContent??'',/Search films, shows & people/);
   assert.equal(t.doc.querySelector('nav[aria-label="Main navigation"]'),navigation);
-  assert.equal(t.doc.querySelector('.fx-sidebar-note'),note);
-  assert.equal(t.doc.querySelector('.fx-analytics-sidebar'), analytics);
+  assert.equal(t.doc.querySelector('.fx-member-top'),header);
+  assert.equal(t.doc.querySelector('.fx-page-column .fx-analytics-settings button'), analytics);
   assert.equal(t.doc.querySelectorAll('footer').length,1);
   assert(t.doc.querySelector('footer a[href="/privacy"]'));
  }finally{await t.close();}

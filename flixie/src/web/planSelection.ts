@@ -40,10 +40,23 @@ export function selectPlans(plans: Plan[], viewer: string, now = new Date()) {
   active.sort((a, b) => (timestamp(a) ?? Infinity) - (timestamp(b) ?? Infinity));
   const newestFirst = (a: Plan, b: Plan) => (timestamp(b) ?? -Infinity) - (timestamp(a) ?? -Infinity);
   past.sort(newestFirst); cancelled.sort(newestFirst);
-  const scheduled = active.filter(plan => plan.confirmed && !plan.changesProposed && planFilm(plan) && planIsUpcoming(plan, now) &&
-    plan.people.some(person => person.id === viewer && (person.response === 'joined' || person.response === 'included')));
+  const scheduled = active.filter(plan => plan.confirmed && canFeature(plan, viewer, now));
   const next = scheduled[0] ?? null;
   const upcoming = scheduled.slice(1);
   const takingShape = active.filter(plan => !scheduled.includes(plan));
   return { active, past, cancelled, next, upcoming, takingShape };
+}
+
+function canFeature(plan: Plan, viewer: string, now: Date) {
+  return !plan.changesProposed && planFilm(plan) && planIsUpcoming(plan, now) &&
+    plan.people.some(person => person.id === viewer && (person.response === 'joined' || person.response === 'included'));
+}
+
+// A host can open a scheduled night from Home while the other invitees reply.
+// Keep unaccepted invitations and proposed changes in the Plans inbox.
+export function homePlan(plans: Plan[], viewer: string, now = new Date()) {
+  return selectPlans(plans, viewer, now).active.find(plan =>
+    canFeature(plan, viewer, now) &&
+    (plan.confirmed || plan.people.some(person => person.response === 'pending'))
+  );
 }

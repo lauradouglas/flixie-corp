@@ -1,0 +1,84 @@
+// Run against scripts/preview-responsive-fixture.mjs only, with optional analytics dismissed.
+// playwright-cli run-code --filename=scripts/check-member-home.js
+async page => {
+  const origin = 'http://127.0.0.1:4203';
+  if (new URL(page.url()).origin !== origin) throw Error('Open the local fixture first');
+  const go = async path => {
+    await page.goto(origin + path);
+    await page.waitForFunction(() => window.responsiveFixture?.ready);
+    await page.evaluate(() => document.fonts.ready);
+  };
+  const click = label => page.getByRole('button', {name: label, exact:true}).click();
+  const fit = async () => {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (overflow > 1) throw Error(`Page overflow ${overflow}px on ${page.url()}`);
+  };
+  await go('/app?guides&artwork');
+  const section = page.locator('.fx-picks-home');
+  const cards = section.locator('.fx-guide-link');
+  await cards.nth(4).waitFor({state:'attached'});
+  for (const width of [1520, 1280, 820, 390, 320]) {
+    await page.setViewportSize({width, height: 840});
+    await section.scrollIntoViewIfNeeded();
+    await fit();
+    const counts = await section.evaluate(el => {
+      const rail = el.querySelector('.fx-picks-carousel').getBoundingClientRect();
+      const cards = [...el.querySelectorAll('.fx-pick-card')].map(card => card.getBoundingClientRect());
+      const visible = cards.filter(c => c.right > rail.left + 1 && c.left < rail.right - 1);
+      const complete = visible.filter(c => c.left >= rail.left - 1 && c.right <= rail.right + 1);
+      return {visible:visible.length, complete:complete.length};
+    });
+    if (!counts.complete || counts.visible !== counts.complete || (width < 600 && counts.complete !== 1))
+      throw Error(`Partial guide at ${width}px: ${JSON.stringify(counts)}`);
+  }
+  await click('Next Flixie Picks');
+  await page.waitForFunction(() => {
+    const rail = document.querySelector('.fx-picks-carousel');
+    return Math.abs(rail.children[1].getBoundingClientRect().left - rail.getBoundingClientRect().left) < 1;
+  });
+  await click('View Watch Plan');
+  await page.getByRole('heading',{name:'Your Watch Plan'}).waitFor();
+  await go('/app?noPlan&artwork');
+  await click('Feature Alien');
+  await page.locator('.fx-night-feature h2').getByText('Alien').waitFor();
+  await go('/app/explore');
+  await page.locator('.fx-explore-guide').waitFor();
+  await fit();
+  const checkSave = async selector => {
+    const button = page.locator(selector).first();
+    const pressed = await button.getAttribute('aria-pressed');
+    await button.click();
+    await page.waitForFunction(([selector,pressed]) => {
+      const current = document.querySelector(selector);
+      return current && current.getAttribute('aria-pressed') === (pressed === 'true' ? 'false' : 'true');
+    }, [selector,pressed]);
+  };
+  await checkSave('.fx-discovery-save');
+  await go('/people/525?member');
+  await checkSave('#person-known-for .fx-save-film');
+  await fit();
+  await page.setViewportSize({width:1440,height:920});
+  await go('/app/diary');
+  await page.locator('.fx-diary-overview .fx-has-watches').first().click();
+  await page.locator('.fx-calendar-selection .fx-diary-entry').first().waitFor();
+  await go('/app/friends');
+  await click('Maya');
+  if (await page.locator('.fx-friends-feed .fx-activity').count() !== 3) throw Error('Friend filter failed');
+  await go('/app/profile');
+  await click('OG member');
+  await click('Choose your border');
+  await page.locator('.fx-avatar-options button').filter({hasText:'No border'}).click();
+  await page.locator('.fx-border-preview .fx-no-border').waitFor();
+  await go('/app/profiles/fictional-maya');
+  await click('Pick for us tonight');
+  await click('Have a laugh');
+  await click('Continue');
+  const friend = await page.locator('.fx-pick-select select').first().inputValue();
+  if (friend !== 'fictional-maya') throw Error('Friend was not carried to picker');
+  await click('Find our film');
+  await click('Not tonight');
+  await click('Make a Watch Plan');
+  await page.locator('.fx-plan-compose-film h3').getByText('The Odyssey').waitFor();
+  if (await page.locator('.fx-plan-friend-choices input:checked').count() !== 1) throw Error('Invitee missing');
+  return 'Complete guide cards, next guide, ticket, spotlight, Explore, diary, friends, badge preview and picker through plan composer passed';
+}

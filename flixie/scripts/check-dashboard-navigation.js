@@ -1,9 +1,10 @@
 // Open /app from preview-responsive-fixture.mjs, then run
-// playwright-cli run-code --filename=scripts/check-dashboard-sidebar.js
+// playwright-cli run-code --filename=scripts/check-dashboard-navigation.js
 async page => {
-  const sidebar = page.locator('.fx-sidebar');
-  const log = sidebar.getByRole('button', { name: 'Log a watch' });
-  const analytics = sidebar.locator('.fx-analytics-sidebar');
+  const header = page.locator('.fx-member-top');
+  if (await page.locator('.fx-sidebar').count()) throw Error('Unexpected member sidebar');
+  const log = header.getByRole('button', { name: 'Log a watch' });
+  const analytics = page.locator('.fx-page-column .fx-analytics-settings button');
 
   async function resize(width, height, font = 16) {
     await page.setViewportSize({ width, height });
@@ -21,7 +22,7 @@ async page => {
     }).map(element => element.innerText));
     if (clipped.length) {
       const { width, height } = page.viewportSize();
-      throw Error(`Clipped sidebar controls at ${width}×${height}: ${clipped.join(', ')}`);
+      throw Error(`Clipped header controls at ${width}×${height}: ${clipped.join(', ')}`);
     }
   }
 
@@ -30,13 +31,13 @@ async page => {
   await page.evaluate(() => document.fonts.ready);
   for (const [width, height] of [[1512, 829], [1366, 768], [1280, 800], [1024, 650], [820, 1180], [1440, 1000]]) {
     await resize(width, height);
-    await checkVisible(sidebar.locator('a, button'));
+    await checkVisible(header.locator('a:visible, button:visible, input:visible'));
   }
 
   // On short screens and at 200% text, every control must still scroll fully into view.
   for (const [width, height, font] of [[1024, 480, 16], [820, 501, 16], [1100, 750, 32]]) {
     await resize(width, height, font);
-    const controls = await sidebar.locator('a, button').all();
+    const controls = await header.locator('a:visible, button:visible, input:visible').all();
     await controls[0].focus();
     await checkVisible(log);
     for (const [index, control] of controls.entries()) {
@@ -45,11 +46,14 @@ async page => {
         throw Error(`Tab skipped ${await control.innerText()}`);
       }
       await checkVisible(control);
-      await checkVisible(analytics);
+
     }
   }
 
   await resize(1512, 829);
+  await analytics.scrollIntoViewIfNeeded();
+  await checkVisible(analytics);
+  await page.evaluate(() => window.scrollTo(0,0));
   await checkVisible(log);
   await log.click();
   await page.waitForURL('**/app/search');

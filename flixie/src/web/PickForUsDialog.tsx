@@ -8,6 +8,7 @@ import { pickGenres, type PickPreferences } from './pickForUs';
 import { pickLanguages } from './pickLanguages';
 import { emptyDeck, fillDeck, passPick, undoPick } from './pickDeck';
 import { pickerPlanContext, type PickPlanContext } from './watchPlanCreation';
+import PickProgress from './PickProgress';
 import WatchPlanComposer from './WatchPlanComposer';
 import PickerServices from './PickerServices';
 import './pick-for-us.css';
@@ -17,11 +18,11 @@ const concerns=[['horror','Horror'],['violence','Graphic violence'],['bleak','Bl
 function Choice({selected,children,onClick,icon,disabled=false,mood}:{selected:boolean;children:ReactNode;onClick:()=>void;icon?:ReactNode;disabled?:boolean;mood?:string}){
   return <button type="button" className="fx-pick-choice" data-mood={mood} aria-pressed={selected} onClick={onClick} disabled={disabled}>{icon}<span>{children}</span>{selected&&<Check size={17} aria-hidden="true"/>}</button>;
 }
-export default function PickForUs({onClose,onChoose,onPlanSaved,onViewPlans,initialMood}:{onClose:()=>void;onChoose:(film:Film)=>void;onPlanSaved:()=>void;onViewPlans:()=>void;initialMood?:'laugh'|'hooked'}){
+export default function PickForUs({onClose,onChoose,onPlanSaved,onViewPlans,initialMood,initialFriend}:{onClose:()=>void;onChoose:(film:Film)=>void;onPlanSaved:()=>void;onViewPlans:()=>void;initialMood?:'laugh'|'hooked';initialFriend?:string}){
   const {api,user}=useSession(),owner=useRef({uid:user!.externalId,id:user!.id}),active=useRef(true),lock=useRef(false),body=useRef<HTMLDivElement>(null),heading=useRef<HTMLHeadingElement>(null);
   const friends=useLoad(`pick-friends:${owner.current.uid}`,signal=>api.profileFriends(signal));
   const groups=useLoad(`pick-groups:${owner.current.uid}`,signal=>api.pickerGroups(owner.current.uid,owner.current.id,signal));
-  const [step,setStep]=useState(0),[company,setCompany]=useState<'solo'|'friend'|'group'>('solo'),[viewer,setViewer]=useState(''),[mood,setMood]=useState(initialMood??'any'),[minutes,setMinutes]=useState<number|null>(null),[venue,setVenue]=useState<'streaming'|'cinema'>('streaming'),[watching,setWatching]=useState<'together'|'separately'>('together'),[rent,setRent]=useState(false),[request,setRequest]=useState(''),[rewatches,setRewatches]=useState(false),[avoid,setAvoid]=useState<string[]>([]),[genreIds,setGenres]=useState<number[]>([]),[genreMatch,setGenreMatch]=useState<'any'|'all'>('any'),[languages,setLanguages]=useState<string[]>([]),[languageQuery,setLanguageQuery]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [step,setStep]=useState(0),[company,setCompany]=useState<'solo'|'friend'|'group'>(initialFriend?'friend':'solo'),[viewer,setViewer]=useState(initialFriend??''),[mood,setMood]=useState(initialMood??'any'),[minutes,setMinutes]=useState<number|null>(null),[venue,setVenue]=useState<'streaming'|'cinema'>('streaming'),[watching,setWatching]=useState<'together'|'separately'>('together'),[rent,setRent]=useState(false),[request,setRequest]=useState(''),[rewatches,setRewatches]=useState(false),[avoid,setAvoid]=useState<string[]>([]),[genreIds,setGenres]=useState<number[]>([]),[genreMatch,setGenreMatch]=useState<'any'|'all'>('any'),[languages,setLanguages]=useState<string[]>([]),[languageQuery,setLanguageQuery]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [services,setServices]=useState({editing:false,busy:false});
   const [results,setResults]=useState<Awaited<ReturnType<typeof api.pickForUs>>|null>(null),[deck,setDeck]=useState(emptyDeck),submitted=useRef<PickPreferences|null>(null);
   const [planFilm,setPlanFilm]=useState<Film|null>(null),[planContext,setPlanContext]=useState<PickPlanContext|null>(null);
@@ -47,11 +48,12 @@ export default function PickForUs({onClose,onChoose,onPlanSaved,onViewPlans,init
   if(planFilm&&planContext)return <WatchPlanComposer film={planFilm} context={planContext} onBack={()=>setPlanFilm(null)} onClose={onClose} onSaved={onPlanSaved} onViewPlans={onViewPlans}/>;
   return <Sheet title={solo?'Pick for me':'Pick for us'} presentation="modal" mobileFullScreen className="fx-pick-modal" dismissible={!busy&&!services.busy} onClose={onClose}>
     <div ref={body} className="fx-pick-body">
+      <PickProgress current={results ? 2 : step} solo={solo}/>
       {results?<>
         <button type="button" className="fx-pick-summary" onClick={back} disabled={busy}><Layers size={20} aria-hidden="true"/><span>{companyLabel} · {moodLabel} · {genreLabel} · {minutes?`Up to ${minutes} min`:'Any length'}</span><span>Edit</span></button>
         <h3 ref={heading} tabIndex={-1} className="fx-pick-heading">{selected?solo?'Tonight’s pick':'Your pick together':'No matches for these preferences'}</h3>
         {selected?<article className="fx-pick-one">
-          <div className="fx-pick-film"><Poster film={selected.film}/><div><h3>{selected.film.title}</h3><FilmMeta film={selected.film}/>{selected.film.genres.length>0&&<p className="fx-small fx-muted">{selected.film.genres.join(' · ')}</p>}{selected.offers.map(offer=><p className="fx-pick-offer fx-small" key={offer}>{offer}</p>)}</div></div>
+          <div className="fx-pick-film"><Poster film={selected.film}/><div><h3>{selected.film.title}</h3><FilmMeta film={selected.film}/>{selected.offers.map(offer=><p className="fx-pick-offer fx-small" key={offer}>{offer}</p>)}</div></div>
           {selected.reasons.length>0&&<section className="fx-pick-reasons"><h4>Why this fits</h4><ul>{selected.reasons.slice(0,3).map((reason,i)=><li key={i}><Check size={20} aria-hidden="true"/><span>{reason}</span></li>)}</ul></section>}
           {(selected.film.overview||selected.reasons.length>3)&&<details className="fx-pick-edit"><summary>More about this pick<ChevronDown size={18} aria-hidden="true"/></summary>{selected.film.overview&&<p>{selected.film.overview}</p>}{selected.reasons.slice(3).map((reason,i)=><p key={i}>{reason}</p>)}</details>}
           {results.incomplete&&<p className="fx-small fx-muted">Some other films couldn’t be fully checked. Check viewing details before settling in.</p>}

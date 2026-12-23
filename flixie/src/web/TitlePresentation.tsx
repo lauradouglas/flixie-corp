@@ -6,8 +6,11 @@ import {saveSignupHref} from './signupJourney';
 import { imageUrl, movieMeta, text, type Film } from './models';
 
 /** Only real landscape artwork is used; a missing backdrop leaves the app ground. */
+export function backdropPath(film: Film) {
+  return text(film.raw.backdropPath) || text(film.raw.backdropUrl) || text(film.raw.backdrop_path);
+}
 export function TitleArtwork({ film }: { film: Film }) {
-  const path = text(film.raw.backdropPath) || text(film.raw.backdropUrl) || text(film.raw.backdrop_path);
+  const path = backdropPath(film);
   const src = imageUrl(path, 'w1280');
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);

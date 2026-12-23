@@ -1,5 +1,5 @@
 import {useEffect, useId, useState, type ChangeEvent} from 'react';
-import {Search, SlidersHorizontal, X} from 'lucide-react';
+import {Search, Shuffle, SlidersHorizontal, X} from 'lucide-react';
 import {useSession} from './auth';
 import {Empty, ErrorState, FilmCard, Loading} from './components';
 import {useLoad} from './hooks';
@@ -33,7 +33,12 @@ function WatchlistContent(props: Props) {
   }
   return <section aria-label="Your library">
     <h1 className="fx-sr-only">{watched ? 'Watched' : 'Watchlist'}</h1>
-    <div className="fx-library-switch" role="group" aria-label="Library view"><button type="button" aria-pressed={!watched} onClick={() => changeView(false)}>Watchlist</button><button type="button" aria-pressed={watched} onClick={() => changeView(true)}>Watched</button></div>
+    <div className="fx-library-heading">
+      <div className="fx-library-switch" role="group" aria-label="Library view"><button type="button" aria-pressed={!watched} onClick={() => changeView(false)}>Watchlist</button><button type="button" aria-pressed={watched} onClick={() => changeView(true)}>Watched</button></div>
+      {!watched && <button type="button" className="fx-button fx-primary" onClick={() => props.actions.open({type:'picker'})}>
+        <Shuffle size={17} aria-hidden="true"/>Pick for us tonight
+      </button>}
+    </div>
     <div className="fx-library-view" hidden={watched}><SavedWatchlist {...props}/></div>
     {(historyMounted || watched) && <div className="fx-library-view" hidden={!watched}><WatchedPage actions={props.actions} revision={props.revision ?? 0}/></div>}
   </section>;
@@ -55,9 +60,6 @@ function SavedWatchlist({library, actions, revision = 0}: Props) {
   }
   function clear() { setFilters({...defaultWatchlistFilters}); }
   return <section className="fx-watchlist-page" aria-label="Watchlist">
-    <div className="fx-welcome">
-      <button type="button" className="fx-button fx-soft" onClick={() => actions.open({type:'picker'})}>Help me choose</button>
-    </div>
     {library.loading ? <Loading layout="collection" label="Loading your watchlist…"/> : library.error ? <ErrorState message={library.error} retry={library.retry}/> : items.length ? <>
       <div className="fx-watchlist-toolbar">
         <label className="fx-watchlist-search">Search your watchlist
