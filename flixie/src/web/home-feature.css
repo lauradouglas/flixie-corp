@@ -64,13 +64,14 @@
 
 /* Tickets and film spotlights occupy the same space on Home. */
 .flixie-web .fx-night-feature:is(.fx-soon,.fx-plan-featured) {
-  --night: #271f48;
-  --night-tint: #3d306f;
+  --night: #191f33;
+  --night-accent: #cab8ff;
   display: flex; align-items: stretch; gap: 0;
   padding: 0; background: var(--night); color: #fcfbff;
   border: 0; border-radius: 16px; overflow: hidden;
   container: feature / inline-size;
 }
+.flixie-web .fx-night-feature[data-swipe] { touch-action: pan-y pinch-zoom; }
 .flixie-web .fx-night-body {
   min-width: 0; flex: 1; position: relative; isolation: isolate;
   display: flex; justify-content: space-between; align-items: center;
@@ -82,11 +83,11 @@
 .flixie-web .fx-feature-art .fx-title-artwork::after {
   /* Cover fractional pixels where the backdrop meets the solid colour. */
   content: ""; position: absolute; inset: 0 0 0 -1px;
-  background: linear-gradient(90deg, var(--night), #271f48d9 23%, transparent 70%),
-              linear-gradient(0deg, #271f48a6, transparent 65%);
+  background: linear-gradient(90deg, var(--night), #191f33d9 23%, transparent 70%),
+              linear-gradient(0deg, #191f33a6, transparent 65%);
 }
 .flixie-web .fx-soon .fx-title-artwork::after {
-  background: linear-gradient(90deg, var(--night), #271f48e8 36%, #3d306f0f 72%, #271f48b8);
+  background: linear-gradient(90deg, var(--night), #191f33e8 36%, #191f330f 72%, #191f33b8);
 }
 .flixie-web .fx-feature-art > .fx-poster {
   position: absolute; right: 9%; top: 50%; transform: translateY(-50%);
@@ -97,7 +98,7 @@
 .flixie-web .fx-night-copy { max-width: 56%; min-width: 0; overflow-wrap: anywhere; }
 .flixie-web .fx-night-copy .fx-spotlight-source {
   display: flex; align-items: center; gap: 7px; margin: 0 0 6px;
-  color: #e0d7ff; font-size: .875rem; font-weight: 750; line-height: 1.4;
+  color: var(--night-accent); font-size: .875rem; font-weight: 750; line-height: 1.4;
 }
 .flixie-web .fx-spotlight-title { display: flex; align-items: center; gap: 12px; }
 .flixie-web .fx-spotlight-save {
@@ -125,7 +126,7 @@
   font-size: .9375rem; min-height: 46px; border-radius: 11px;
 }
 .flixie-web .fx-night-feature .fx-night-actions .fx-button svg { color: inherit; }
-.flixie-web .fx-night-actions .fx-button + .fx-button { background: #493d76; color: #fff; }
+.flixie-web .fx-night-actions .fx-button + .fx-button { background: #30384f; color: #fff; }
 .flixie-web .fx-night-synopsis {
   margin: 14px 0 0; max-width: 48ch; font-size: .9375rem; line-height: 1.6;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
@@ -136,14 +137,14 @@
   background: transparent; border: 0; opacity: .78;
 }
 .flixie-web .fx-night-choices button[aria-pressed=true] { outline: 2px solid white; outline-offset: 3px; opacity: 1; }
-.flixie-web .fx-night-choices button[aria-busy=true] { outline: 2px dashed #e0d7ff; outline-offset: 3px; }
+.flixie-web .fx-night-choices button[aria-busy=true] { outline: 2px dashed var(--night-accent); outline-offset: 3px; }
 .flixie-web .fx-night-choices button:focus-visible { outline: 3px solid #ffc857; outline-offset: 3px; }
 .flixie-web .fx-night-choices .fx-poster { width: 100%; height: auto; aspect-ratio: 2/3; object-fit: contain; }
 .flixie-web .fx-ticket-date {
-  position: relative; background: #392d64; padding: 16px 8px;
-  flex: 0 0 16%; border-left: 1px dashed #e0d7ff66;
+  position: relative; background: #28314a; padding: 16px 8px;
+  flex: 0 0 16%; border-left: 1px dashed #cab8ff66;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  color: #e0d7ff; font-size: 1rem; font-weight: 750; gap: 10px;
+  color: var(--night-accent); font-size: 1rem; font-weight: 750; gap: 10px;
 }
 .flixie-web .fx-ticket-date::before,.flixie-web .fx-ticket-date::after {
   content: ""; background: var(--fx-bg); width: 24px; height: 24px;
@@ -159,7 +160,7 @@
     text-shadow: 0 1px 6px #140d18; max-width: 90%;
   }
   .flixie-web .fx-feature-art .fx-title-artwork::after {
-    background: linear-gradient(90deg,var(--night),#271f4899 62%,#3d306f3b), linear-gradient(0deg,#271f48cc,transparent);
+    background: linear-gradient(90deg,var(--night),#191f3399 62%,#191f333b), linear-gradient(0deg,#191f33cc,transparent);
   }
   .flixie-web .fx-feature-art > .fx-poster { height: auto; width: 22%; right: 4%; }
   .flixie-web .fx-soon .fx-feature-art > .fx-poster { right: 14%; }
@@ -169,14 +170,13 @@
   .flixie-web .fx-soon .fx-night-body { padding-top: 124px; }
   .flixie-web .fx-night-body {
     --art-height: 205px;
-    background: linear-gradient(var(--night-tint) var(--art-height), var(--night));
     flex-direction: column; align-items: stretch; justify-content: flex-end;
     padding: 132px 16px 20px; min-height: 0; gap: 20px;
   }
   .flixie-web .fx-feature-art .fx-title-artwork { inset: 0 0 auto; height: var(--art-height); }
   .flixie-web .fx-feature-art .fx-title-artwork::after {
     bottom: -1px;
-    background: linear-gradient(0deg,var(--night-tint) 1%,color-mix(in srgb,var(--night-tint) 82%,transparent) 37%,transparent 78%);
+    background: linear-gradient(0deg,var(--night) 1%,color-mix(in srgb,var(--night) 82%,transparent) 37%,transparent 78%);
   }
   .flixie-web .fx-night-feature .fx-feature-art > .fx-poster { width: 62px; inset: 15px auto auto 16px; transform: none; }
   .flixie-web .fx-night-body .fx-night-copy, .flixie-web .fx-night-body:has(.fx-title-artwork) .fx-night-copy { max-width: none; }

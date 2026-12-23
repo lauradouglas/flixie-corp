@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookmarkCheck, BookmarkPlus, Check, Clock3, MapPin, TrendingUp, Tv } from 'lucide-react';
 import { useSession } from './auth';
 import { AvatarLink, FilmMeta, Link, Poster } from './components';
@@ -74,7 +74,7 @@ export function PlanTicket({plan, owner, onOpen, home = false}: {
 }
 
 // Keep each responsive picture mounted. A late load can only mark its own
-// picture ready, never change the selection after another poster was tapped.
+// picture ready, never change the selection after another tap or swipe.
 function SpotlightArt({item, selected, visible, show}: {
   item: Film; selected: boolean; visible: boolean; show: (film: Film) => void;
 }) {
@@ -102,6 +102,8 @@ export function FilmSpotlight({films, actions, trending, canSave}: {
 }) {
   const [selection, select] = useState<number>();
   const [shown, show] = useState<Film>();
+  const swipe = useRef<{id: number; x: number; y: number} | null>(null);
+  const canSwipe = trending && films.length > 1;
   const requested = films.find(item => item.id === selection) ?? films[0];
   const film = shown && films.some(item => item.id === shown.id) ? shown : films[0];
   // Start the two remaining pictures only after the first one is ready.
@@ -109,7 +111,37 @@ export function FilmSpotlight({films, actions, trending, canSave}: {
   const preload = shown && !saveData;
   const saved = actions.saved(film);
   const label = trending ? 'Trending this week' : 'From your watchlist';
-  return <section className="fx-night-feature fx-soon" aria-label={label}>
+  return <section className="fx-night-feature fx-soon" aria-label={label}
+    data-swipe={canSwipe || undefined}
+    onTouchStart={event => {
+      const touch = event.touches[0];
+      swipe.current = canSwipe && event.touches.length === 1
+        ? {id: touch.identifier, x: touch.clientX, y: touch.clientY} : null;
+    }}
+    onTouchMove={event => {
+      const start = swipe.current;
+      if (!start) return;
+      const touch = event.touches[0];
+      // A vertical scroll can drift sideways before the finger lifts.
+      if (event.touches.length !== 1 || Math.abs(touch.clientY - start.y) > Math.max(12, Math.abs(touch.clientX - start.x))) {
+        swipe.current = null;
+      }
+    }}
+    onTouchCancel={() => { swipe.current = null; }}
+    onTouchEnd={event => {
+      const start = swipe.current;
+      swipe.current = null;
+      const end = event.changedTouches[0];
+      if (!canSwipe || !start || event.touches.length || end?.identifier !== start.id) return;
+      const dx = end.clientX - start.x;
+      const dy = end.clientY - start.y;
+      if (Math.abs(dx) < 40 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+      // Suppress the synthetic button/link tap only for a deliberate swipe.
+      if (event.cancelable) event.preventDefault();
+      // Advance from the last request even while its backdrop is decoding.
+      const index = films.indexOf(requested);
+      select(films[(index + (dx < 0 ? 1 : -1) + films.length) % films.length].id);
+    }}>
     <div className="fx-night-body">
       {films.map(item => (preload || item.id === film.id || item.id === requested.id) &&
         <SpotlightArt key={item.id} item={item} selected={item.id === requested.id}
