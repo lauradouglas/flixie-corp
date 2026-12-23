@@ -11,12 +11,17 @@ function fixture() {
   const storage = { getItem:(k:string)=>data.get(k)??null, setItem:(k:string,v:string)=>{data.set(k,v);}, removeItem:(k:string)=>{data.delete(k);} };
   const calls:{path:string;body:Record<string,unknown>}[]=[];
   let uid = 'fictional-actor', fail = false;
-  let release:(()=>void)|null=null, held=false;
+  let release: (() => void) | undefined, gate: Promise<void> | undefined, tokens = 0;
   const receipts=new Map<string,string>();
-  const api=new FlixieApi('https://fixture.invalid',()=>({uid,token:async()=> 'fixture'}),async(input,options)=>{
+  // Allow one write through and pause the others at token acquisition during an account switch.
+  const token = async () => {
+    if (gate && ++tokens > 1) await gate;
+    return 'fixture';
+  };
+  const api=new FlixieApi('https://fixture.invalid',()=>({uid,token}),async(input,options)=>{
     const path=new URL(String(input)).pathname, body=options?.body?JSON.parse(String(options.body)):{};
     calls.push({path,body});
-    if(held)await new Promise<void>(resolve=>{release=resolve;});
+    if(gate)await gate;
     if(path==='/watch-requests/log-watch'){
       if(!receipts.has(body.draftId))receipts.set(body.draftId,`watch-${receipts.size}`);
       if(fail){fail=false;throw Error('Fixture lost response');}
@@ -27,7 +32,8 @@ function fixture() {
   });
   const selection = new ArticleSelection(films,'fictional-film-guide',storage);
   const save=(saved=new Set<string>(),watched=new Set<string>())=>selection.save({api,uid:'fictional-actor',owner:'fictional-reader',isCurrent:()=>uid==='fictional-actor',saved,watched});
-  return {selection,save,calls,data,storage,receipts,fail:()=>{fail=true;},switchAccount:()=>{uid='different-actor';},hold:()=>{held=true;},release:()=>{held=false;release?.();}};
+  return {selection,save,calls,data,storage,receipts,fail:()=>{fail=true;},switchAccount:()=>{uid='different-actor';},
+    hold:()=>{gate=new Promise<void>(resolve=>{release=resolve;});},release:()=>{release?.();},tokens:()=>tokens};
 }
 test('selection and cancellation make no writes; Select all preserves watched choices and ratings',()=>{
  const f=fixture();f.selection.choose('movie:348','watched',8);f.selection.selectAll();
@@ -59,12 +65,105 @@ test('partial failure retries only remaining choices and keeps uncertain watch p
  await g.save();assert.deepEqual(g.calls.at(-1)!.body,original);assert.equal(g.receipts.size,1);
  assert.equal(g.calls.filter(c=>c.path.includes('/watchlist/')).length,1);
 });
-test('concurrent saves are serialized and account changes stop subsequent writes',async()=>{
+test('duplicate submissions are locked and account changes stop writes awaiting credentials',async()=>{
  const f=fixture();f.selection.selectAll();f.hold();const pending=f.save();
  await new Promise(resolve=>setImmediate(resolve));await f.save();assert.equal(f.calls.length,1);
+ assert.equal(f.tokens(),3);
  f.switchAccount();f.release();await assert.rejects(pending);
  assert.equal(f.calls.length,1);f.selection.alignOwner('different-actor:different-reader');
  assert(f.selection.getSnapshot().rows.every(r=>!r.done&&r.choice==='skip'));
+});
+
+test('a 20-title collection completes every batch with at most three writes in flight', async () => {
+  const titles = Array.from({ length: 20 }, (_, i) => film({ id: i + 1, title: `Fixture film ${i + 1}` }));
+  const selection = new ArticleSelection(titles, 'long-guide', fixture().storage);
+  selection.selectAll();
+  const calls: number[] = [];
+  let active = 0, peak = 0;
+  await selection.save({
+    uid: 'actor', owner: 'reader', isCurrent: () => true, saved: new Set(), watched: new Set(),
+    api: {
+      assertIdentity() {},
+      async save(_owner, title) {
+        calls.push(title.id);
+        peak = Math.max(peak, ++active);
+        await new Promise(resolve => setImmediate(resolve));
+        active--;
+        return {};
+      },
+      async log() { throw Error('Unexpected watch'); },
+    },
+  });
+  assert.equal(peak, 3);
+  assert.deepEqual(calls, titles.map(title => title.id));
+  assert(selection.getSnapshot().rows.every(r => r.done));
+});
+
+test('article saves run three at a time, wait for in-flight confirmations and retry only unfinished rows', async () => {
+  const titles = [...films, film({ id: 557, title: 'Spider-Man' }), film({ id: 27205, title: 'Inception' })];
+  const { storage } = fixture();
+  const selection = new ArticleSelection(titles, 'parallel-guide', storage);
+  selection.selectAll();
+  selection.choose('movie:348', 'watched', 8);
+  const calls: number[] = [], drafts: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const save = () => selection.save({
+    uid: 'actor', owner: 'reader', isCurrent: () => true, saved: new Set(), watched: new Set(),
+    api: {
+      assertIdentity() {},
+      async log(_owner, input, draftId) {
+        calls.push(input.movieId);
+        drafts.push(draftId);
+        if (drafts.length === 1) throw Error('Lost receipt');
+        return { id: 'watch' };
+      },
+      async save(_owner, title) {
+        calls.push(title.id);
+        if (title.id === 329865) await gate;
+        return {};
+      },
+    },
+  });
+  const failed = assert.rejects(save(), /Lost receipt/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls, [348, 329865, 1399]);
+  const duplicate = save();
+  const restored = new ArticleSelection(titles, 'parallel-guide', storage);
+  assert.deepEqual(restored.getSnapshot().rows.map(r => [r.attempted, r.done]), [
+    [true, false], [true, false], [true, true], [false, false], [false, false],
+  ]);
+  release();
+  await Promise.all([failed, duplicate]);
+  assert.deepEqual(calls, [348, 329865, 1399]);
+  assert.deepEqual(selection.getSnapshot().rows.map(r => r.done), [false, true, true, false, false]);
+  await save();
+  assert.deepEqual(calls, [348, 329865, 1399, 348, 557, 27205]);
+  assert.equal(drafts[0], drafts[1]);
+  assert(selection.getSnapshot().rows.every(r => r.done));
+});
+
+test('an account switch while three writes are in flight prevents later batches and stale confirmations', async () => {
+  const titles = [...films, film({ id: 557, title: 'Spider-Man' })];
+  const selection = new ArticleSelection(titles, 'switch-guide', fixture().storage);
+  selection.selectAll();
+  let current = true, calls = 0, release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const pending = selection.save({
+    uid: 'actor', owner: 'reader', isCurrent: () => current, saved: new Set(), watched: new Set(),
+    api: {
+      assertIdentity() {},
+      async save() { calls++; await gate; return {}; },
+      async log() { throw Error('Unexpected watch'); },
+    },
+  });
+  assert.equal(calls, 3);
+  current = false;
+  selection.alignOwner('new-actor:new-reader');
+  release();
+  await assert.rejects(pending, /account changed/);
+  assert.equal(calls, 3);
+  assert(selection.getSnapshot().rows.every(r => !r.attempted && !r.done && r.choice === 'skip'));
 });
 test('expired and corrupt drafts never restore selections or permit stale saves',async()=>{
  const f=fixture();f.selection.selectAll();let now=Date.now();const expired=new ArticleSelection(films,'fictional-film-guide',f.storage,()=>now+3*60*60*1000);

@@ -18,11 +18,13 @@ async function fixture(guest=true){
  const identity={uid:'fictional-reader',token:async()=> 'fixture'};
  const member={id:'fixture-member',externalId:identity.uid,username:'film_friend',firstName:'Sam',avatar:{},profileBadges:[],country:'GB',completedSetup:true};
  const calls:{path:string;body:Record<string,unknown>}[]=[];let fail=false, libraryReads=0;const watches:Record<string,object>={};const saves=new Set<number>();
+ let pendingWrite: Promise<void> | undefined;
  const api=new m.FlixieApi('https://fixture.invalid',()=>identity,async(input:string,options:RequestInit)=>{
   const path=new URL(String(input)).pathname;
   if(options?.method==='POST'){
    const body=options.body?JSON.parse(String(options.body)):{};calls.push({path,body});
    if(fail){fail=false;return Response.json({error:'Fixture unavailable'},{status:503});}
+   if(pendingWrite)await pendingWrite;
    if(path==='/watch-requests/log-watch'){watches[`movie:${body.movieId}`]={watchedAt:null,notes:''};return Response.json({id:body.draftId});}
    saves.add(Number(path.split('/').at(-1)));return Response.json({});
   }
@@ -40,7 +42,7 @@ async function fixture(guest=true){
   const button=[...dom.window.document.querySelectorAll<HTMLButtonElement>(`${scope} button`)].find(b=>b.textContent?.trim()===text||b.getAttribute('aria-label')===text);
   assert(button,`Missing button ${text}`);assert(!button.disabled,`Disabled button ${text}`);await act(async()=>button.click());await settle();
  }
- return {dom,calls,click,get libraryReads(){return libraryReads;},fail:()=>{fail=true;},signIn:async()=>{session={...session,user:member,identity};await act(async()=>render());await settle();},cleanup:async()=>{await act(async()=>root.unmount());dom.window.close();await unlink(file);},settle};
+ return {dom,calls,click,get libraryReads(){return libraryReads;},fail:()=>{fail=true;},holdWrites:(gate:Promise<void>)=>{pendingWrite=gate;},signIn:async()=>{session={...session,user:member,identity};await act(async()=>render());await settle();},cleanup:async()=>{await act(async()=>root.unmount());dom.window.close();await unlink(file);},settle};
 }
 test('a watchlist-only collection confirms both bookmarks without reloading membership', async () => {
  const f=await fixture(false);try{
@@ -51,6 +53,27 @@ test('a watchlist-only collection confirms both bookmarks without reloading memb
   assert.match(f.dom.window.document.querySelector('dialog')!.textContent!,/2 titles are now/);
   assert.equal(f.libraryReads,1);
  }finally{await f.cleanup();}
+});
+test('a partial save offers retry only after the other bookmark finishes and keeps it on retry', async () => {
+  const f = await fixture(false);
+  let release!: () => void;
+  try {
+    await f.click('Choose titles from this post');
+    await f.click('Select all');
+    f.fail();
+    f.holdWrites(new Promise<void>(resolve => { release = resolve; }));
+    await f.click('Save 2 choices');
+    const dialog = f.dom.window.document.querySelector('dialog')!;
+    assert.equal(f.calls.length, 2);
+    assert.match(dialog.textContent!, /Saving your choices/);
+    assert.doesNotMatch(dialog.textContent!, /unconfirmed|Retry/);
+    await act(async () => release());
+    assert.match(dialog.querySelector('[role="alert"]')!.textContent!, /1 saved.*Retry saves only the remaining choices/);
+    assert.match(dialog.querySelector('[aria-label="Arrival"]')!.textContent!, /In your Watchlist/);
+    await f.click('Save 1 choice');
+    assert.deepEqual(f.calls.map(c => c.path.split('/').at(-1)), ['348', '329865', '348']);
+    assert.match(dialog.textContent!, /2 titles are now/);
+  } finally { await f.cleanup(); }
 });
 test('article choices survive close and signup; confirmation writes only the selected film actions',async()=>{
  const f=await fixture();try{
