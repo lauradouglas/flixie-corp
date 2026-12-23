@@ -172,6 +172,48 @@ test('restoring a saved sign-in never flashes guest Home before the member Home'
  }finally{await t.close();}
 });
 
+test('saving a show, favouriting it and toggling an episode leave unrelated requests and the season list alone', async () => {
+  const t = await setup('/shows/348');
+  const show = film({id:348,name:'The Newsroom',firstAirDate:'2012-06-24'}, 'show');
+  let saved = false;
+  const calls: string[] = [];
+  const api = {
+    ...apiDefaults, title:async()=>show, showRating:async()=>({rating:8}), savedProviders:async()=>[],
+    watchlist:async()=>saved ? [show] : [], save:async()=>{saved=!saved;},
+    favouriteRanking:async()=>[], setFavourite:async()=>[{film:show,rank:1}],
+    titleFriends:async()=>null, titleReviewCount:async()=>2,
+    seasons:async()=>[{id:1,number:1,name:'Season 1',episodes:[
+      {id:11,number:1,season:1,name:'Pilot',date:'2012-06-24',still:'',runtime:60,overview:'An episode.',watched:false},
+    ]}],
+    setEpisodeProgress:async()=>({watched:true}),
+    inbox:async()=>({items:[],unreadCount:0,nextCursor:null}),
+  };
+  const counted = Object.fromEntries(Object.entries(api).map(([key, read]) => [key, () => {
+    calls.push(key);
+    return read();
+  }]));
+  const member = {...session(counted),identity:{uid:'fixture'},user:{id:'alex',externalId:'fixture',username:'alex',country:'GB',avatar:{},profileBadges:[],completedSetup:true}};
+  const click = (selector:string) => act(async () => t.doc.querySelector<HTMLButtonElement>(selector)!.click());
+  try {
+    await t.render(createElement(runtime.SessionContext.Provider,{value:member},createElement(runtime.ConnectedApp)));
+    const episode = t.doc.querySelector<HTMLButtonElement>('.fx-episode-list button')!;
+    assert.ok(episode && calls.includes('seasons') && calls.includes('terms') && calls.includes('inbox'));
+    calls.length = 0;
+    await click('.fx-title-watchlist');
+    assert.deepEqual(calls.splice(0), ['save','watchlist']);
+    assert.equal(t.doc.querySelector('.fx-title-watchlist')?.getAttribute('aria-pressed'), 'true');
+    await click('.fx-title-watchlist');
+    assert.deepEqual(calls.splice(0), ['save']);
+    await click('.fx-title-favourite');
+    assert.equal(t.doc.querySelector('.fx-title-favourite')?.getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(calls.splice(0), ['setFavourite']);
+    await click('.fx-episode-list button');
+    assert.deepEqual(calls, ['setEpisodeProgress']);
+    assert.equal(episode.getAttribute('aria-pressed'), 'true');
+    assert.ok(episode === t.doc.querySelector('.fx-episode-list button'));
+  } finally { await t.close(); }
+});
+
 test('a refreshed film stays neutral until watchlist membership is known and retries a failed read without saving', async () => {
   const t = await setup('/movies/348');
   const movie = film({id:348,title:'Alien',posterPath:'',overview:'Public synopsis.'});

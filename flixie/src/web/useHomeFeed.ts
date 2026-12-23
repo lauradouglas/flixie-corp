@@ -1,7 +1,7 @@
 import {createContext} from 'react';
 import {ApiError, SessionChanged} from './api';
 import {useLoad} from './hooks';
-import type {Activity, ContinuedShow, DiaryEntry, Film, JsonObject, Plan} from './models';
+import type {Activity, ContinuedShow, DiaryEntry, Film, Plan} from './models';
 
 interface HomeFeed<T> {
   snapshot?: {key: string; data: T; savedAt: number};
@@ -19,7 +19,6 @@ export function createHomeCache() {
     soon: feed<Film[]>(),
     diary: feed<DiaryEntry[]>(),
     shows: feed<ContinuedShow[]>(),
-    progress: feed<JsonObject>(),
     friends: feed<Activity[]>(),
     plans: feed<Plan[]>(),
     trending: feed<Film[]>(featuredFreshMs),

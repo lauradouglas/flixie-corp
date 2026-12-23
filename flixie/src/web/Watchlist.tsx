@@ -13,6 +13,7 @@ interface Props {
   library: WatchlistLibrary;
   actions: PageActions;
   revision?: number;
+  historyRevision?: number;
   showWatched?: boolean;
 }
 export default function WatchlistPage(props: Props) {
@@ -22,6 +23,10 @@ export default function WatchlistPage(props: Props) {
 function WatchlistContent(props: Props) {
   const [watched, setWatched] = useState(props.showWatched ?? new URLSearchParams(window.location.search).get('view') === 'watched');
   const [historyMounted, setHistoryMounted] = useState(watched);
+  // Keep the user's filters mounted, but defer any invalidation until they return.
+  const historyRevision = props.historyRevision ?? props.revision ?? 0;
+  const [lastVisible, setLastVisible] = useState(historyRevision);
+  useEffect(() => { if (watched) setLastVisible(historyRevision); }, [watched, historyRevision]);
   useEffect(() => {if (props.showWatched !== undefined) setWatched(props.showWatched);}, [props.showWatched]);
   function changeView(value: boolean) {
     setWatched(value);
@@ -39,7 +44,7 @@ function WatchlistContent(props: Props) {
       </button>}
     </div>
     <div className="fx-library-view" hidden={watched}><SavedWatchlist {...props}/></div>
-    {(historyMounted || watched) && <div className="fx-library-view" hidden={!watched}><WatchedPage actions={props.actions} revision={props.revision ?? 0}/></div>}
+    {(historyMounted || watched) && <div className="fx-library-view" hidden={!watched}><WatchedPage actions={props.actions} revision={watched ? historyRevision : lastVisible}/></div>}
   </section>;
 }
 function SavedWatchlist({library, actions, revision = 0}: Props) {

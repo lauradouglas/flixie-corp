@@ -19,7 +19,7 @@ after(() => unlink(output));
 function notice(id = 'fictional-invite:one', read = false): InboxItem {
   return { id, type: 'FRIEND_REQUEST', event: '', requestId: null, planId: null, title: 'A film night for Alien', message: 'Maya invited you to watch Alien.', read, createdAt: '2026-12-19T10:00:00Z', sender: { id: 'fictional-maya', username: 'maya_cinema', firstName: 'Maya', avatar: {}, profileBadges: ['OG_USER', 'FRAME:OG_USER'] }, destination: { native: false, href: '/app/friends', label: 'View invitation' } };
 }
-async function setup({ wide = true, path = '/app/watchlist', initial = [notice(), notice('fictional-read', true)] } = {}) {
+async function setup({ wide = true, path = '/app/watchlist', initial = [notice(), notice('fictional-read', true)], initialFailure = false } = {}) {
   const dom = new JSDOM('<!doctype html><head></head><body><div id="root"></div></body>', { url: 'https://www.flixie.co.uk' + path });
   dom.window.scrollTo = () => {};
   dom.window.HTMLElement.prototype.scrollTo = () => {};
@@ -29,13 +29,14 @@ async function setup({ wide = true, path = '/app/watchlist', initial = [notice()
   const media = { matches: wide, media: '(min-width: 641px)', addEventListener: (_: string, listener: () => void) => mediaListeners.add(listener), removeEventListener: (_: string, listener: () => void) => mediaListeners.delete(listener) };
   Object.defineProperty(dom.window, 'matchMedia', { value: () => media });
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, history: dom.window.history, PopStateEvent: dom.window.PopStateEvent, ResizeObserver: class { observe() {} disconnect() {} }, IS_REACT_ACT_ENVIRONMENT: true });
-  let notices = initial.map(item => ({ ...item })), failWrite = false, failRead = false, cursor: string | null = null, libraryReads = 0;
+  let notices = initial.map(item => ({ ...item })), failWrite = false, failRead = initialFailure, inboxReads = 0, cursor: string | null = null, libraryReads = 0;
   const mutations: unknown[] = [];
   const me = account({ id: 'fictional-alex', externalId: 'fictional-alex-uid', username: 'fixture_alex', firstName: 'Alex', completedSetup: true, country: { abbreviation: 'GB' } }, 'fictional-alex-uid');
   const api = {
     trendingMovies: async () => [],
     terms: async () => ({ accepted: true }), watchlist: async () => { libraryReads++; return []; }, watchlistDetails: async () => [], watchSoon: async () => [], diary: async () => [], continued: async () => [], friends: async () => [], plans: async () => [], profileFriends: async () => [], friendRequests: async () => [],
     inbox: async (_uid: string, _id: string, pageCursor?: string) => {
+      inboxReads++;
       if (failRead) throw Error('Inbox unavailable. Please try again.');
       return { items: pageCursor ? [notice('fictional-older')] : notices.map(item => ({ ...item })), unreadCount: notices.filter(item => !item.read).length, nextCursor: pageCursor ? null : cursor };
     },
@@ -54,8 +55,68 @@ async function setup({ wide = true, path = '/app/watchlist', initial = [notice()
   const click = async (element: Element | null) => { assert(element); await act(async () => (element as HTMLElement).click()); };
   const bell = () => doc.querySelector<HTMLElement>('.fx-notification-bell')!;
   const panel = () => doc.querySelector<HTMLDialogElement>('.fx-notification-panel[open]');
-  return { dom, doc, me, api, render, click, bell, panel, mutations, get libraryReads() { return libraryReads; }, setFailWrite: (value: boolean) => { failWrite = value; }, setFailRead: (value: boolean) => { failRead = value; }, setCursor: () => { cursor = 'fictional-page-2'; }, resize: async (value: boolean) => act(async () => { media.matches = value; mediaListeners.forEach(listener => listener()); }), close: async () => { await act(async () => root.unmount()); dom.window.close(); } };
+  return { dom, doc, me, api, render, click, bell, panel, mutations, get inboxReads() { return inboxReads; }, get libraryReads() { return libraryReads; }, setFailWrite: (value: boolean) => { failWrite = value; }, setFailRead: (value: boolean) => { failRead = value; }, setCursor: () => { cursor = 'fictional-page-2'; }, resize: async (value: boolean) => act(async () => { media.matches = value; mediaListeners.forEach(listener => listener()); }), close: async () => { await act(async () => root.unmount()); dom.window.close(); } };
 }
+
+test('the bell coalesces focus and visibility events and shares a fresh first page on phones and desktop', async context => {
+  let now = Date.now();
+  context.mock.method(Date, 'now', () => now);
+  for (const wide of [false, true]) {
+    const t = await setup({wide});
+    const wake = () => act(async () => {
+      t.dom.window.dispatchEvent(new t.dom.window.Event('focus'));
+      t.doc.dispatchEvent(new t.dom.window.Event('visibilitychange'));
+    });
+    try {
+      Object.defineProperty(t.doc, 'visibilityState', {value:'visible', configurable:true});
+      assert.equal(t.inboxReads, 1);
+      now += 59_999;
+      await wake();
+      assert.equal(t.inboxReads, 1);
+      Object.defineProperty(t.doc, 'visibilityState', {value:'hidden', configurable:true});
+      now++;
+      await wake();
+      assert.equal(t.inboxReads, 1);
+      Object.defineProperty(t.doc, 'visibilityState', {value:'visible'});
+      await wake();
+      await wake();
+      assert.equal(t.inboxReads, 2);
+      await t.click(t.bell());
+      assert.equal(t.inboxReads, 2);
+      await t.click(t.doc.querySelector('[aria-label^="Mark read:"]'));
+      assert.equal(t.bell().getAttribute('aria-label'), 'Notifications');
+      await t.click(t.doc.querySelector('[aria-label^="Mark unread:"]'));
+      assert.equal(t.bell().getAttribute('aria-label'), 'Notifications, 1 unread');
+      await t.click(t.doc.querySelector('.fx-notifications-read-all button'));
+      assert.equal(t.bell().getAttribute('aria-label'), 'Notifications');
+      assert.equal(t.inboxReads, 2);
+      await t.click(t.doc.querySelector('[aria-label="Refresh inbox"]'));
+      assert.equal(t.inboxReads, 3);
+    } finally { await t.close(); }
+  }
+});
+
+test('opening the panel during a poll shares the request and a late response cannot undo a read', async context => {
+  let now = Date.now();
+  context.mock.method(Date, 'now', () => now);
+  const t = await setup();
+  try {
+    Object.defineProperty(t.doc, 'visibilityState', {value:'visible'});
+    let finish!: () => void, calls = 0;
+    t.api.inbox = () => new Promise(resolve => {
+      calls++;
+      finish = () => resolve({items: [notice()], unreadCount: 1, nextCursor: null});
+    });
+    now += 60_000;
+    await act(async () => t.dom.window.dispatchEvent(new t.dom.window.Event('focus')));
+    await t.click(t.bell());
+    assert.equal(calls, 1);
+    await t.click(t.panel()!.querySelector('[aria-label^="Mark read:"]'));
+    await act(async () => finish());
+    assert.equal(t.bell().getAttribute('aria-label'), 'Notifications');
+    assert.equal(t.panel()!.querySelector('[data-unread=true]'), null);
+  } finally { await t.close(); }
+});
 
 test('desktop bell opens a side panel without replacing or reloading the current page, and Close restores focus', async () => {
   const t = await setup();
@@ -134,9 +195,9 @@ test('phones keep a page inbox, wide resizing opens its panel, and shrinking an 
 });
 
 test('inbox paging, initial retry and empty states remain available in the panel', async () => {
-  const t = await setup({ initial: [] });
+  const t = await setup({ initial: [], initialFailure: true });
   try {
-    t.setFailRead(true); await t.click(t.bell()); assert.match(t.panel()!.textContent!, /Inbox unavailable/);
+    await t.click(t.bell()); assert.match(t.panel()!.textContent!, /Inbox unavailable/);
     t.setFailRead(false); await t.click([...t.panel()!.querySelectorAll('button')].find(button => button.textContent?.includes('Try again'))!);
     assert.match(t.panel()!.textContent!, /No notifications yet/);
     t.setCursor(); await t.click(t.panel()!.querySelector('[aria-label="Refresh inbox"]'));

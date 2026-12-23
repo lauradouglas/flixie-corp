@@ -83,6 +83,24 @@ async function setup(){
     set:async(label:string,value:string)=>act(async()=>{const control=[...document.querySelectorAll('label')].find(node=>node.firstChild?.textContent===label)!.querySelector('input,select') as HTMLInputElement|HTMLSelectElement;const prototype=control instanceof dom.window.HTMLSelectElement?dom.window.HTMLSelectElement.prototype:dom.window.HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(prototype,'value')!.set!.call(control,value);control.dispatchEvent(new dom.window.Event(control.tagName==='SELECT'?'change':'input',{bubbles:true}));}),
     close:async()=>{await act(async()=>root.unmount());dom.window.close();}};
 }
+test('hidden Watched history defers multiple updates until the viewer returns', async () => {
+  const t = await setup();
+  let reads = 0;
+  Object.assign(globalThis, {history:t.dom.window.history, PopStateEvent:t.dom.window.PopStateEvent});
+  t.dom.window.scrollTo = () => {};
+  Object.assign(t.api, {watchedLibrary: async () => { reads++; return []; }});
+  try {
+    await t.click('.fx-library-switch button:last-child');
+    assert.equal(reads, 1);
+    await t.click('.fx-library-switch button:first-child');
+    t.bump(); await t.render();
+    t.bump(); await t.render();
+    assert.equal(reads, 1);
+    await t.click('.fx-library-switch button:last-child');
+    assert.equal(reads, 2);
+  } finally { await t.close(); }
+});
+
 test('watchlist controls search, combine filters, announce counts, clear empty results and retain picker/removal actions',async()=>{
   const t=await setup();
   try{
@@ -221,7 +239,8 @@ test('returning Home keeps the selected film and every loaded section while pers
     },
     continued: async () => {
       if (++reads.shows > 1) await refresh.promise;
-      return [{showId: 203857, title: 'The Diplomat', watched: 1, total: 8}];
+      return [{showId: 203857, title: 'The Diplomat', watched: 1, total: 8,
+        next: {id: 2, seasonNumber: 1, episodeNumber: 2, airDate: '2024-01-01'}}];
     },
     showProgress: async () => {
       if (++reads.progress > 1) await refresh.promise;
@@ -244,13 +263,51 @@ test('returning Home keeps the selected film and every loaded section while pers
     assert.equal(firstSaved(), 'Spider-Man');
     assert.match(diary()!, /Alien/);
     assert.match(t.doc.querySelector('.fx-show-row')!.textContent!, /Next: S1 · E2/);
-    assert.deepEqual(reads, {chart: 1, titles: 2, diary: 2, plans: 2, friends: 2, shows: 2, progress: 2});
+    assert.deepEqual(reads, {chart: 1, titles: 2, diary: 2, plans: 2, friends: 2, shows: 2, progress: 0});
     await act(async () => soon.resolve([titles[0]]));
     assert.equal(firstSaved(), 'Alien');
     assert.match(diary()!, /Alien/);
     await act(async () => refresh.resolve());
     assert.match(diary()!, /Obsession/);
     assert.equal(t.doc.querySelector('main .fx-loading'), null);
+  } finally { await t.close(); }
+});
+
+test('marking the next Home episode only refreshes Continue Watching and never fetches a show catalogue', async () => {
+  const t = await setupConnectedWatchlist();
+  let episode = 1;
+  const calls: string[] = [];
+  Object.assign(t.session.api, {
+    trendingMovies: async () => [film({id:348,title:'Alien',backdropPath:'/art.jpg'})],
+    continued: async () => {
+      calls.push('continued');
+      return [{showId:203857, title:'The Diplomat', watched:episode, total:8,
+        next: {id:episode, seasonNumber:2, episodeNumber:episode, airDate:episode === 3 ? '2099-01-01' : '2024-01-01'}}];
+    },
+    markEpisode: async (owner: string, id: number, next: number) => {
+      assert.deepEqual([owner,id,next], ['fixture-owner',203857,episode]);
+      calls.push('mark');
+      episode++;
+    },
+    friends: async (_id: string, limit: number) => { calls.push('friends:' + limit); return []; },
+    plans: async () => { calls.push('plans'); return []; },
+    diary: async () => { calls.push('diary'); return []; },
+    watchSoon: async () => { calls.push('soon'); return []; },
+    inbox: async () => { calls.push('inbox'); return {items:[], unreadCount:0, nextCursor:null}; },
+    showProgress: async () => { calls.push('full show'); },
+  });
+  try {
+    await t.navigate('/app');
+    assert.ok(calls.includes('friends:3'));
+    assert.ok(!calls.includes('full show'));
+    calls.length = 0;
+    await t.click('.fx-show-row button');
+    assert.match(t.doc.querySelector('.fx-show-row')!.textContent!, /Next: S2 · E2/);
+    assert.deepEqual(calls.splice(0), ['mark','continued']);
+    await t.click('.fx-show-row button');
+    assert.equal(t.doc.querySelector('.fx-show-row button'), null);
+    assert.deepEqual(calls, ['mark','continued']);
+    assert.deepEqual(t.reads, {library:0, details:1, terms:1});
   } finally { await t.close(); }
 });
 

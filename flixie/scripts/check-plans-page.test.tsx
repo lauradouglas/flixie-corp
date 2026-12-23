@@ -99,6 +99,24 @@ test('an account with only cancelled plans gets a useful Active empty state unti
   } finally { await t.close(); }
 });
 
+test('a linked plan waits for the list and fetches a single plan only if absent', async () => {
+  for (const present of [true, false]) {
+    let details = 0, resolveList!: (plans: Plan[]) => void;
+    const t = await setup([], {
+      plans: () => new Promise(resolve => { resolveList = resolve; }),
+      watchPlan: async () => { details++; return cancelled; },
+    });
+    try {
+      await t.render(viewer, cancelled.id);
+      assert.equal(details, 0);
+      assert.equal(t.opened.length, 0);
+      await act(async () => resolveList(present ? [cancelled] : [next]));
+      assert.equal(details, present ? 0 : 1);
+      assert.deepEqual(t.opened.map(action => action.plan?.id), [cancelled.id]);
+    } finally { await t.close(); }
+  }
+});
+
 test('explicit cancelled-plan links open details while Active stays selected, and account changes reset the view', async () => {
   const t = await setup([cancelled, next]);
   try {

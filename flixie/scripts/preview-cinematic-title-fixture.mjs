@@ -65,6 +65,7 @@ const activities=movies.slice(0,6).map((f,index)=>({id:'fictional-activity-'+ind
 const season=id=>[1,2].map(number=>({id:number,number,name:'Season '+number,episodes:Array.from({length:4},(_,i)=>({id:number*100+i+1,season:number,number:i+1,name:i?'A very unexpected visitor':'Pilot',overview:'An old friend returns with news that will change everything for the team.',still:'',date:'2025-01-01',runtime:52,watched:i===0}))}));
 const providers=[{id:8,providerName:'Netflix',logoPath:'/t2yyOv40HZeVlLjYsCsPHnWLk4W.jpg'},{id:9,providerName:'Amazon Prime Video',logoPath:'/emthp39XA2YScoYL1p0sdbAH2WA.jpg'}];
 let favouritePeople=[];
+let watchedEpisodes=3;
 let localLibrary=[...titles];
 const localFavourites={movie:[],show:[]};
 const localRatings=new Map();
@@ -75,15 +76,17 @@ function requireFixtureOwner(uid,owner){if(uid!==me.externalId||owner!==me.id)th
 const apiData={
  terms:()=>({accepted:true}),watchlist:()=>localLibrary,watchlistDetails:()=>localLibrary,watchSoon:()=>movies.slice(0,2),diary:()=>diary,
  trendingMovies:()=>movies.slice(0,3),
- continued:()=>shows.map(f=>({showId:f.id,title:f.title,posterPath:f.posterPath,watched:3,total:12,last:{season:1,episode:3,title:'The third episode'}})),
- showProgress:()=>({seasons:season(1)}),friends:()=>activities,plans:()=>plans,watchPlan:(_,id)=>plans.find(p=>p.id===id),
+ continued:()=>watchedEpisodes>=12?[]:shows.slice(0,1).map(f=>({showId:f.id,title:f.title,posterPath:f.posterPath,watched:watchedEpisodes,total:12,
+   next:{id:101+watchedEpisodes,seasonNumber:1,episodeNumber:watchedEpisodes+1,airDate:'2025-01-01'}})),
+ markEpisode:(owner,id,episode)=>{if(owner!==me.id||id!==shows[0].id||episode!==101+watchedEpisodes)throw Error('Unknown fictional episode');watchedEpisodes++;window.responsiveFixture.mutations++;},
+ friends:(_,limit=20)=>activities.slice(0,limit),plans:()=>plans,watchPlan:(_,id)=>plans.find(p=>p.id===id),
  profileFriends:()=>people,friendRequests:()=>[{id:'fictional-request',from:people[1],to:me,status:'PENDING',createdAt:dates(-1)}],searchPeople:()=>people,
  pickerGroups:()=>[{id:'fictional-film-club',name:'The Friday Night Film Club',members:[me,...people]}],
  savedProviders:()=>actualTitles[76331]?.fixtureProviders??providers.map(p=>({id:p.id,name:p.providerName})),providerChoices:()=>providers,
  inbox:()=>({items:people.map((sender,index)=>({id:'fictional-inbox-'+index,title:index?'Your next film night is ready':'Friend request',message:'A fictional update with a longer message to check wrapping, actions and complete user borders.',read:index===1,createdAt:dates(-1),sender,destination:{href:'/app/friends',label:'View friend request',native:false}})),unreadCount:1,nextCursor:null}),
  userProfile:(id)=>profile(id),profileSection:()=>({items:movies.slice(0,3).map(f=>({id:'fictional-post-'+f.id,type:'movie_review',film:f,createdAt:dates(-1),rating:8,title:'A thoughtful film night',body:'A fictional review about the story, characters and why it is worth discussing with friends.',containsSpoilers:false})),nextCursor:null}),
  favouriteRanking:(_,__,kind)=>localFavourites[kind].map((film,index)=>({id:'fictional-favourite-'+index,rank:index+1,film})),
- setFavourite:(uid,owner,kind,id,enabled)=>{requireFixtureOwner(uid,owner);localFavourites[kind]=enabled?[...localFavourites[kind].filter(f=>f.id!==id),title(id,kind)]:localFavourites[kind].filter(f=>f.id!==id);return localFavourites[kind];},
+ setFavourite:(uid,owner,kind,id,enabled)=>{requireFixtureOwner(uid,owner);localFavourites[kind]=enabled?[...localFavourites[kind].filter(f=>f.id!==id),title(id,kind)]:localFavourites[kind].filter(f=>f.id!==id);return apiData.favouriteRanking(uid,owner,kind);},
  save:(owner,film,enabled)=>{requireFixtureOwner(me.externalId,owner);localLibrary=enabled?[...localLibrary.filter(f=>f.id!==film.id||f.kind!==film.kind),film]:localLibrary.filter(f=>f.id!==film.id||f.kind!==film.kind);},
  setEpisodeProgress:(uid,owner,id,episodeId,watched)=>{requireFixtureOwner(uid,owner);if(params.has('saveError')&&episodeAttempts++===0)throw Error('Fictional preview save failed. Please retry.');episodeData[id]=episodeData[id].map(season=>({...season,episodes:season.episodes.map(episode=>episode.id===episodeId?{...episode,watched}:episode)}));return {watched};},
  rateShow:(uid,owner,id,rating,recommendation)=>{requireFixtureOwner(uid,owner);localRatings.set(id,{rating,recommendation});},

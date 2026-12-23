@@ -4,7 +4,7 @@ import {readFile, access} from 'node:fs/promises';
 import {act} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {JSDOM} from 'jsdom';
-import PicksPage, {PicksHomeSection, PickArticle, PickCard} from '../src/editorial/PicksPage';
+import PicksPage, {PicksHomeCarousel, PicksHomeSection, PickArticle, PickCard} from '../src/editorial/PicksPage';
 import PublicBrowseHeader from '../src/web/PublicBrowseHeader';
 import {flixiePicks,pickPath,pickPosterPath,pickCoverFilms} from '../src/editorial/flixiePicks';
 import {pageFromPath} from '../src/site';
@@ -12,6 +12,14 @@ import {safeNext} from '../src/web/routing';
 import {renderHead} from '../src/seo';
 
 const pick=flixiePicks[0];
+test('Home uses the Picks list summary for counts and cover posters without needing article content', () => {
+  const summary = {...pick, intro:[], closing:'', closingTitle:'', mediaCount:12, hasShows:true,
+    films:pickCoverFilms(pick).slice(0,4).map(film => ({...film, paragraphs:[], cue:''}))};
+  const {document} = new JSDOM(renderToStaticMarkup(<PicksHomeCarousel items={[summary]}/>)).window;
+  assert.match(document.querySelector('.fx-pick-meta')!.textContent!, /12 titles/);
+  assert.equal(document.querySelectorAll('.fx-pick-poster').length, 4);
+});
+
 test('the public Picks page and homepage teaser expose the real rewatch post with four complete posters',async()=>{
   for(const element of [<PicksPage/>,<PicksHomeSection/>]){
     const {document}=new JSDOM(renderToStaticMarkup(element)).window;

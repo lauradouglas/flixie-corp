@@ -80,7 +80,7 @@ export interface PageActions {
   save: (film: Film, enabled: boolean) => Promise<void>;
   saved: (film: Film) => boolean;
   busyIds: Set<string>;
-  refresh: () => void;
+  episodeChanged?: (showId: number) => void;
   toast: (message: string) => void;
 }
 export function Shelf({
@@ -143,7 +143,9 @@ export function ContinueCard({
   show,
   actions,
   owner,
+  onMarked,
 }: {
+  onMarked: () => void;
   show: ContinuedShow;
   actions: PageActions;
   owner: string;
@@ -151,33 +153,19 @@ export function ContinueCard({
   const { api } = useSession();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const cache = useContext(HomeCache);
-  const detail = useHomeFeed(cache?.progress, `next:${owner}:${show.showId}:${show.watched}`, () =>
-    api.showProgress(owner, show.showId),
-  );
-  const episodes = list(detail.data?.seasons)
-    .flatMap((s) => list(object(s).episodes))
-    .map(object)
-    .filter((e) => (number(e.seasonNumber) ?? 0) > 0)
-    .sort(
-      (a, b) =>
-        (number(a.seasonNumber) ?? 0) - (number(b.seasonNumber) ?? 0) ||
-        (number(a.episodeNumber) ?? 0) - (number(b.episodeNumber) ?? 0),
-    );
-  const first = episodes.find((e) => object(e.userState).watched !== true);
-  const airDate = text(first?.airDate).slice(0, 10),
-    today = new Date().toLocaleDateString("en-CA");
-  const next =
-    first && /^\d{4}-\d{2}-\d{2}$/.test(airDate) && airDate <= today
-      ? first
-      : null;
+  const [marked, setMarked] = useState<number>();
+  const now = new Date();
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  const next = show.next && show.next.airDate <= today && show.next.id !== marked ? show.next : null;
   async function mark() {
     if (!next || busy) return;
     setBusy(true);
     setError("");
     try {
-      await api.markEpisode(owner, show.showId, number(next.id)!);
-      actions.refresh();
+      await api.markEpisode(owner, show.showId, next.id);
+      setMarked(next.id);
+      actions.episodeChanged?.(show.showId);
+      onMarked();
       actions.toast("Episode marked watched");
     } catch (e) {
       setError(errorMessage(e));
@@ -222,7 +210,9 @@ export function HomePage({
   library,
   actions,
   revision,
+  libraryRevision = 0,
 }: {
+  libraryRevision?: number;
   user: Account;
   library: WatchlistLibrary;
   actions: PageActions;
@@ -230,11 +220,11 @@ export function HomePage({
 }) {
   const { api } = useSession();
   const cache = useContext(HomeCache);
-  const soon = useHomeFeed(cache?.soon, user.id, () => api.watchSoon(), revision);
-  const details = useWatchlistItems(library, user, revision);
-  const diary = useHomeFeed(cache?.diary, user.id, () => api.diary(user.id, true), revision);
-  const shows = useHomeFeed(cache?.shows, user.id, () => api.continued(user.id), revision);
-  const friends = useHomeFeed(cache?.friends, user.id, () => api.friends(user.id), revision);
+  const soon = useHomeFeed(cache?.soon, user.id, () => api.watchSoon());
+  const details = useWatchlistItems(library, user, libraryRevision);
+  const diary = useHomeFeed(cache?.diary, user.id, () => api.diary(user.id, true));
+  const shows = useHomeFeed(cache?.shows, user.id, signal => api.continued(user.id, signal));
+  const friends = useHomeFeed(cache?.friends, user.id, signal => api.friends(user.id, 3, signal));
   const planFeed = useHomeFeed(cache?.plans, user.id, () => api.plans(), revision);
   // Keep the selected chart entry stable across library refreshes.
   const trending = useHomeFeed(cache?.trending, `${user.id}:${user.country}`, signal => api.trendingMovies(signal));
@@ -344,6 +334,8 @@ export function HomePage({
             <h2>Continue watching</h2>
             {shows.data?.[0] ? (
               <ContinueCard
+                key={shows.data[0].showId}
+                onMarked={shows.retry}
                 show={shows.data[0]}
                 actions={actions}
                 owner={user.id}
@@ -602,7 +594,7 @@ export function TitlePage({
                 <span className="fx-title-desktop-label">{checking ? 'Watchlist' : retryWatchlist ? 'Retry watchlist' : inWatchlist ? "In watchlist" : "Save to watchlist"}</span>
                 <span className="fx-title-mobile-label">{retryWatchlist ? 'Retry' : 'Watchlist'}</span>
               </button>
-              <TitleFavourite key={`${user?.externalId ?? 'guest'}:${kind}:${id}`} film={f} actions={actions} revision={revision} />
+              <TitleFavourite key={`${user?.externalId ?? 'guest'}:${kind}:${id}`} film={f} actions={actions} />
               <button
                 className="fx-button fx-title-secondary fx-title-share"
                 aria-label={`Share ${f.title}`}
@@ -679,8 +671,8 @@ export function TitlePage({
       <div className="fx-cinematic-main">
       {kind === 'show' && (waiting || result.loading
         ? <section id="title-episodes"><Loading layout="episodes" label="Loading seasons and episodes…"/></section>
-        : <ShowSeasons id={id} initialIndex={result.data?.raw} previewCount={2} revision={revision}
-            onChange={actions.refresh} onSignIn={() => actions.open({type:'login'})} />)}
+        : <ShowSeasons id={id} initialIndex={result.data?.raw} previewCount={2}
+            onChange={() => actions.episodeChanged?.(id)} onSignIn={() => actions.open({type:'login'})} />)}
       {kind === "movie" && titleFriends}
       <CastSection
         key={`cast:${kind}:${id}`}

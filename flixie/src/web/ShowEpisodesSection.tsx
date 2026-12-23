@@ -9,7 +9,7 @@ import './show-seasons.css';
 
 interface Props {
   id: number;
-  revision: number;
+  revision?: number;
   onChange: () => void;
   onSignIn: () => void;
   previewCount?: number;
@@ -22,7 +22,7 @@ export default function ShowSeasons(props: Props) {
   return <SeasonEpisodes key={`${user?.externalId ?? 'guest'}:${user?.id ?? ''}:${props.id}`} {...props}/>;
 }
 
-function SeasonEpisodes({ id, revision, onChange, onSignIn, previewCount, initialIndex }: Props) {
+function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, initialIndex }: Props) {
   const { api, user } = useSession();
   const initialRevision = useRef(revision);
   const [seasons, setSeasons] = useState<ShowSeason[]>();

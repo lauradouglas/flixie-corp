@@ -428,9 +428,27 @@ export class FlixieApi {
     await this.request(`/shows/${showId}/add/rating`, { method: 'POST', body: { userId: ownerId, rating, recommendation } });
     this.assertIdentity(uid);
   }
-  async favouritePeople(ownerUid: string, ownerId: string, signal?: AbortSignal) {
+  async favouritePeople(ownerUid: string, ownerId: string, signal?: AbortSignal, targetId?: number) {
     this.assertIdentity(ownerUid);
-    // Use the native owner-library contract already supported by the live API.
+    // The web profile omits the watch history and saved libraries. Its 30-person
+    // preview proves membership, but a full preview cannot prove absence.
+    if (targetId !== undefined) {
+      try {
+        const profile = object(await this.request('/profiles/me', {signal}));
+        if (profile.id !== ownerId || profile.relationship !== 'self' ||
+          profile.detailsVisible !== true || !Array.isArray(profile.favouritePeople))
+          throw new ApiError('Your favourite people could not be loaded. Please try again.');
+        const people = profile.favouritePeople.map(value => {
+          const id = number(object(value).id);
+          if (!validPersonId(id)) throw new ApiError('Your favourite people could not be loaded. Please try again.');
+          return {id};
+        });
+        if (people.length < 30 || people.some(person => person.id === targetId)) return people;
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
+    }
+    // Older servers and requests for the complete set use the native contract.
     const raw = object(await this.request(`/users/${encodeURIComponent(ownerId)}`, { signal }));
     if (raw.id !== ownerId || raw.externalId !== ownerUid || !Array.isArray(raw.favoritePeople))
       throw new ApiError('Your favourite people could not be loaded. Please try again.');
@@ -442,10 +460,10 @@ export class FlixieApi {
     });
     return [...new Map(people.map(person => [person.id, person])).values()];
   }
-  async setPersonFavourite(ownerUid: string, ownerId: string, personId: number, enabled: boolean) {
+  async setPersonFavourite(ownerUid: string, ownerId: string, personId: number, enabled: boolean, known?: {id: number}[]) {
     this.assertIdentity(ownerUid);
     if (!validPersonId(personId)) throw new ApiError('Choose a valid person.');
-    const current = await this.favouritePeople(ownerUid, ownerId);
+    const current = known ?? await this.favouritePeople(ownerUid, ownerId);
     if (current.some(item => item.id === personId) === enabled) return current;
     this.assertIdentity(ownerUid);
     const saved = object(await this.request(`/people/${personId}/favorite/${encodeURIComponent(ownerId)}`, {
@@ -453,7 +471,7 @@ export class FlixieApi {
     }));
     if (saved.userId !== ownerId || saved.personId !== personId)
       throw new ApiError('The favourite change could not be confirmed. Reload your favourites before trying again.');
-    const updated = await this.favouritePeople(ownerUid, ownerId);
+    const updated = await this.favouritePeople(ownerUid, ownerId, undefined, known ? personId : undefined);
     if (updated.some(item => item.id === personId) !== enabled)
       throw new ApiError('The favourite change could not be confirmed. Reload your favourites before trying again.');
     return updated;
@@ -580,17 +598,17 @@ export class FlixieApi {
     this.assertIdentity(uid);
     return watchedLibrary(movies, shows, watches, owner);
   }
-  async continued(owner: string) {
+  async continued(owner: string, signal?: AbortSignal) {
     return list(
       await this.request(
-        `/users/${encodeURIComponent(owner)}/shows/continue-watching?limit=6`,
+        `/users/${encodeURIComponent(owner)}/shows/continue-watching?limit=1`, {signal},
       ),
     ).map(continued);
   }
-  async friends(owner: string) {
+  async friends(owner: string, limit: 3 | 20 = 20, signal?: AbortSignal) {
     return list(
       await this.request(
-        `/friends/${encodeURIComponent(owner)}/activity-lists?days=14&limit=20`,
+        `/friends/${encodeURIComponent(owner)}/activity-lists?days=14&limit=${limit}`, {signal},
       ),
     ).map(activity);
   }
@@ -691,13 +709,6 @@ export class FlixieApi {
   async pickForUs(uid:string,preferences:PickPreferences){
     this.assertIdentity(uid);
     return pickResults(await this.request('/recommendations/pick-for-us',{method:'POST',timeout:65000,body:pickRequest(preferences)}));
-  }
-  async showProgress(owner: string, id: number) {
-    return object(
-      await this.request(
-        `/shows/id/${id}?userId=${encodeURIComponent(owner)}&includeFriendSummary=false&includeTrailers=false`,
-      ),
-    );
   }
   private showIndex(id: number, owner?: {uid: string; id: string} | null, signal?: AbortSignal) {
     if (owner) this.assertIdentity(owner.uid);
