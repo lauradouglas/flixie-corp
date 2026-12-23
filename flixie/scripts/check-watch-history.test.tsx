@@ -312,6 +312,27 @@ test('closing the per-film request cancels it, and a failed read can be retried 
   } finally { await t.close(); }
 });
 
+test('legacy Watched results expand locally and a new sort resets the visible page', async () => {
+  const t = await setup();
+  try {
+    t.control.held = Promise.resolve(reply(Array.from({length: 85}, (_, i) => ({
+      userId: t.session.user.id, movie: {id: i + 1, title: 'Film ' + i},
+    }))));
+    await t.click(t.button('Watched'));
+    const rows = () => t.doc.querySelectorAll('.fx-watched-row');
+    assert.equal(rows().length, 40);
+    await t.click(t.button('Load more films'));
+    assert.equal(rows().length, 80);
+    await t.click(t.button('Load more films'));
+    assert.equal(rows().length, 85);
+    assert(!t.button('Load more films'));
+    await t.set(t.doc.querySelector<HTMLSelectElement>('.fx-watched-toolbar select')!, 'titleDesc');
+    assert.equal(rows().length, 40);
+    assert.match(rows()[0].textContent!, /Film 84/);
+    assert.equal(t.control.reads, 1);
+  } finally { await t.close(); }
+});
+
 test('a server returning the legacy film array can be searched and sorted without another full read', async () => {
   const t = await setup();
   try {

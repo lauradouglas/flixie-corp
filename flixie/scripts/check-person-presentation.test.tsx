@@ -17,14 +17,14 @@ await writeFile(output, compiled.outputFiles[0].contents);
 const runtime = await import(pathToFileURL(output).href);
 after(() => unlink(output));
 
-async function setup() {
+async function setup(personSnapshot = snapshot) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1/people/525' });
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
   dom.window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
   dom.window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
   const { createRoot } = await import('react-dom/client');
   const root = createRoot(document.getElementById('root')!);
-  await act(async () => root.render(createElement(runtime.PersonContent, snapshot)));
+  await act(async () => root.render(createElement(runtime.PersonContent, personSnapshot)));
   const doc = dom.window.document;
   return {
     doc,
@@ -88,6 +88,28 @@ test('section navigation keeps real anchors and identifies the selected destinat
     await t.click('.fx-person-section-links a[href="#person-credits"]');
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
     assert.equal(t.doc.querySelector('.fx-person-section-links [aria-current]')!.getAttribute('href'), '#person-credits');
+  } finally { await t.close(); }
+});
+
+test('typing in Filmography reuses role counts and years, and expanding reuses the selected credits', async () => {
+  let roleReads = 0, dateReads = 0;
+  const all = snapshot.credits.all.map(credit => ({
+    ...credit,
+    get acting() { roleReads++; return credit.acting; },
+    get releaseDate() { dateReads++; return credit.releaseDate; },
+  }));
+  const t = await setup({...snapshot, credits: {...snapshot.credits, all}});
+  try {
+    assert(roleReads > 0 && dateReads > 0);
+    roleReads = dateReads = 0;
+    await t.value('input[type=search]', 'zz-unmatched');
+    assert.equal(roleReads, 0);
+    assert.equal(dateReads, 0);
+    await t.value('input[type=search]', '');
+    dateReads = 0;
+    await t.click('.fx-person-more');
+    assert(dateReads <= 2 * t.doc.querySelectorAll('.fx-person-credit-grid > a').length,
+      'only visible cards should read their release dates');
   } finally { await t.close(); }
 });
 

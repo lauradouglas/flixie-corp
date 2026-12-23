@@ -20,7 +20,7 @@ export default function WatchedPage({actions, revision}: {actions: PageActions; 
   const [query, setQuery] = useState(''), [kind, setKind] = useState<MediaKind>('movie'), [sort, setSort] = useState<WatchedSort>('dateDesc');
   const [menu, setMenu] = useState<WatchedTitle | null>(null), [history, setHistory] = useState<WatchedTitle | null>(null), [review, setReview] = useState<DiaryEntry | null>(null);
   const result = useWatchedPage({query, kind, sort}, revision);
-  const {selected, data, loadingMore, searching, moreError, loadMore} = result;
+  const {selected, visible, hasMore, data, loadingMore, searching, moreError, loadMore} = result;
   const total = data?.total ?? 0;
   const noun = kind === 'movie' ? 'film' : 'show';
   const count = query.trim()
@@ -40,7 +40,7 @@ export default function WatchedPage({actions, revision}: {actions: PageActions; 
     {result.loading ? <Loading layout="posterRows" label="Loading your watch history…"/> : result.error ? <ErrorState message={result.error} retry={result.retry}/> : <>
       {result.refreshError && <ErrorState message={result.refreshError} retry={result.retry}/>}
       <p className="fx-watched-count fx-muted" role="status" aria-live="polite">{searching ? 'Searching…' : count}</p>
-      <div id="watched-results">{selected.length ? <ul className="fx-watched-list">{selected.map(item => <li key={`${item.film.kind}:${item.film.id}`}>
+      <div id="watched-results">{visible.length ? <ul className="fx-watched-list">{visible.map(item => <li key={`${item.film.kind}:${item.film.id}`}>
         <article className="fx-watched-row">
           <Link to={titlePath(item.film.id, item.film.kind)} className="fx-watched-poster" aria-label={`View ${item.film.title}`}><Poster film={item.film}/></Link>
           <div className="fx-watched-copy"><div className="fx-watched-title"><div><h2><Link to={titlePath(item.film.id, item.film.kind)}>{item.film.title}</Link></h2><p className="fx-watched-date fx-muted">{watchedDate(item)}</p></div><button type="button" className="fx-icon-button" aria-label={`Actions for ${item.film.title}`} onClick={() => setMenu(item)}><MoreHorizontal size={20}/></button></div>
@@ -48,7 +48,7 @@ export default function WatchedPage({actions, revision}: {actions: PageActions; 
           </div>
         </article>
       </li>)}</ul> : <Empty title={query ? 'No matching titles' : 'No watch history yet'}>{query ? 'Try a different title or clear your search.' : `Your watched ${kind === 'movie' ? 'films' : 'shows'} will appear here.`}</Empty>}</div>
-      {moreError ? <ErrorState message={moreError} retry={loadMore}/> : data?.nextCursor &&
+      {moreError ? <ErrorState message={moreError} retry={loadMore}/> : hasMore &&
         <button type="button" className="fx-button fx-watched-more" disabled={loadingMore || result.refreshing || searching}
           aria-controls="watched-results" onClick={loadMore}>{loadingMore ? 'Loading…' : `Load more ${noun}s`}</button>}
     </>}

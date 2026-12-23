@@ -1,10 +1,12 @@
 import {useContext, useLayoutEffect, useRef, useState} from 'react';
 import {navigate} from './routing';
 import {MemberCache} from './useMemberFeed';
+import {collectionPageSize} from './ShowMore';
 import {defaultWatchlistFilters, type WatchlistFilters} from './watchlistSelection';
 
 export interface WatchlistPosition {
   filters: WatchlistFilters;
+  limit: number;
   expanded: boolean;
   path: string;
   poster: boolean;
@@ -18,6 +20,7 @@ export function useWatchlistPosition(loading: boolean) {
   const positions = useContext(MemberCache)?.watchlistPositions;
   const pending = useRef(positions?.get(window.history.state?.fxWatchlist));
   const [filters, setFilters] = useState(pending.current?.filters ?? defaultWatchlistFilters);
+  const [limit, setLimit] = useState(pending.current?.limit ?? collectionPageSize);
   const [expanded, setExpanded] = useState(pending.current?.expanded ?? false);
   const results = useRef<HTMLDivElement>(null);
 
@@ -27,7 +30,7 @@ export function useWatchlistPosition(loading: boolean) {
     // live in this member's tab and are discarded on sign-out or country change.
     const key = crypto.randomUUID();
     positions.set(key, {
-      filters, expanded, path: link.pathname, poster: link.classList.contains('fx-poster-button'),
+      filters, limit, expanded, path: link.pathname, poster: link.classList.contains('fx-poster-button'),
       top: link.getBoundingClientRect().top, scrollY: window.scrollY, width: window.innerWidth,
       focused: document.activeElement === link,
     });
@@ -59,5 +62,10 @@ export function useWatchlistPosition(loading: boolean) {
     return () => window.cancelAnimationFrame(frame);
   }, [loading]);
 
-  return {filters, setFilters, expanded, setExpanded, results, openTitle};
+  function changeFilters(next: WatchlistFilters) {
+    setFilters(next);
+    setLimit(collectionPageSize);
+  }
+  return {filters, setFilters: changeFilters, expanded, setExpanded, results, openTitle, limit,
+    showMore: () => setLimit(value => value + collectionPageSize)};
 }

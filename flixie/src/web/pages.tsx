@@ -16,7 +16,7 @@ import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './
 import './community-rating.css';
 import { DeferredTitleSection, useTitleSection } from './DeferredTitleSection';
 import ShowSeasons from './ShowEpisodesSection';
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Bookmark,
@@ -545,7 +545,8 @@ export function TitlePage({
     void import('../catalogCards').then(({cards}) => { if (active) setCards(cards); }).catch(() => {});
     return () => { active = false; };
   }, []);
-  const title = result.data ?? (snapshot ? film(snapshot, kind) : undefined);
+  const title = useMemo(() => result.data ?? (snapshot ? film(snapshot, kind) : undefined), [result.data, snapshot, kind]);
+  const related = useMemo(() => cards && title ? relatedTitles(title, cards) : undefined, [cards, title]);
   const reviews = useTitleReviews(id, kind, revision, Boolean(title));
   // A missing API title renders as "Untitled". Keep the event ID-only in that case.
   const publicTitle = title?.kind === kind && title.id === id
@@ -729,7 +730,7 @@ export function TitlePage({
           </a>
         </div>
         <div className="fx-film-shelf">
-          {(cards ? relatedTitles(f, cards) : saved?.related ?? (snapshot && snapshot === initial ? initialSnapshot.related : undefined) ?? [])
+          {(related ?? saved?.related ?? (snapshot && snapshot === initial ? initialSnapshot.related : undefined) ?? [])
             .map((title) => (
               <a key={catalogPath(title)} href={catalogPath(title)}>
                 <Poster film={title} />

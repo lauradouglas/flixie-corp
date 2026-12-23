@@ -568,6 +568,9 @@
   margin: 14px 0 32px;
   color: var(--fx-muted);
 }
+@media (scripting: none) {
+  .flixie-web .fx-catalog .fx-list-more { display: none; }
+}
 .flixie-web .fx-catalog-links {
   display: flex;
   flex-wrap: wrap;

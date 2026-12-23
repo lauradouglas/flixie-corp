@@ -7,12 +7,18 @@ const groups = [
   [157336, 27205, 577922, 1124, 77, 374720, 320, 11660, 872585, 155, 49026, 272],
 ];
 export function relatedTitles<T extends CatalogCard>(source: Pick<CatalogCard, 'id' | 'kind' | 'genres'>, catalog: T[]) {
-  const connections = source.kind === 'movie'
-    ? [...new Set(groups.filter(group => group.includes(source.id)).flat())] : [];
+  const connections = new Map<number, number>();
+  if (source.kind === 'movie') {
+    for (const group of groups) {
+      if (!group.includes(source.id)) continue;
+      for (const id of group) if (!connections.has(id)) connections.set(id, connections.size);
+    }
+  }
+  const genres = new Set(source.genres);
   return catalog.filter(title => title.id !== source.id || title.kind !== source.kind)
     .map((title, order) => {
-      const editorial = title.kind === 'movie' ? connections.indexOf(title.id) : -1;
-      const overlap = title.genres.filter(genre => source.genres.includes(genre)).length;
+      const editorial = title.kind === 'movie' ? connections.get(title.id) ?? -1 : -1;
+      const overlap = title.genres.reduce((count, genre) => count + Number(genres.has(genre)), 0);
       return { title, order, editorial, overlap };
     })
     .sort((a, b) => (a.editorial < 0 ? 1 : 0) - (b.editorial < 0 ? 1 : 0)
