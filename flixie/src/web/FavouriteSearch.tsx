@@ -11,7 +11,11 @@ export default function FavouriteSearch({ kind, onClose, onAdded }: { kind: Medi
   const owner = useRef({ uid: user!.externalId, id: user!.id }), active = useRef(true), lock = useRef(false);
   const [input, setInput] = useState(''), [query, setQuery] = useState(''), [busy, setBusy] = useState<number | null>(null), [error, setError] = useState('');
   const favourites = useLoad(`add-favourite:${owner.current.uid}:${kind}`, signal => api.favouriteRanking(owner.current.uid, owner.current.id, kind, signal));
-  const results = useLoad(`favourite-search:${kind}:${query}`, async signal => query ? (await api.search(query, signal)).filter(item => item.kind === kind) : []);
+  const results = useLoad(`favourite-search:${kind}:${query}`, async signal => {
+    if (!query) return [];
+    const page = await api.searchCatalogue(query, kind === 'show' ? 'tv' : 'movie', 1, signal);
+    return page.items.filter((item): item is Film => item.kind === kind);
+  });
   function submit(event: FormEvent) { event.preventDefault(); setQuery(input.trim()); }
   async function add(film: Film) {
     if (lock.current) return;

@@ -15,7 +15,7 @@ import catalogue from './src/catalog/titles.json';
 import {catalogPeople} from './src/peopleCatalog';
 import './src/theme.css';
 import './src/web/styles.css';
-const people=[['Robert Pattinson','Acting'],['Christopher Nolan','Directing'],['Fictional Filmmaker','Writing']].map(([name,department],index)=>({id:910001+index,name,known_for_department:department,media_type:'person',profileImgUrl:catalogPeople.find(p=>p.person.name===name)?.person.portrait??'',known_for:[{title:index===2?'Fictional feature':'Tenet'}]}));
+const people=[[11288,'Robert Pattinson','Acting'],[525,'Christopher Nolan','Directing'],[910003,'Fictional Filmmaker','Writing']].map(([id,name,department],index)=>({id,name,known_for_department:department,media_type:'person',profileImgUrl:catalogPeople.find(p=>p.person.name===name)?.person.portrait??'',known_for:[{title:index===2?'Fictional feature':'Tenet'}]}));
 const movies=['The Odyssey','Tenet','Alien'].map(name=>catalogue.titles.find(f=>f.title===name));
 const series={id:910010,kind:'show',title:'Fictional Shared Series',posterPath:'',releaseDate:'2026-01-10',overview:'A fictional television credit for testing the shared-show filter. This is not a real collaboration.'};
 const credit=(f,job)=>({id:f.id,type:f.kind==='show'?'tv':'movie',title:f.title,posterPath:f.posterPath,releaseDate:f.releaseDate,characters:job?[]:['Fixture role'],job,popularity:f.title==='The Odyssey'?100:10});
@@ -28,10 +28,10 @@ const api=new FlixieApi('https://fictional.invalid',()=>null,async(url,init)=>{
  const path=new URL(String(url));let data;reads++;
  if(path.pathname==='/search'){
   const q=path.searchParams.get('value').toLowerCase();data={page:Number(path.searchParams.get('page')),totalPages:1,results:people.filter(p=>p.name.toLowerCase().includes(q))};
- }else if(/^\\/people\\/91000[123]\\/credits$/.test(path.pathname)){
+ }else if(people.some(p=>path.pathname==='/people/'+p.id+'/credits')){
   await new Promise(resolve=>setTimeout(resolve,250));
   if(failCredits){failCredits=false;return new Response(JSON.stringify({error:'Credits are temporarily unavailable. Please try again.'}),{status:503})}
-  const first=path.pathname.includes('910001'),second=path.pathname.includes('910002');
+  const first=path.pathname==='/people/11288/credits',second=path.pathname==='/people/525/credits';
   data={allCredits:first?[...movies,series].map(f=>credit(f)):[],crewCredits:second&&scenario!=='empty'?[...movies.slice(0,2),...(scenario==='films-only'?[]:[series])].map(f=>credit(f,'Director')).concat(credit(movies[0],'Writer')):[],knownForCredits:[]};
  }else if(/^\\/(movies|shows)\\/id\\//.test(path.pathname))data=[...movies,series].find(f=>String(f.id)===path.pathname.split('/').pop());
  else if(path.pathname.endsWith('/credits'))data={cast:[],crew:[]};

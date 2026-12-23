@@ -27,9 +27,10 @@ after searching refreshes the pair. Request cancellation and generation-owned
 existing film/show detail pages. Per-history-entry state restores the selected
 people, media filter and scroll position after Back; the credit lists refresh.
 
-**Try this pair** resolves Robert Pattinson and Christopher Nolan through real
-public person searches, with exact-name matching and no production fixture IDs.
-Actual catalogue credits determine the result count and titles.
+**Try this pair** uses the TMDB IDs for Robert Pattinson (11288) and Christopher
+Nolan (525) to request both credit lists directly. The catalogue credits
+determine the result count and titles. Choosing someone else still uses the
+public person search.
 
 ## Local checks and preview
 
@@ -57,7 +58,7 @@ npm run preview:advanced-search
 ```
 
 Open `http://127.0.0.1:4206/app/search`. The loopback-only fixture uses the real
-website views and API transport/parser with fictional people IDs, existing
+website views and API transport/parser with simulated credits, existing
 public film artwork and **Fictional Shared Series** for a positive TV match.
 It disables live API fallback and rejects writes; it needs no database seed,
 real account or credentials. `?advanced=1&fixture=films-only`, `fixture=empty`

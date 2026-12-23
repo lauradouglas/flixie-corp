@@ -51,6 +51,12 @@ watch identity remain with their existing owners. Guest sign-in resumes only the
 chosen action and preserves the article; account changes discard private editors
 and old results. Public reading remains independent of sign-in.
 
+**Choose titles from this post** saves up to three titles at a time. If a
+request fails, the website waits for the other requests in that batch to
+finish before offering a retry. The retry skips confirmed titles and reuses
+each outstanding watch's draft ID and rating. Changing account stops later
+batches and discards the old account's selections.
+
 Safe auth continuation permits validated Picks slugs and section fragments,
 rejecting external/traversal destinations. Branding, Manrope, header/footer,
 consent and centred website rating/review dialogs stay with the incumbent site.

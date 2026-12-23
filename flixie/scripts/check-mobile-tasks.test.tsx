@@ -14,7 +14,9 @@ import type { Session } from "../src/web/auth";
 // Bundle the real flows, omitting CSS only in this headless behavioral test.
 const output = resolve(`.impeccable/review/mobile-tasks-${process.pid}.mjs`);
 await mkdir(resolve(".impeccable/review"), { recursive: true });
-const compiled = await build({ stdin: { contents: `export {Sheet} from './src/web/components';export {WatchLog} from './src/web/WatchLog';export {WatchOptions} from './src/web/actions';export {default as Picker} from './src/web/PickForUsDialog';export {SessionContext} from './src/web/auth';`, resolveDir: process.cwd(), loader: "tsx" }, bundle: true, write: false, format: "esm", platform: "node", packages: "external", jsx: "automatic", loader: { ".css": "empty" }, define: { "import.meta.env": "{}" } });
+const compiled = await build({ stdin: { contents: `export {Sheet} from './src/web/components';export {WatchLog} from './src/web/WatchLog';export {WatchOptions} from './src/web/actions';export {default as Picker} from './src/web/PickForUsDialog';export {SessionContext} from './src/web/auth';
+  export {default as Composer} from './src/web/WatchPlanComposer';
+  export {default as FavouriteSearch} from './src/web/FavouriteSearch';`, resolveDir: process.cwd(), loader: "tsx" }, bundle: true, write: false, format: "esm", platform: "node", packages: "external", jsx: "automatic", loader: { ".css": "empty" }, define: { "import.meta.env": "{}" } });
 await writeFile(output, compiled.outputFiles[0].contents);
 const runtime = await import(pathToFileURL(output).href);
 after(() => unlink(output));
@@ -52,6 +54,99 @@ async function setup(api: FlixieApi) {
   };
 }
 const noNetwork = () => new FlixieApi("http://127.0.0.1:3000", () => identity, async () => { throw Error("No network expected"); });
+
+test('favourite search requests just the selected media type and offers only matching titles', async () => {
+  const searches: string[] = [];
+  const api = new FlixieApi('https://fixture.invalid', () => identity, async url => {
+    const path = new URL(String(url));
+    if (path.pathname.endsWith('/favorites')) return Response.json([]);
+    searches.push(path.pathname + path.search);
+    return Response.json({ page: 1, results: [
+      { id: 348, media_type: 'movie', title: 'Alien' },
+      { id: 348, media_type: 'tv', name: 'Alien: Earth' },
+      { id: 349, media_type: 'person', name: 'Fictional actor' },
+    ] });
+  });
+  const t = await setup(api);
+  try {
+    for (const [kind, scope, expected] of [['movie', 'movie', 'Alien'], ['show', 'tv', 'Alien: Earth']]) {
+      await t.render(createElement(runtime.FavouriteSearch, { key: kind, kind, onClose() {}, onAdded() {} }));
+      await t.type('fx-favourite-search', ' Alien ');
+      await act(async () => t.button('Search').click());
+      assert.equal(searches.at(-1), `/search?value=Alien&type=${scope}&page=1`);
+      assert.deepEqual([...t.dialog().querySelectorAll('li strong')].map(label => label.textContent), [expected]);
+      assert(!t.button('Add').disabled);
+    }
+    assert.equal(searches.length, 2);
+  } finally { await t.close(); }
+});
+
+const friend = { ...user, id: 'fixture-friend', firstName: 'Jamie' };
+const group = { id: 'fixture-group', name: 'Film club', members: [user, friend] };
+
+test('solo picker skips both directories, then reads only the selected one and cancels stale loads', async () => {
+  const api = noNetwork(), reads: string[] = [];
+  let pending: AbortSignal | undefined;
+  api.savedProviders = async () => [];
+  api.profileFriends = signal => {
+    reads.push('friends');
+    pending = signal;
+    return new Promise(() => {});
+  };
+  api.pickerGroups = async () => { reads.push('groups'); return [group]; };
+  const t = await setup(api);
+  try {
+    await t.render(createElement(runtime.Picker, { onClose() {}, onChoose() {}, onPlanSaved() {}, onViewPlans() {} }));
+    await act(async () => t.button('Continue').click());
+    assert.deepEqual(reads, []);
+    assert(!t.button('Find my film').disabled);
+    await act(async () => t.button('Friend').click());
+    assert.deepEqual(reads, ['friends']);
+    assert(t.button('Find our film').disabled);
+    await act(async () => t.button('Group').click());
+    assert(pending?.aborted);
+    assert.deepEqual(reads, ['friends', 'groups']);
+    const select = t.dialog().querySelector('select')!;
+    assert.match(select.textContent!, /Film club/);
+    await act(async () => { select.value = group.id; select.dispatchEvent(new Event('change', { bubbles: true })); });
+    assert(!t.button('Find our film').disabled);
+    await act(async () => t.button('Just me').click());
+    assert.deepEqual(reads, ['friends', 'groups']);
+    assert(!t.button('Find my film').disabled);
+  } finally { await t.close(); }
+});
+
+test('Watch Plan loads only the chosen invitees, supports retry and honours a preselected group', async () => {
+  const api = noNetwork(), reads: string[] = [];
+  api.profileFriends = async () => {
+    reads.push('friends');
+    if (reads.length === 1) throw Error('Friends unavailable');
+    return [friend];
+  };
+  api.pickerGroups = async () => { reads.push('groups'); return [group]; };
+  const t = await setup(api);
+  const render = (viewer: PickPreferences['viewer']) => t.render(createElement(runtime.Composer, {
+    key: viewer.type, film: title, context: { viewer, place: 'undecided' }, onBack() {}, onClose() {}, onSaved() {}, onViewPlans() {},
+  }));
+  try {
+    await render({ type: 'solo' });
+    assert.deepEqual(reads, []);
+    assert(!t.button('Create my plan').disabled);
+    await act(async () => t.button('Invite friends').click());
+    assert(t.button('Create plan & invite').disabled);
+    assert.match(t.dialog().textContent!, /Friends unavailable/);
+    await act(async () => t.button('Try again').click());
+    assert.deepEqual(reads, ['friends', 'friends']);
+    await act(async () => t.dialog().querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
+    assert(!t.button('Create plan & invite').disabled);
+    await act(async () => t.button('Just me').click());
+    assert(!t.button('Create my plan').disabled);
+    await render({ type: 'group', id: group.id });
+    assert.deepEqual(reads, ['friends', 'friends', 'groups']);
+    assert.equal(t.dialog().querySelector('select')?.value, group.id);
+    assert(!t.button('Create plan & invite').disabled);
+  } finally { await t.close(); }
+});
 
 test('watch options retains grouped offers, safe named details links, country switching and close',async()=>{
   const api=noNetwork(),countries:string[]=[];

@@ -7,6 +7,7 @@ export interface ArticleRow { key: string; choice: ArticleChoice; rating: number
 export interface ArticleDraft { rows: ArticleRow[]; owner: string | null; expiresAt: number }
 export const articleFilmKey = (film: Pick<Film, 'id' | 'kind'>) => `${film.kind}:${film.id}`;
 const twoHours = 2 * 60 * 60 * 1000;
+const saveBatchSize = 3;
 const memory = new WeakMap<Window, Map<string, string>>();
 export function articleStorage(): Storage {
   if (typeof window === 'undefined') return { getItem: () => null, setItem() {}, removeItem() {} };
@@ -96,8 +97,8 @@ export class ArticleSelection {
     this.saving = true;
     this.update({ ...this.state, owner: actor });
     try {
-      for (const row of this.state.rows) {
-        if (row.done || row.choice === 'skip') continue;
+      const pending = this.state.rows.filter(row => !row.done && row.choice !== 'skip');
+      const saveRow = async (row: ArticleRow) => {
         check();
         const film = this.films.find(f => articleFilmKey(f) === row.key)!;
         this.update({ ...this.state, rows: this.state.rows.map(r => r.key === row.key ? { ...r, attempted: true } : r) });
@@ -110,6 +111,13 @@ export class ArticleSelection {
         }
         check();
         this.update({ ...this.state, rows: this.state.rows.map(r => r.key === row.key ? { ...r, done: true } : r) });
+      };
+      for (let start = 0; start < pending.length; start += saveBatchSize) {
+        // Keep the submission locked until every started write has recorded its outcome.
+        const batch = pending.slice(start, start + saveBatchSize);
+        const results = await Promise.allSettled(batch.map(saveRow));
+        const failure = results.find(result => result.status === 'rejected');
+        if (failure) throw failure.reason;
       }
     } finally { this.saving = false; }
   }

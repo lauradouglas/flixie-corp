@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Plus, Search, Users } from 'lucide-react';
 import { useSession } from './auth';
 import { Empty, ErrorState, Link, Loading, Poster, Sheet } from './components';
-import { errorMessage, useLoad } from './hooks';
+import { useLoad } from './hooks';
 import { PersonImage } from './PersonPage';
 import { validPersonId } from './personDetails';
+import { preferredPersonPortrait } from './personPortraits';
 import { titlePath } from './routing';
 import { sharedTitles } from './sharedTitles';
 import type { SearchTalent } from './catalogueSearch';
@@ -13,6 +14,12 @@ import './advanced-search.css';
 
 type Pair = [SearchTalent | null, SearchTalent | null];
 type Filter = 'all' | MediaKind;
+// The example has fixed TMDB identities. Their credits still come from the live catalogue.
+const examplePair: [SearchTalent, SearchTalent] = [
+  { kind: 'person', id: 11288, name: 'Robert Pattinson', department: 'Acting', portrait: '/3qZ09UE7lN6AtorfXFRYpEtSY93.jpg', knownFor: [] },
+  { kind: 'person', id: 525, name: 'Christopher Nolan', department: 'Directing', portrait: preferredPersonPortrait(525, ''), knownFor: [] },
+];
+
 function restoredSearch(): { pair: Pair; filter: Filter; searched: boolean; scroll: number } {
   const saved = typeof window !== 'undefined' ? window.history.state?.fxAdvancedSearch : null;
   const person = (value: unknown): value is SearchTalent => !!value && typeof value === 'object' &&
@@ -72,9 +79,7 @@ export default function AdvancedSearchPage() {
   const [initial] = useState(restoredSearch);
   const [pair, setPair] = useState<Pair>(initial.pair), [filter, setFilter] = useState<Filter>(initial.filter);
   const [searched, setSearched] = useState(initial.searched), [picker, setPicker] = useState<0 | 1 | null>(null);
-  const [example, setExample] = useState({ loading: false, error: '' });
-  const exampleRequest = useRef<AbortController | null>(null), restoreScroll = useRef(initial.scroll);
-  useEffect(() => () => exampleRequest.current?.abort(), []);
+  const restoreScroll = useRef(initial.scroll);
   const ready = !!pair[0] && !!pair[1] && pair[0].id !== pair[1].id;
   const key = searched && ready ? `${pair[0]!.id}:${pair[1]!.id}` : '';
   const result = useLoad(`shared-titles:${key}`, async signal => {
@@ -100,20 +105,12 @@ export default function AdvancedSearchPage() {
   }, [result.loading]);
   const select = (person: SearchTalent) => {
     if (picker === null || pair[picker === 0 ? 1 : 0]?.id === person.id) return;
-    exampleRequest.current?.abort(); setExample({ loading: false, error: '' });
     setPair(current => picker === 0 ? [person, current[1]] : [current[0], person]); setPicker(null);
   };
-  const tryExample = async () => {
-    exampleRequest.current?.abort(); const controller = new AbortController(); exampleRequest.current = controller;
-    setExample({ loading: true, error: '' });
-    try {
-      const names = ['Robert Pattinson', 'Christopher Nolan'];
-      const pages = await Promise.all(names.map(name => api.searchCatalogue(name, 'person', 1, controller.signal)));
-      const people = pages.map((page, index) => page.items.find((item): item is SearchTalent => item.kind === 'person' && item.name.toLowerCase() === names[index].toLowerCase()));
-      if (controller.signal.aborted) return;
-      if (!people[0] || !people[1] || people[0].id === people[1].id) throw new Error('The example pair could not be found. Search for each person instead.');
-      setPair([people[0], people[1]]); setFilter('all'); setSearched(true); setExample({ loading: false, error: '' });
-    } catch (error) { if (!controller.signal.aborted) setExample({ loading: false, error: errorMessage(error) }); }
+  const tryExample = () => {
+    setPair(examplePair);
+    setFilter('all');
+    setSearched(true);
   };
   const titles = result.data ?? [], visible = titles.filter(title => filter === 'all' || title.kind === filter);
   return <div className="fx-advanced-search" onClickCapture={event => {
@@ -123,18 +120,17 @@ export default function AdvancedSearchPage() {
     <div className="fx-welcome"><div><h1>Who worked together?</h1><p>Choose two people to find the films and shows they have in common.</p></div></div>
     <div className="fx-pair-form">
       <div className="fx-pair-fields">{pair.map((person, index) => <button key={index} type="button" className="fx-pair-choice"
-        onClick={() => { exampleRequest.current?.abort(); setExample({ loading: false, error: '' }); setPicker(index as 0 | 1); }}>
+        onClick={() => setPicker(index as 0 | 1)}>
         <span className="fx-pair-portrait" aria-hidden="true">{person?.portrait ? <PersonImage key={person.portrait} path={person.portrait} alt="" /> : person ? <Users size={24} /> : <Plus size={24} />}</span>
         <span><small>{index === 0 ? 'First person' : 'Second person'}</small><strong>{person?.name || 'Choose a person'}</strong>
           {person && <small>{person.department || 'Person'} · Change</small>}</span><Search size={19} aria-hidden="true" />
       </button>)}</div>
-      <button type="button" className="fx-button fx-primary" disabled={!ready || example.loading || (searched && result.loading)} onClick={() => { setSearched(true); result.retry(); }}>
+      <button type="button" className="fx-button fx-primary" disabled={!ready || (searched && result.loading)} onClick={() => { setSearched(true); result.retry(); }}>
         <Users size={18} aria-hidden="true" />Find shared titles</button>
       <p className="fx-muted">Actors, directors and behind-the-scenes credits all count.</p>
     </div>
-    {!searched && <div className="fx-search-example"><div><h2>Try a familiar collaboration</h2><p>Robert Pattinson &amp; Christopher Nolan</p></div>
-      <button type="button" className="fx-button" disabled={example.loading} onClick={() => void tryExample()}>{example.loading ? 'Finding people…' : 'Try this pair'}<ArrowRight size={18} aria-hidden="true" /></button></div>}
-    {example.error && <ErrorState message={example.error} retry={() => void tryExample()} />}
+    {!searched && <div className="fx-search-example"><div><h2>Try a familiar collaboration</h2><p>{examplePair[0].name} &amp; {examplePair[1].name}</p></div>
+      <button type="button" className="fx-button" onClick={tryExample}>Try this pair<ArrowRight size={18} aria-hidden="true" /></button></div>}
     {searched && ready && <section className="fx-shared-results" aria-labelledby="fx-shared-heading">
       <div className="fx-shared-heading"><h2 id="fx-shared-heading">Titles in common</h2>{!result.loading && !result.error && <span role="status">{visible.length} {visible.length === 1 ? 'title' : 'titles'}</span>}</div>
       <div className="fx-search-filters" role="group" aria-label="Shared title type">{(['all', 'movie', 'show'] as const).map(value => <button type="button" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value === 'all' ? 'All' : value === 'movie' ? 'Films' : 'Shows'}</button>)}</div>

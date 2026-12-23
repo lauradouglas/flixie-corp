@@ -19,8 +19,8 @@ await writeFile(output, compiled.outputFiles[0].contents);
 const runtime = await import(pathToFileURL(output).href);
 after(() => unlink(output));
 const people = [
-  { id: 910001, name: 'Robert Pattinson', media_type: 'person', known_for_department: 'Acting' },
-  { id: 910002, name: 'Christopher Nolan', media_type: 'person', known_for_department: 'Directing' },
+  { id: 11288, name: 'Robert Pattinson', media_type: 'person', known_for_department: 'Acting' },
+  { id: 525, name: 'Christopher Nolan', media_type: 'person', known_for_department: 'Directing' },
   { id: 910003, name: 'Fictional Filmmaker', media_type: 'person', known_for_department: 'Writing' },
 ];
 const row = (id: number, title: string, type = 'movie', extra = {}) => ({ id, title, type, releaseDate: '2026-07-17', popularity: 10, ...extra });
@@ -64,7 +64,7 @@ async function setup() {
     }
     if (control.pending) return control.pending;
     if (control.failCredits) return reply({ error: 'Credits could not be loaded.' }, 500);
-    return reply(path.pathname.includes('910001') ? first : path.pathname.includes('910002') ? control.second : control.alternate);
+    return reply(path.pathname === '/people/11288/credits' ? first : path.pathname === '/people/525/credits' ? control.second : control.alternate);
   });
   const { createRoot } = await import('react-dom/client'); const root = createRoot(document.getElementById('root')!);
   const render = (visible = true, advanced = true) => act(async () => root.render(visible ? createElement(runtime.SessionContext.Provider, { value: { api, user: null } }, createElement(runtime.SearchPage, { query: '', advanced, actions: { saved: () => false, busyIds: new Set() } })) : null));
@@ -89,7 +89,7 @@ test('Search exposes the feature and an empty-state entry, with a disabled incom
   } finally { await ui.close(); }
 });
 
-test('example resolves actual search identities, shows full film/TV roles, and filters without further requests', async () => {
+test('example goes directly to both credit lists, shows full film/TV roles, and filters without further requests', async () => {
   const ui = await setup(); try {
     await ui.render(); await ui.click(ui.button('Try this pair'));
     assert(ui.text().includes('The Odyssey')); assert(ui.text().includes('Tenet')); assert(ui.text().includes('Fictional Shared Series'));
@@ -101,7 +101,8 @@ test('example resolves actual search identities, shows full film/TV roles, and f
     await ui.click(ui.button('Films')); assert.equal(document.querySelectorAll('.fx-shared-list > li').length, 2); assert.equal(ui.calls.length, reads);
     assert(ui.calls.every(call => !call.init?.method || call.init.method === 'GET'));
     assert(ui.calls.every(call => !new Headers(call.init?.headers).has('Authorization')));
-    assert(ui.calls.some(call => call.path === '/people/910001/credits'));
+    assert.deepEqual(ui.calls.map(call => call.path), ['/people/11288/credits', '/people/525/credits']);
+    assert.equal(document.querySelectorAll('.fx-pair-choice img').length, 2);
   } finally { await ui.close(); }
 });
 

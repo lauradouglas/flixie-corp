@@ -99,7 +99,7 @@ export function ArticleCollectionDialog({ slug, title, films, library, personal,
                     <label className="fx-article-selection-rating">Rating (optional)<select aria-label={`Rating for ${film.title}`} value={row.rating ?? ''} disabled={locked}
                       onChange={event => selection.choose(key, 'watched', event.target.value ? Number(event.target.value) : null)}>
                       <option value="">No rating</option>{Array.from({length:10}, (_,i) => <option key={i+1} value={i+1}>{i+1} / 10</option>)}</select></label>)}
-                  {row.attempted && <p className="fx-small fx-muted">This save is unconfirmed. Retry keeps the same details.</p>}
+                  {row.attempted && !busy && <p className="fx-small fx-muted">This save is unconfirmed. Retry keeps the same details.</p>}
                 </>}
               </div>
             </section>;

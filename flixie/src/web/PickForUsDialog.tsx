@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, CalendarPlus, Check, ChevronDown, Film as FilmIcon, Heart, Home, Layers, Lightbulb, Moon, Mountain, Smile, Sofa, Sparkles, Sun, Users } from 'lucide-react';
 import { useSession } from './auth';
 import { Avatar, Loading, ErrorState, FilmMeta, Poster, Sheet } from './components';
-import { errorMessage, useLoad } from './hooks';
+import { errorMessage } from './hooks';
+import { useAudienceDirectory } from './useAudienceDirectory';
 import type { Film } from './models';
 import { pickGenres, type PickPreferences } from './pickForUs';
 import { pickLanguages } from './pickLanguages';
@@ -20,15 +21,16 @@ function Choice({selected,children,onClick,icon,disabled=false,mood}:{selected:b
 }
 export default function PickForUs({onClose,onChoose,onPlanSaved,onViewPlans,initialMood,initialFriend}:{onClose:()=>void;onChoose:(film:Film)=>void;onPlanSaved:()=>void;onViewPlans:()=>void;initialMood?:'laugh'|'hooked';initialFriend?:string}){
   const {api,user}=useSession(),owner=useRef({uid:user!.externalId,id:user!.id}),active=useRef(true),lock=useRef(false),body=useRef<HTMLDivElement>(null),heading=useRef<HTMLHeadingElement>(null);
-  const friends=useLoad(`pick-friends:${owner.current.uid}`,signal=>api.profileFriends(signal));
-  const groups=useLoad(`pick-groups:${owner.current.uid}`,signal=>api.pickerGroups(owner.current.uid,owner.current.id,signal));
   const [step,setStep]=useState(0),[company,setCompany]=useState<'solo'|'friend'|'group'>(initialFriend?'friend':'solo'),[viewer,setViewer]=useState(initialFriend??''),[mood,setMood]=useState(initialMood??'any'),[minutes,setMinutes]=useState<number|null>(null),[venue,setVenue]=useState<'streaming'|'cinema'>('streaming'),[watching,setWatching]=useState<'together'|'separately'>('together'),[rent,setRent]=useState(false),[request,setRequest]=useState(''),[rewatches,setRewatches]=useState(false),[avoid,setAvoid]=useState<string[]>([]),[genreIds,setGenres]=useState<number[]>([]),[genreMatch,setGenreMatch]=useState<'any'|'all'>('any'),[languages,setLanguages]=useState<string[]>([]),[languageQuery,setLanguageQuery]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const directory = useAudienceDirectory(owner.current, step === 0 ? 'solo' : company === 'friend' ? 'friends' : company);
   const [services,setServices]=useState({editing:false,busy:false});
   const [results,setResults]=useState<Awaited<ReturnType<typeof api.pickForUs>>|null>(null),[deck,setDeck]=useState(emptyDeck),submitted=useRef<PickPreferences|null>(null);
   const [planFilm,setPlanFilm]=useState<Film|null>(null),[planContext,setPlanContext]=useState<PickPlanContext|null>(null);
   useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
   useEffect(()=>{body.current?.scrollTo({top:0});heading.current?.focus({preventScroll:true});},[step,results!==null,deck.current?.film.id]);
-  const friend=company==='friend'?friends.data?.find(p=>p.id===viewer):undefined,group=company==='group'?groups.data?.find(g=>g.id===viewer):undefined,people=friend?[user!,friend]:group?.members??[user!],solo=company==='solo',valid=solo||!!friend||!!group;
+  const friend = directory.friends.find(p => p.id === viewer);
+  const group = directory.groups.find(g => g.id === viewer);
+  const people=friend?[user!,friend]:group?.members??[user!],solo=company==='solo',valid=solo||!!friend||!!group;
   const genreLabel=genreIds.length?genreIds.map(id=>pickGenres[id]).join(genreMatch==='any'?' or ':' + '):'Any genre',moodLabel=moods.find(([id])=>id===mood)?.[1]??'Any mood',companyLabel=solo?'Just me':friend?`With ${friend.firstName||friend.username}`:group?.name??'Choose your people';
   const selected=deck.current,selectedLanguages=languages.map(code=>pickLanguages[code]??code).join(' or ')||'Any language';
   function back(){setError('');if(results){setResults(null);setStep(1);}else if(step)setStep(0);else onClose();}
@@ -68,7 +70,17 @@ export default function PickForUs({onClose,onChoose,onPlanSaved,onViewPlans,init
         </>:<>
           <h3 ref={heading} tabIndex={-1} className="fx-pick-heading">Your evening</h3><p className="fx-muted">Just a few final details.</p><button type="button" className="fx-pick-summary" onClick={()=>setStep(0)}><Layers size={20} aria-hidden="true"/><span>{moodLabel} · {genreLabel}</span><span>Edit</span></button>
           <h4>Who’s watching?</h4><div className="fx-pick-chips">{(['solo','friend','group'] as const).map(value=><Choice key={value} selected={company===value} onClick={()=>{setCompany(value);setViewer('');setWatching('together');setRent(false);setError('');}}>{({solo:'Just me',friend:'Friend',group:'Group'})[value]}</Choice>)}</div>
-          {!solo&&<><label className="fx-pick-select">{company==='friend'?'Choose a friend':'Choose a group'}<select value={viewer} onChange={e=>setViewer(e.target.value)}><option value="">Choose {company==='friend'?'a friend':'a group'}</option>{company==='friend'?friends.data?.map(p=><option key={p.id} value={p.id}>{p.firstName||p.username}</option>):groups.data?.map(g=><option key={g.id} value={g.id}>{g.name} · {g.members.length} people</option>)}</select></label>{(company==='friend'?friends.loading:groups.loading)&&<Loading layout="rows" count={2} label="Loading your people…"/>}{(company==='friend'?friends.error:groups.error)&&<ErrorState message={(company==='friend'?friends.error:groups.error)!} retry={company==='friend'?friends.retry:groups.retry}/>}</>}
+          {!solo && <>
+            <label className="fx-pick-select">{company === 'friend' ? 'Choose a friend' : 'Choose a group'}
+              <select value={viewer} onChange={e => setViewer(e.target.value)}>
+                <option value="">Choose {company === 'friend' ? 'a friend' : 'a group'}</option>
+                {directory.friends.map(p => <option key={p.id} value={p.id}>{p.firstName || p.username}</option>)}
+                {directory.groups.map(g => <option key={g.id} value={g.id}>{g.name} · {g.members.length} people</option>)}
+              </select>
+            </label>
+            {directory.loading && <Loading layout="rows" count={2} label="Loading your people…"/>}
+            {directory.error && <ErrorState message={directory.error} retry={directory.retry}/>}
+          </>}
           <div className="fx-pick-viewers">{people.map(p=><span key={p.id}><Avatar person={p}/><span>{p.id===user!.id?'You':p.firstName||p.username}</span></span>)}</div>
           <h4>How much time?</h4><div className="fx-pick-chips">{[90,120,180,null].map(n=><Choice key={n??'any'} selected={minutes===n} onClick={()=>setMinutes(n)}>{n===null?'Any length':n===90?'1½ hours':`${n/60} hours`}</Choice>)}</div>
           <h4>Where?</h4><div className="fx-pick-chips"><Choice selected={venue==='streaming'} onClick={()=>{setVenue('streaming');setRent(false);}} icon={<Home size={20} aria-hidden="true"/>}>At home</Choice><Choice selected={venue==='cinema'} onClick={()=>{setVenue('cinema');setWatching('together');setRent(false);}} icon={<FilmIcon size={20} aria-hidden="true"/>}>Cinema</Choice></div>
