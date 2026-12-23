@@ -2,7 +2,7 @@
 // reviews, search text, country detection and login have different privacy rules.
 export function reusableCataloguePath(path: string) {
   return !/[?&]userId=/i.test(path) && (
-    /^\/(movies|shows)\/(id\/\d+|\d+\/(credits|images|cinema-status|[A-Z]{2}\/watch\/providers|seasons\/\d+)|popular|now_playing)(\?|$)/.test(path)
+    /^\/(movies|shows)\/(id\/\d+|\d+\/(credits|images|videos|trailers|cinema-status|[A-Z]{2}\/watch\/providers|seasons\/\d+)|popular|now_playing)(\?|$)/.test(path)
     || /^\/people\/\d+(\/credits)?$/.test(path)
     || path === '/trending/show/week' || path === '/utils/watch-providers'
   );

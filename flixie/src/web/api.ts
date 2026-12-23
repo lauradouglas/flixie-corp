@@ -365,6 +365,13 @@ export class FlixieApi {
       kind,
     );
   }
+  async trailers(id: number, kind: MediaKind, signal: AbortSignal) {
+    // The show's /trailers endpoint also scans every season. Use the series
+    // catalogue to avoid fetching future seasons and revealing their storylines.
+    const path = kind === 'show' ? `/shows/${id}/videos` : `/movies/${id}/trailers`;
+    const result = await this.request(path, {public: true, signal});
+    return list(kind === 'show' ? object(result).trailers : result);
+  }
   async credits(id: number, kind: MediaKind, signal?: AbortSignal, preview = false) {
     const path = `/${kind === "movie" ? "movies" : "shows"}/${id}/credits`;
     const raw = await this.request(path + (preview && kind === 'show' ? '?preview=true' : ''), { public: true, signal });
@@ -578,10 +585,11 @@ export class FlixieApi {
     const raw = object(await this.request("/users/me/watch-soon"));
     return list(raw.items).map((row) => film(object(row).movie));
   }
-  async diary(owner: string, latest = false) {
+  async diary(owner: string, latest = false, signal?: AbortSignal) {
     return list(
       await this.request(
         `/users/${encodeURIComponent(owner)}/movie/watches${latest ? "?preview=latest" : ""}`,
+        {signal: signal && AbortSignal.any([signal, AbortSignal.timeout(15000)])},
       ),
     )
       .filter((v) => object(v).removed !== true && object(v).movie)
@@ -612,8 +620,10 @@ export class FlixieApi {
       ),
     ).map(activity);
   }
-  async plans() {
-    const raw = object(await this.request("/watch-plans"));
+  async plans(signal?: AbortSignal) {
+    const raw = object(await this.request("/watch-plans", {
+      signal: signal && AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    }));
     return list(raw.plans).map(plan);
   }
   async createWatchPlan(uid: string, ownerId: string, input: PlanCreateInput) {

@@ -30,6 +30,11 @@ if(!publicTitles[76331]?.seasons||!publicTitles[76331]?.options||!publicTitles[1
  publicTitles[76331]={title,credits,images,seasons,options:showOptions,fixtureProviders};
  publicTitles[157336].options=movieOptions;
 }
+if (!publicTitles[76331].trailers) {
+ const {FlixieApi}=await import('../src/web/api.ts');
+ const publicApi=new FlixieApi('https://flixie-api-fmcehvaecwdheccm.northeurope-01.azurewebsites.net',()=>null);
+ publicTitles[76331].trailers=await publicApi.trailers(76331,'show',AbortSignal.timeout(15000));
+}
 await mkdir(resolve('.impeccable/review/cinematic-movie'),{recursive:true});
 await writeFile(cache,JSON.stringify(publicTitles));
 const directory=resolve(tmpdir(),'flixie-cinematic-movie-20261213');
@@ -75,6 +80,8 @@ function requireFixtureOwner(uid,owner){if(uid!==me.externalId||owner!==me.id)th
 
 const apiData={
  terms:()=>({accepted:true}),watchlist:()=>localLibrary,watchlistDetails:()=>localLibrary,watchSoon:()=>movies.slice(0,2),diary:()=>diary,
+ watchedLibrary:()=>diary.map(entry=>({film:entry.movie,rating:entry.rating,date:entry.watchedAt,entries:[entry]})),
+ trailers:(id,kind)=>kind==='show'?actualTitles[id]?.trailers??[]:[],
  trendingMovies:()=>movies.slice(0,3),
  continued:()=>watchedEpisodes>=12?[]:shows.slice(0,1).map(f=>({showId:f.id,title:f.title,posterPath:f.posterPath,watched:watchedEpisodes,total:12,
    next:{id:101+watchedEpisodes,seasonNumber:1,episodeNumber:watchedEpisodes+1,airDate:'2025-01-01'}})),
@@ -102,7 +109,10 @@ const apiData={
  pickForUs:()=>({choices:movies.slice(0,3).map(film=>({film,reasons:['Fits your saved film taste','Available on a service in this fictional fixture'],offers:['Netflix · GB · Subscription']})),message:'',outcome:'complete',incomplete:false}),
 };
 window.responsiveFixture={missing:[],calls:[],mutations:0};
-const api=new Proxy({}, {get:(_,key)=>async(...args)=>{window.responsiveFixture.calls.push(String(key));if(apiData[key])return apiData[key](...args);window.responsiveFixture.missing.push(String(key));throw Error('Missing local fixture method: '+String(key));}});
+const api=new Proxy({}, {get:(_,key)=>async(...args)=>{window.responsiveFixture.calls.push(String(key));
+ if(params.has('slowTabs') && ['watchlistDetails','watchedLibrary','diary','friends','profileFriends','friendRequests','plans'].includes(key))
+   await new Promise(done=>setTimeout(done,800));
+ if(apiData[key])return apiData[key](...args);window.responsiveFixture.missing.push(String(key));throw Error('Missing local fixture method: '+String(key));}});
 window.responsiveSession={api,user:guest?null:me,identity:guest?null:{uid:me.externalId},loading:false,error:'',local:false,signIn:async()=>{},join:async()=>{},provider:async()=>{},signOut:async()=>{},reset:async()=>{},reloadProfile:async()=>{}};
 window.fetch=async(url,options={})=>{
  if(options.method&&!['GET','HEAD'].includes(options.method))throw Error('Account writes are disabled in this local fixture.');

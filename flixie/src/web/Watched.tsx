@@ -1,8 +1,8 @@
-import {useState} from 'react';
+import {useContext, useState} from 'react';
 import {History, MoreHorizontal, RefreshCw, Search, Star, X} from 'lucide-react';
 import {useSession} from './auth';
 import {Empty, ErrorState, Link, Loading, Poster, Sheet} from './components';
-import {useLoad} from './hooks';
+import {MemberCache, useMemberFeed} from './useMemberFeed';
 import {diaryDateKey, diaryDateLabel} from './diaryDates';
 import {ReviewReader} from './Diary';
 import type {DiaryEntry, MediaKind} from './models';
@@ -17,7 +17,9 @@ function Rating({value}: {value: number | null}) {
 
 export default function WatchedPage({actions, revision}: {actions: PageActions; revision: number}) {
   const {api, user} = useSession();
-  const result = useLoad(`watched:${user!.externalId}:${user!.id}:${revision}`, signal => api.watchedLibrary(user!.externalId, user!.id, signal));
+  const cache = useContext(MemberCache);
+  const result = useMemberFeed(cache?.watched, user!.id,
+    signal => api.watchedLibrary(user!.externalId, user!.id, signal), revision);
   const [query, setQuery] = useState(''), [kind, setKind] = useState<MediaKind>('movie'), [sort, setSort] = useState<WatchedSort>('dateDesc');
   const [menu, setMenu] = useState<WatchedTitle | null>(null), [history, setHistory] = useState<WatchedTitle | null>(null), [review, setReview] = useState<DiaryEntry | null>(null);
   const items = result.data ?? [], selected = selectWatched(items, query, kind, sort);
@@ -30,7 +32,7 @@ export default function WatchedPage({actions, revision}: {actions: PageActions; 
       <label className="fx-watched-search">Search watched titles<span><Search size={18} aria-hidden="true"/><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={`Search watched ${kind === 'movie' ? 'films' : 'shows'}`} aria-controls="watched-results"/>{query && <button type="button" aria-label="Clear watched search" onClick={() => setQuery('')}><X size={18}/></button>}</span></label>
       <div className="fx-watched-types" role="group" aria-label="Watched title type">{([['movie', 'Films'], ['show', 'Shows']] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={kind === value} onClick={() => setKind(value)}>{label}</button>)}</div>
       <label>Sort by<select value={sort} onChange={event => setSort(event.target.value as WatchedSort)}><option value="dateDesc">Newest first</option><option value="dateAsc">Oldest first</option><option value="titleAsc">Title A–Z</option><option value="titleDesc">Title Z–A</option></select></label>
-      <button type="button" className="fx-icon-button" aria-label="Refresh watch history" disabled={result.loading} onClick={result.retry}><RefreshCw size={20}/></button>
+      <button type="button" className="fx-icon-button" aria-label="Refresh watch history" disabled={result.loading || result.refreshing} onClick={result.retry}><RefreshCw size={20}/></button>
     </div>
     {result.loading ? <Loading layout="posterRows" label="Loading your watch history…"/> : result.error ? <ErrorState message={result.error} retry={result.retry}/> : <>
       <p className="fx-watched-count fx-muted" role="status" aria-live="polite">{selected.length} {kind === 'movie' ? selected.length === 1 ? 'film' : 'films' : selected.length === 1 ? 'show' : 'shows'} watched</p>

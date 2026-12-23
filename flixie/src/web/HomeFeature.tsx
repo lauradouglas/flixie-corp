@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookmarkCheck, BookmarkPlus, Check, Clock3, MapPin, TrendingUp, Tv } from 'lucide-react';
 import { useSession } from './auth';
 import { AvatarLink, FilmMeta, Link, Poster } from './components';
-import { HomeCache, useHomeFeed } from './useHomeFeed';
+import { MemberCache, useMemberFeed } from './useMemberFeed';
 import { imageUrl, object, type Film, type Plan } from './models';
 import type { PageActions } from './pages';
 import { titlePath } from './routing';
@@ -13,10 +13,10 @@ import './home-feature.css';
 // Compact charts, library entries and invitations can omit landscape art.
 function useFeaturedFilm(film: Film, index?: number) {
   const { api } = useSession();
-  const cache = useContext(HomeCache);
+  const cache = useContext(MemberCache);
   const slot = index === undefined ? cache?.ticket : cache?.artwork[index];
   const path = backdropPath(film);
-  const detail = useHomeFeed(path ? undefined : slot, `feature:${film.kind}:${film.id}:${path}`, async signal =>
+  const detail = useMemberFeed(path ? undefined : slot, `feature:${film.kind}:${film.id}:${path}`, async signal =>
     path ? null : api.title(film.id, film.kind, signal));
   return {film: detail.data?.id === film.id ? detail.data : film, loading: !path && detail.loading};
 }
@@ -102,7 +102,7 @@ function SpotlightArt({item, index, selected, visible, show}: {
 export function FilmSpotlight({films, actions, trending, canSave}: {
   films: Film[]; actions: PageActions; trending: boolean; canSave: boolean;
 }) {
-  const cache = useContext(HomeCache);
+  const cache = useContext(MemberCache);
   const restored = trending && films.some(item => item.id === cache?.selected?.id) ? cache?.selected : undefined;
   const [selection, select] = useState(restored?.id);
   const [shown, show] = useState(restored);

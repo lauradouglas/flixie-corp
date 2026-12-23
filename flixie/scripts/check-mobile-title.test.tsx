@@ -547,3 +547,83 @@ test('show photos wait for scrolling and a reviews jump reveals only its target'
     await t.close();
   }
 });
+
+test('guest movie trailers reuse title data, open on tap, switch videos and remove the player on close or navigation', async () => {
+  const t = await setup('movie', true);
+  const doc = t.dom.window.document;
+  const player = () => doc.querySelector<HTMLIFrameElement>('.fx-trailer-player iframe');
+  const second = 'aaaaaaa_b-1', first = 'BBBBBBBBB02';
+  let reads = 0;
+  Object.assign(t.api, {
+    title: async (id: number) => film({id, title:'The Odyssey', videos:id === 101 ? [
+      {key:'bad/path', name:'Wrong'},
+      {key:'PPPPPPPPPPP', movieId:102, name:'Wrong title'},
+      {key:'MMMMMMMMMMM', showId:101, name:'Wrong kind'},
+      {key:'SSSSSSSSSSS', videoTypeName:'Featurette'},
+      {key:'WWWWWWWWWWW', site:'Vimeo'},
+      {key:second, name:'Teaser Trailer', official:true, movieId:101},
+      {key:first, name:'Trailer', official:true, videoTypeName:'Trailer'},
+      {key:second, name:'Duplicate'},
+    ] : []}),
+    trailers: async () => { reads++; return []; },
+  });
+  try {
+    await t.render(101);
+    assert.equal(player(), null);
+    assert.equal(doc.querySelector('.fx-trailer-play')?.textContent, 'Watch trailer');
+    await t.click('.fx-trailer-play');
+    assert.equal(new URL(player()!.src).origin, 'https://www.youtube-nocookie.com');
+    assert.equal(new URL(player()!.src).pathname, '/embed/' + first);
+    const choices = doc.querySelector<HTMLSelectElement>('.fx-trailer-player select')!;
+    assert.equal(choices.options.length, 2);
+    const old = player();
+    await act(async () => { choices.value = second; choices.dispatchEvent(new t.dom.window.Event('change', {bubbles:true})); });
+    assert.equal(old!.isConnected, false);
+    assert.equal(new URL(player()!.src).pathname, '/embed/' + second);
+    assert.equal(doc.querySelector<HTMLAnchorElement>('.fx-trailer-player a')!.href, 'https://www.youtube.com/watch?v=' + second);
+    await t.click('.fx-trailer-player [aria-label=Close]');
+    assert.equal(player(), null);
+    await t.click('.fx-trailer-play');
+    await t.render(102);
+    assert.equal(player(), null);
+    assert.equal(doc.querySelector('.fx-trailer-play'), null);
+    assert.equal(reads, 0);
+    assert.deepEqual(t.opens, []);
+  } finally { await t.close(); }
+});
+
+test('show trailers use a public series read and a late response or outage never adds a trailer to a different show', async () => {
+  const t = await setup('show');
+  const doc = t.dom.window.document;
+  const requests: {path:string; auth:string | null}[] = [];
+  let finish!: (response: Response) => void;
+  const client = new FlixieApi('https://example.invalid', () => ({uid:'viewer', token:async () => 'private'}), async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    requests.push({path, auth:new Headers(init?.headers).get('Authorization')});
+    if (path === '/shows/101/videos') return new Promise<Response>(resolve => { finish = resolve; });
+    if (path === '/shows/102/videos') return Response.json({trailers:[{key:'j_ABCdeFG12', showId:102, name:'Official Trailer'}]});
+    if (path === '/movies/104/trailers') return Response.json([{key:'M1234567890', movieId:104}]);
+    return new Response(null, {status:503});
+  });
+  Object.assign(t.api, {
+    title: async (id: number, kind:'movie'|'show') => film({id,title:'Fictional ' + id}, kind),
+    trailers: client.trailers.bind(client),
+  });
+  try {
+    await t.render(101);
+    assert.equal(doc.querySelector('.fx-trailer-play'), null);
+    await t.render(102);
+    assert.equal(doc.querySelector('iframe'), null);
+    await t.click('.fx-trailer-play');
+    await act(async () => finish(Response.json({trailers:[{key:'L1234567890', showId:101}]})));
+    assert.match(doc.querySelector('iframe')!.src, /embed\/j_ABCdeFG12/);
+    assert.equal(doc.querySelector('.fx-trailer-player select'), null);
+    await t.render(103);
+    assert.equal(doc.querySelector('iframe,.fx-trailer-play'), null);
+    assert.equal(doc.querySelector('h1')!.textContent, 'Fictional 103');
+    await t.render(104, 'movie');
+    assert.ok(doc.querySelector('.fx-trailer-play'));
+    assert.deepEqual(requests.map(item => item.path), ['/shows/101/videos','/shows/102/videos','/shows/103/videos','/movies/104/trailers']);
+    assert.ok(requests.every(item => item.auth === null));
+  } finally { await t.close(); }
+});

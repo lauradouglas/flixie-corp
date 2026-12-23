@@ -5,6 +5,7 @@ import {
   object,
   person,
   text,
+  type MediaKind,
   type Person,
 } from "./models";
 import { preferredPersonPortrait } from "./personPortraits";
@@ -122,4 +123,30 @@ export function friendOpinions(value: unknown): FriendOpinions {
     watchedCount: friends.filter((row) => row.watched).length,
     recommendedCount: friends.filter((row) => row.recommends).length,
   };
+}
+
+export interface Trailer {
+  key: string;
+  name: string;
+  official: boolean;
+}
+
+export function titleTrailers(value: unknown, kind: MediaKind, id: number): Trailer[] {
+  const seen = new Set<string>();
+  const trailers: Trailer[] = [];
+  for (const item of list(value)) {
+    const row = object(item);
+    const key = text(row.key).trim();
+    if (!/^[\w-]{11}$/.test(key) || seen.has(key)) continue;
+    if (row.site != null && text(row.site).toLowerCase() !== 'youtube') continue;
+    if (row.videoTypeName != null && text(row.videoTypeName).toLowerCase() !== 'trailer') continue;
+    if (row.movieId != null && (kind !== 'movie' || number(row.movieId) !== id)) continue;
+    if (row.showId != null && (kind !== 'show' || number(row.showId) !== id)) continue;
+    seen.add(key);
+    trailers.push({key, name: text(row.name).trim() || 'Trailer', official: row.official === true});
+  }
+  // The catalogue can list a countdown or teaser before the main trailer.
+  const rank = (item: Trailer) => (item.official ? 3 : 0) +
+    (/^(official )?(series )?trailer$/i.test(item.name) ? 2 : /teaser|countdown/i.test(item.name) ? 0 : 1);
+  return trailers.sort((a, b) => rank(b) - rank(a));
 }

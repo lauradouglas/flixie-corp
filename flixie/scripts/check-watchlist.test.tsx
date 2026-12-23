@@ -547,3 +547,153 @@ test('a late removal from the previous account cannot change the new account’s
     assert.doesNotMatch(t.doc.body.textContent!, /Removed from your watchlist/);
   } finally { await t.close(); }
 });
+
+test('mobile tabs paint full results on return, then replace them without confusing Home previews or the next account', async () => {
+  const t = await setupConnectedWatchlist();
+  const next = deferred<void>();
+  let phase = 'initial';
+  const member = {id: 'maya', username: 'maya_film', firstName: 'Maya', avatar: {}, profileBadges: []};
+  const ticket = plan({id: 'plan', status: 'active', confirmed: true, selectedMovieId: 348,
+    films: [titles[0].raw], schedule: {at: '2099-12-23T00:00:00Z', dateOnly: true},
+    people: [{user: t.session.user, response: 'joined'}]});
+  const entry = diaryEntry({id: 'night', movie: titles[3].raw, watchedAt: '2026-11-21'});
+  const show = {film: titles[1], entries: [], rating: null, date: null};
+  const calls: string[] = [];
+  async function load<T>(key: string, items: T[]) {
+    calls.push(key);
+    if (phase === 'initial') return items;
+    if (phase === 'return') await next.promise;
+    if (phase === 'other') return new Promise<T[]>(() => {});
+    return [];
+  }
+  Object.assign(t.session.api, {
+    diary: (_id: string, preview: boolean) => preview ? [] : load('diary', [entry]),
+    friends: (_id: string, limit: number) => limit === 3 ? [] : load('activity', [
+      {id:'watched', person:member, kind:'movie', film:titles[2], rating:9, createdAt:'2026-11-21'},
+    ]),
+    profileFriends: () => load('people', [member]),
+    friendRequests: () => load('requests', [{id:'req', from:member, to:t.session.user, status:'PENDING'}]),
+    plans: () => load('plans', [ticket]),
+    watchedLibrary: () => load('history', [show]),
+    title: async () => titles[0],
+  });
+  const visit = async (tab: string) => {
+    await t.navigate('/app/' + tab);
+    assert.equal(t.doc.querySelector('main .fx-loading'), null, tab);
+  };
+  try {
+    await visit('diary');
+    await visit('friends');
+    await visit('plans');
+    await visit('watchlist');
+    await t.click('.fx-library-switch button:last-child');
+    await t.navigate('/app');
+    phase = 'return';
+    calls.length = 0;
+    await visit('diary');
+    assert.match(t.doc.querySelector('.fx-diary-entry')!.textContent!, /Obsession/);
+    await visit('friends');
+    assert.match(t.doc.querySelector('.fx-friends-feed')!.textContent!, /Spider-Man/);
+    assert.match(t.doc.querySelector('.fx-social')!.textContent!, /maya_film/);
+    assert.match(t.doc.querySelector('.fx-friend-requests')!.textContent!, /Incoming · 1/);
+    await visit('plans');
+    assert.match(t.doc.querySelector('.fx-plan-featured')!.textContent!, /Alien/);
+    await visit('watchlist');
+    await t.click('.fx-library-switch button:last-child');
+    assert.match(t.doc.querySelector('.fx-watched-list')!.textContent!, /The Odyssey/);
+    assert.deepEqual(calls.sort(), ['activity','diary','history','people','plans','requests']);
+    await act(async () => next.resolve());
+    assert.match(t.doc.querySelector('.fx-watched-page')!.textContent!, /No watch history yet/);
+    await visit('diary');
+    assert.match(t.doc.body.textContent!, /Your first film night/);
+    await visit('friends');
+    assert.match(t.doc.body.textContent!, /Find your film people/);
+    assert.doesNotMatch(t.doc.body.textContent!, /maya_film/);
+    await visit('plans');
+    assert.match(t.doc.body.textContent!, /Your next film night starts here/);
+    phase = 'initial';
+    await visit('friends');
+    phase = 'other';
+    t.session.user = {...t.session.user, id: 'other', externalId: 'other-uid'};
+    await t.render();
+    assert.doesNotMatch(t.doc.body.textContent!, /maya_film/);
+    assert.ok(t.doc.querySelector('.fx-friends-feed .fx-loading'));
+    assert.ok(t.doc.querySelector('.fx-social .fx-loading'));
+  } finally { await t.close(); }
+});
+
+test('Watchlist quietly rechecks older saves on return without undoing a removal made during the read', async context => {
+  let now = Date.now();
+  context.mock.method(Date, 'now', () => now);
+  const t = await setupConnectedWatchlist();
+  const older = deferred<Film[]>();
+  const newer = deferred<Film[]>();
+  let count = 0;
+  t.session.api.watchlistDetails = () => ++count === 1 ? older.promise : newer.promise;
+  const visit = async () => { await t.navigate('/app/diary'); await t.navigate('/app/watchlist'); };
+  try {
+    await visit();
+    assert.equal(count, 0);
+    now += 60_000;
+    await visit();
+    assert.equal(count, 1);
+    assert.equal(t.doc.querySelector('main .fx-loading'), null);
+    await t.click('[aria-label="Remove Alien from watchlist"]');
+    await act(async () => t.pending[0].succeed());
+    await act(async () => older.resolve(titles));
+    assert.equal(t.doc.querySelector('[aria-label="Remove Alien from watchlist"]'), null);
+    await visit();
+    assert.equal(t.doc.querySelector('main .fx-loading'), null);
+    assert.equal(t.doc.querySelector('[aria-label="Remove Alien from watchlist"]'), null);
+    await act(async () => newer.resolve([titles[1]]));
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 1);
+    assert.match(t.doc.querySelector('#watchlist-results')!.textContent!, /The Odyssey/);
+  } finally { await t.close(); }
+});
+
+test('a plan link waits for the latest invitation while the cached ticket stays visible', async () => {
+  const t = await setupConnectedWatchlist();
+  const invitation = (film:Film) => plan({id:'invite', status:'active', confirmed:true,
+    selectedMovieId:film.id, films:[film.raw], schedule:{at:'2099-12-23T00:00:00Z', dateOnly:true},
+    people:[{user:t.session.user, response:'joined'}]});
+  const fresh = deferred<ReturnType<typeof invitation>[]>();
+  let reads = 0, lookups = 0;
+  Object.assign(t.session.api, {
+    title: async (id:number) => titles.find(item => item.id === id),
+    plans: async () => ++reads === 1 ? [invitation(titles[0])] : fresh.promise,
+    watchPlan: async () => { lookups++; return invitation(titles[2]); },
+  });
+  t.dom.window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open',''); };
+  t.dom.window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+  try {
+    await t.navigate('/app');
+    await act(async () => {
+      t.dom.window.history.pushState({}, '', '/app/plans?plan=invite');
+      t.dom.window.dispatchEvent(new t.dom.window.PopStateEvent('popstate'));
+    });
+    assert.match(t.doc.querySelector('.fx-plan-featured')!.textContent!, /Alien/);
+    assert.equal(t.doc.querySelector('dialog,main .fx-loading'), null);
+    await act(async () => fresh.resolve([invitation(titles[1])]));
+    assert.match(t.doc.querySelector('dialog .fx-plan-hero')!.textContent!, /The Odyssey/);
+    assert.equal(lookups, 0);
+  } finally { await t.close(); }
+});
+
+test('Diary retains data through a temporary failure and drops it on access loss', async () => {
+  const t = await setupConnectedWatchlist();
+  try {
+    Object.assign(t.session.api, {diary:async () => [diaryEntry({id:'private',movie:titles[0].raw,watchedAt:'2026-11-21'})]});
+    await t.navigate('/app/diary');
+    const revisit = async () => { await t.navigate('/app/watchlist'); await t.navigate('/app/diary'); };
+    t.session.api.diary = async () => { throw Error('Offline'); };
+    await revisit();
+    assert.match(t.doc.querySelector('.fx-diary-entry')!.textContent!, /Alien/);
+    t.session.api.diary = async () => { throw new runtime.ApiError('Not available', 403); };
+    await revisit();
+    assert.equal(t.doc.querySelector('.fx-diary-entry'), null);
+    assert.ok(t.doc.querySelector('main [role=alert]'));
+    t.session.api.diary = () => new Promise(() => {});
+    await revisit();
+    assert.ok(t.doc.querySelector('main .fx-loading-diary'));
+  } finally { await t.close(); }
+});
