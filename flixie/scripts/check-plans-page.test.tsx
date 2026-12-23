@@ -149,3 +149,28 @@ test('Home features the nearest accepted date even with replies pending, excludi
   assert.equal(homePlan([waiting], 'maya', now),undefined);
   assert.equal(homePlan([past,pending,cancelled,overdue,{...waiting,changesProposed:true}],viewer,now),undefined);
 });
+
+test('scoped plans read Past and Cancelled only on selection and retry an older page without losing the first', async () => {
+  const reads:string[]=[];
+  let fail=true;
+  const t=await setup([], {plans: async (_signal:AbortSignal,scope:string,cursor?:string) => {
+    reads.push(scope+(cursor ?? ''));
+    if(scope==='active') return {items:[next],nextCursor:null};
+    if(scope==='cancelled') return {items:[cancelled],nextCursor:null};
+    if(!cursor) return {items:[past],nextCursor:'-older'};
+    if(fail) { fail=false; throw Error('offline'); }
+    return {items:[past,fixture('Older Arrival', {people:[{response:'joined',logged:true,user:{id:viewer}}]})],nextCursor:null};
+  }});
+  try {
+    assert.deepEqual(reads,['active']);
+    await t.click('Past');
+    assert.deepEqual(t.titles(),[past.id]);
+    await t.click('Load more plans');
+    assert.deepEqual(t.titles(),[past.id]);
+    await t.click('Retry loading more');
+    assert.deepEqual(t.titles(),[past.id,'Older Arrival']);
+    await t.click('Cancelled');
+    assert.deepEqual(t.titles(),[cancelled.id]);
+    assert.deepEqual(reads,['active','past','past-older','past-older','cancelled']);
+  } finally { await t.close(); }
+});

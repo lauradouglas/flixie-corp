@@ -21,7 +21,7 @@ export function activeNavigation(route:WebRoute,ownerId:string) {
   if(['title','person','search'].includes(route.page)) return 'home';
   return appNavigation.find(item=>item.page===route.page)?.page??null;
 }
-export default function MobileNavigation({active}:{active:ReturnType<typeof activeNavigation>}) {
+export default function MobileNavigation({active, backToWatchlist}:{active:ReturnType<typeof activeNavigation>; backToWatchlist?: () => void}) {
   const ref=useRef<HTMLElement>(null);
   useLayoutEffect(()=>{
     const nav=ref.current,root=nav?.closest<HTMLElement>('.flixie-web');
@@ -35,7 +35,7 @@ export default function MobileNavigation({active}:{active:ReturnType<typeof acti
     return()=>{observer.disconnect();root.style.removeProperty('--fx-bottom-nav-height');delete root.dataset.mobileNav;};
   },[]);
   return <nav ref={ref} className="fx-mobile-nav" aria-label="Main navigation">
-    {appNavigation.filter(item=>item.page!=='profile').map(({page,href,Icon,label,mobileLabel})=><Link key={page} to={href} className="fx-mobile-tab" aria-label={label} aria-current={active===page?'page':undefined} onNavigate={()=>requestAnimationFrame(()=>document.getElementById('web-main')?.focus({preventScroll:true}))}>
+    {appNavigation.filter(item=>item.page!=='profile').map(({page,href,Icon,label,mobileLabel})=><Link key={page} to={href} onFollow={page === 'watchlist' ? backToWatchlist : undefined} className="fx-mobile-tab" aria-label={label} aria-current={active===page?'page':undefined} onNavigate={()=>requestAnimationFrame(()=>document.getElementById('web-main')?.focus({preventScroll:true}))}>
       <Icon size={21} aria-hidden="true"/><span>{mobileLabel}</span>
     </Link>)}
   </nav>;

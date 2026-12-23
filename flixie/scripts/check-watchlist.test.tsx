@@ -88,7 +88,7 @@ test('hidden Watched history defers multiple updates until the viewer returns', 
   let reads = 0;
   Object.assign(globalThis, {history:t.dom.window.history, PopStateEvent:t.dom.window.PopStateEvent});
   t.dom.window.scrollTo = () => {};
-  Object.assign(t.api, {watchedLibrary: async () => { reads++; return []; }});
+  Object.assign(t.api, {watchedLibrary: async () => { reads++; return {items: [], total: 0, nextCursor: null, paged: true}; }});
   try {
     await t.click('.fx-library-switch button:last-child');
     assert.equal(reads, 1);
@@ -140,7 +140,7 @@ test('switching accounts resets private search and filter choices',async()=>{
 });
 
 async function setupConnectedWatchlist(path = '/app/watchlist', failDetails = false) {
-  const dom = new JSDOM('<!doctype html><div id="root"></div>', {url: 'https://www.flixie.co.uk' + path});
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', {url: 'https://www.flixie.co.uk' + path, pretendToBeVisual: true});
   dom.window.scrollTo = () => {};
   Object.assign(globalThis, {
     history: dom.window.history, PopStateEvent: dom.window.PopStateEvent,
@@ -214,6 +214,122 @@ test('Home and Watchlist share one detailed read across navigation, preserving w
     await act(async () => t.doc.querySelector<HTMLAnchorElement>('.fx-main-links a[href="/app"]')!.click());
     assert.equal(t.doc.querySelector('.fx-home-watchlist-preview .fx-film-title')?.textContent, 'Spider-Man');
     assert.deepEqual(t.reads, {library: 0, details: 1, terms: 1});
+  } finally { await t.close(); }
+});
+
+async function setupWatchlistReturn() {
+  const t = await setupConnectedWatchlist();
+  const w = t.dom.window;
+  w.HTMLElement.prototype.scrollTo = () => {};
+  w.scrollTo = (options?: ScrollToOptions | number, y?: number) => {
+    Object.assign(w, {scrollY: typeof options === 'number' ? y ?? 0 : options?.top ?? 0});
+  };
+  Object.assign(t.session.api, {
+    title: async (id: number, kind: Film['kind']) => film({id, title: kind === 'movie' ? 'Alien' : 'The Alien show'}, kind),
+    credits: async () => ({cast: [], directors: []}), movieRating: async () => null, showRating: async () => ({rating: null}),
+    savedProviders: async () => [], favouriteRanking: async () => [], titleReviews: async () => [], images: async () => [], trailers: async () => [],
+    titleFriends: async () => ({friends: [], average: null, watchedCount: 0, recommendedCount: 0, ratedCount: 0}),
+    options: async () => ({stream: [], rent: [], buy: []}), cinemaStatus: async () => null, seasons: async () => [],
+  });
+  const link = (selector: string) => {
+    const node = t.doc.querySelector<HTMLAnchorElement>(selector);
+    assert.ok(node, 'Missing link ' + selector);
+    return node;
+  };
+  async function back(selector?: string) {
+    await act(async () => {
+      const popped = new Promise<void>(resolve => w.addEventListener('popstate', () => resolve(), {once: true}));
+      if (selector) link(selector).click();
+      else w.history.back();
+      await popped;
+    });
+    await new Promise<void>(resolve => w.requestAnimationFrame(() => resolve()));
+  }
+  return {...t, w, link, back};
+}
+
+test('Back restores the clicked movie after reflow, with search, sort, filters and keyboard focus intact', async () => {
+  const t = await setupWatchlistReturn();
+  try {
+    const selector = '#watchlist-results .fx-film-title[href="/movies/348"]';
+    await t.set('Search your watchlist', 'Alien');
+    await t.set('Sort by', 'titleDesc');
+    await t.click('.fx-watchlist-filter-toggle');
+    await t.set('Genre', 'Horror');
+    t.w.history.replaceState({unrelated: 'keep'}, '');
+    let contentTop = 3520;
+    t.w.HTMLAnchorElement.prototype.getBoundingClientRect = function () {
+      return new t.w.DOMRect(20, contentTop - t.w.scrollY, 140, 40);
+    };
+    t.w.scrollTo({top: 3200});
+    await act(async () => { t.link(selector).focus(); t.link(selector).click(); });
+    assert.equal(t.w.location.pathname, '/movies/348');
+    assert.equal(t.w.scrollY, 0);
+    assert.equal(t.link('.fx-title-home').getAttribute('aria-label'), 'Back to Watchlist');
+    contentTop += 130;
+    await t.back();
+    assert.equal(t.w.location.pathname, '/app/watchlist');
+    assert.equal(t.w.scrollY, 3330);
+    assert.equal(t.doc.activeElement, t.link(selector));
+    assert.equal(t.doc.querySelector<HTMLInputElement>('.fx-watchlist-search input')!.value, 'Alien');
+    assert.equal(t.doc.querySelector('.fx-watchlist-filter-toggle')!.getAttribute('aria-expanded'), 'true');
+    assert.deepEqual([...t.doc.querySelectorAll<HTMLSelectElement>('.fx-watchlist-page select')].slice(0, 3).map(el => el.value), ['all', 'titleDesc', 'Horror']);
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 1);
+    assert.equal(t.w.history.state.unrelated, 'keep');
+    assert.doesNotMatch(JSON.stringify(t.w.history.state), /Alien|Horror/);
+    assert.equal(t.reads.details, 1);
+    t.w.scrollTo({top: 400});
+    await t.set('Search your watchlist', '');
+    assert.equal(t.w.scrollY, 400, 'later interactions must not jump back to the saved spot');
+  } finally { await t.close(); }
+});
+
+test('the title arrow falls back to the old scroll offset when the movie was removed, even with a matching TV ID', async () => {
+  const t = await setupWatchlistReturn();
+  try {
+    t.w.scrollTo({top: 1900});
+    await act(async () => t.link('#watchlist-results .fx-poster-button[href="/movies/348"]').click());
+    await t.click('.fx-title-watchlist');
+    await act(async () => t.pending[0].succeed());
+    await t.back('.fx-title-home');
+    assert.equal(t.w.scrollY, 1900);
+    assert.equal(t.doc.querySelector('#watchlist-results a[href="/movies/348"]'), null);
+    assert.ok(t.doc.querySelector('#watchlist-results a[href="/shows/348"]'));
+  } finally { await t.close(); }
+});
+
+test('returning from a show centres the poster after rotation, and a new Watchlist visit starts fresh', async () => {
+  const t = await setupWatchlistReturn();
+  try {
+    await t.set('Type', 'show');
+    t.w.scrollTo({top: 2300});
+    t.w.HTMLAnchorElement.prototype.getBoundingClientRect = function () {
+      return new t.w.DOMRect(0, (this.pathname === '/shows/348' ? 2600 : 500) - t.w.scrollY, 120, 180);
+    };
+    await act(async () => t.link('#watchlist-results .fx-poster-button[href="/shows/348"]').click());
+    Object.assign(t.w, {innerWidth: 844, innerHeight: 390});
+    await t.back('.fx-main-links a[href="/app/watchlist"]');
+    assert.equal(t.w.scrollY, 2495);
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 2);
+    await t.navigate('/app');
+    await t.navigate('/app/watchlist');
+    assert.equal(t.w.scrollY, 0);
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length, 6);
+  } finally { await t.close(); }
+});
+
+test('a different account cannot restore the previous member’s Watchlist search or position', async () => {
+  const t = await setupWatchlistReturn();
+  try {
+    await t.set('Search your watchlist', 'Alien');
+    t.w.scrollTo({top: 780});
+    await act(async () => t.link('#watchlist-results .fx-poster-button[href="/movies/348"]').click());
+    t.session.user = {...t.session.user, id: 'second-owner', externalId: 'second-uid'};
+    await t.render();
+    assert.equal(t.link('.fx-title-home').getAttribute('aria-label'), 'Home');
+    await t.back();
+    assert.equal(t.doc.querySelector<HTMLInputElement>('.fx-watchlist-search input')!.value, '');
+    assert.equal(t.w.scrollY, 0);
   } finally { await t.close(); }
 });
 
@@ -557,7 +673,7 @@ test('mobile tabs paint full results on return, then replace them without confus
     films: [titles[0].raw], schedule: {at: '2099-12-23T00:00:00Z', dateOnly: true},
     people: [{user: t.session.user, response: 'joined'}]});
   const entry = diaryEntry({id: 'night', movie: titles[3].raw, watchedAt: '2026-11-21'});
-  const show = {film: titles[1], entries: [], rating: null, date: null};
+  const show = {film: titles[1], watchCount: 1, reviewed: false, rating: null, date: null};
   const calls: string[] = [];
   async function load<T>(key: string, items: T[]) {
     calls.push(key);
@@ -574,7 +690,10 @@ test('mobile tabs paint full results on return, then replace them without confus
     profileFriends: () => load('people', [member]),
     friendRequests: () => load('requests', [{id:'req', from:member, to:t.session.user, status:'PENDING'}]),
     plans: () => load('plans', [ticket]),
-    watchedLibrary: () => load('history', [show]),
+    watchedLibrary: async () => {
+      const items = await load('history', [show]);
+      return {items, total: items.length, nextCursor: null, paged: true};
+    },
     title: async () => titles[0],
   });
   const visit = async (tab: string) => {

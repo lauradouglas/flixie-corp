@@ -58,7 +58,7 @@ const populated=params.has('populated');
 const actualTitles=${JSON.stringify(publicTitles)};
 const me=account({id:'fictional-alex',externalId:'fictional-alex-uid',username:'fictional_alex',firstName:long?'Alexandra-Catherine':'Alex',completedSetup:true,country:{abbreviation:'GB'},profileBadges:['OG_USER','FRAME:OG_USER']},'fictional-alex-uid');
 const people=[{id:'fictional-maya',username:long?'maya_loves_long_films':'maya_cinema',firstName:'Maya',avatar:{},profileBadges:['VERIFIED','FRAME:VERIFIED']},{id:'fictional-robin',username:'robin_film_club',firstName:'Robin',avatar:{},profileBadges:['OG_USER','FRAME:OG_USER']}];
-const movies=catalogue.titles.filter(f=>f.kind==='movie').slice(0,18).map(f=>film(f));
+const movies=catalogue.titles.filter(f=>f.kind==='movie').slice(0,params.has('longWatchlist')?180:18).map(f=>film(f));
 const shows=catalogue.titles.filter(f=>f.kind==='show').map(f=>film(f,'show'));
 const titles=[...movies,...shows];
 const title=(id,kind='movie')=>{const result=actualTitles[id]?.title;if(result&&result.kind===kind){return params.has('noart')?{...result,raw:{...result.raw,backdropPath:'',backdropUrl:'',backdrop_path:''}}:long?{...result,title:result.title+' and a very long unexpected journey across the multiverse',overview:result.overview+' '+result.overview}:result;}return titles.find(f=>f.id===id&&f.kind===kind)??film({...catalogue.titles.find(f=>f.id===id),id,title:kind==='show'?'The Newsroom':'The Lord of the Rings: The Return of the King',genres:['Drama','Science Fiction']},kind)};
@@ -80,7 +80,8 @@ function requireFixtureOwner(uid,owner){if(uid!==me.externalId||owner!==me.id)th
 
 const apiData={
  terms:()=>({accepted:true}),watchlist:()=>localLibrary,watchlistDetails:()=>localLibrary,watchSoon:()=>movies.slice(0,2),diary:()=>diary,
- watchedLibrary:()=>diary.map(entry=>({film:entry.movie,rating:entry.rating,date:entry.watchedAt,entries:[entry]})),
+ watchedLibrary:(_uid,_owner,{kind})=>({items:kind==='show'?[]:diary.map(entry=>({film:entry.movie,rating:entry.rating,date:entry.watchedAt,watchCount:1,reviewed:!!entry.review})),total:kind==='show'?0:diary.length,nextCursor:null,paged:false}),
+ movieWatchHistory:(_uid,_owner,id)=>diary.filter(entry=>entry.movie.id===id),
  trailers:(id,kind)=>kind==='show'?actualTitles[id]?.trailers??[]:[],
  trendingMovies:()=>movies.slice(0,3),
  continued:()=>watchedEpisodes>=12?[]:shows.slice(0,1).map(f=>({showId:f.id,title:f.title,posterPath:f.posterPath,watched:watchedEpisodes,total:12,

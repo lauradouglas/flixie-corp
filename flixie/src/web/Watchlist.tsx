@@ -8,6 +8,7 @@ import {defaultWatchlistFilters, selectWatchlist, watchlistFilterCount, watchlis
 import './watchlist.css';
 import WatchedPage from './Watched';
 import {navigate} from './routing';
+import {useWatchlistPosition} from './watchlistPosition';
 
 interface Props {
   library: WatchlistLibrary;
@@ -22,15 +23,22 @@ export default function WatchlistPage(props: Props) {
 }
 function WatchlistContent(props: Props) {
   const [watched, setWatched] = useState(props.showWatched ?? new URLSearchParams(window.location.search).get('view') === 'watched');
+  // A direct Watched link does not need the saved grid or its filter data.
+  // Once visited, keep each tab mounted to preserve its filters and position.
+  const [savedMounted, setSavedMounted] = useState(!watched);
   const [historyMounted, setHistoryMounted] = useState(watched);
   // Keep the user's filters mounted, but defer any invalidation until they return.
   const historyRevision = props.historyRevision ?? props.revision ?? 0;
   const [lastVisible, setLastVisible] = useState(historyRevision);
-  useEffect(() => { if (watched) setLastVisible(historyRevision); }, [watched, historyRevision]);
+  useEffect(() => {
+    if (watched) {
+      setHistoryMounted(true);
+      setLastVisible(historyRevision);
+    } else setSavedMounted(true);
+  }, [watched, historyRevision]);
   useEffect(() => {if (props.showWatched !== undefined) setWatched(props.showWatched);}, [props.showWatched]);
   function changeView(value: boolean) {
     setWatched(value);
-    if (value) setHistoryMounted(true);
     const url = new URL(window.location.href);
     if (value) url.searchParams.set('view', 'watched'); else url.searchParams.delete('view');
     navigate(url.pathname + url.search, true);
@@ -43,17 +51,17 @@ function WatchlistContent(props: Props) {
         <Shuffle size={17} aria-hidden="true"/>Pick for us tonight
       </button>}
     </div>
-    <div className="fx-library-view" hidden={watched}><SavedWatchlist {...props}/></div>
+    {(savedMounted || !watched) && <div className="fx-library-view" hidden={watched}><SavedWatchlist {...props}/></div>}
     {(historyMounted || watched) && <div className="fx-library-view" hidden={!watched}><WatchedPage actions={props.actions} revision={watched ? historyRevision : lastVisible}/></div>}
   </section>;
 }
 function SavedWatchlist({library, actions, revision = 0}: Props) {
   const {user} = useSession();
-  const [filters, setFilters] = useState<WatchlistFilters>(defaultWatchlistFilters);
-  const [expanded, setExpanded] = useState(false);
   const filterId = useId();
   const details = useWatchlistItems(library, user, revision);
   const {items, ready} = details;
+  const {filters, setFilters, expanded, setExpanded, results, openTitle} =
+    useWatchlistPosition(library.loading || details.loading || !!library.error);
   const selected = selectWatchlist(items, filters), options = watchlistOptions(items);
   const count = watchlistFilterCount(filters);
   const hasFilters = count > 0 || Boolean(filters.query) || filters.media !== 'all' || filters.sort !== 'recent';
@@ -89,8 +97,8 @@ function SavedWatchlist({library, actions, revision = 0}: Props) {
         <p role="status" aria-live="polite" aria-atomic="true">{selected.length} of {items.length} {items.length === 1 ? 'title' : 'titles'}</p>
         {hasFilters && <button type="button" className="fx-text-button" onClick={clear}><X size={16} aria-hidden="true"/>Clear search &amp; filters</button>}
       </div>
-      <div id="watchlist-results">
-        {count > 0 && !ready && details.loading ? <Loading layout="collection" label="Applying your watchlist filters…"/> : selected.length ? <div className="fx-collection">{selected.map(item => <FilmCard key={`${item.kind}:${item.id}`} film={item} saved onSave={actions.save} busy={actions.busyIds.has(`${item.kind}:${item.id}`)}/>)}</div> :
+      <div id="watchlist-results" ref={results}>
+        {count > 0 && !ready && details.loading ? <Loading layout="collection" label="Applying your watchlist filters…"/> : selected.length ? <div className="fx-collection">{selected.map(item => <FilmCard key={`${item.kind}:${item.id}`} film={item} saved onOpen={openTitle} onSave={actions.save} busy={actions.busyIds.has(`${item.kind}:${item.id}`)}/>)}</div> :
           <Empty title="No matching titles">Try another search or filter, or <button type="button" className="fx-text-button" onClick={clear}>clear search &amp; filters</button>.</Empty>}
       </div>
     </> : <Empty title="Keep your next watch close">Search for a film above, then save it here for another night.</Empty>}

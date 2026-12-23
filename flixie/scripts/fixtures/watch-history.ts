@@ -17,3 +17,26 @@ export function historyFixture(owner = 'fixture-casey') {
   const profile = {id: owner, username: 'fictional_casey', firstName: 'Casey', avatar: {}, profileBadges: ['OG_USER', 'FRAME:OG_USER'], relationship: 'self', detailsVisible: true, activityVisible: true, sharing: false, bio: 'Fictional local preview account.', stats: {films: movies.length, shows: shows.length, watchlist: 2, ratings: 3, reviews: 1}, favouriteMovies: [alien], favouriteShows: [show], favouritePeople: [], genres: []};
   return {movies, shows, watches, library, profile};
 }
+
+// Wire responses for the isolated website preview and integration checks.
+export function historyResponse(data: ReturnType<typeof historyFixture>, url: URL, size = 40) {
+  const detail = url.pathname.match(/\/movie\/(\d+)\/watches$/);
+  if (detail) return data.watches.filter(watch => watch.movieId === Number(detail[1]));
+  const params = url.searchParams;
+  if (!url.pathname.match(/\/(movies|shows)\/watched$/) || params.get('page') !== 'true') {
+    throw new Error('Unexpected watch history read');
+  }
+  const shows = url.pathname.endsWith('/shows/watched');
+  const rows = shows ? data.shows : data.movies.map((row, index) => ({
+    ...row, watchCount: [2, 1, 1, 0][index], reviewed: index === 0,
+  }));
+  const term = params.get('q')?.toLowerCase() ?? '';
+  const title = (row: typeof rows[number]) => 'movie' in row ? row.movie.title : row.show.title;
+  const matches = rows.filter(row => title(row).toLowerCase().includes(term));
+  const sort = params.get('sort');
+  if (sort?.startsWith('title')) matches.sort((a,b) => title(a).localeCompare(title(b)));
+  if (sort === 'titleDesc' || sort === 'dateAsc') matches.reverse();
+  const offset = Number(params.get('cursor'));
+  return {total: rows.length, items: matches.slice(offset, offset + size),
+    nextCursor: offset + size < matches.length ? String(offset + size) : null};
+}

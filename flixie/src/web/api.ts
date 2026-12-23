@@ -1,6 +1,6 @@
 import { freshness, PublicReads, reusableCataloguePath } from './publicReads';
 import { catalogueSearchPage, type SearchScope } from './catalogueSearch';
-import {watchedLibrary} from './watchedLibrary';
+import type { WatchedFilters } from './watchedLibrary';
 import { validPersonId } from './personDetails';
 import { connectionState, friendRequests, inboxPage, peopleSearch } from './social';
 import {discoveryFilms, discoveryCountry, discoveryYear, validDiscoveryCountry} from './publicDiscovery';
@@ -25,6 +25,7 @@ import {
   plan,
   person,
   type Person,
+  type Plan,
   review,
   text,
   watchlist,
@@ -33,6 +34,17 @@ import {
   type MediaKind,
   type JsonObject,
 } from "./models";
+// Cache only parsing code, never a member's data. Retry a failed chunk fetch.
+let historyModule: Promise<typeof import('./watchedLibrary')> | undefined;
+function loadWatchedLibrary() {
+  return historyModule ??= import('./watchedLibrary').catch(error => {
+    historyModule = undefined;
+    throw error;
+  });
+}
+
+export type PlanPage = {items: Plan[]; nextCursor: string | null};
+type PlanScope = 'upcoming' | 'active' | 'past' | 'cancelled';
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -595,16 +607,29 @@ export class FlixieApi {
       .filter((v) => object(v).removed !== true && object(v).movie)
       .map(diaryEntry);
   }
-  async watchedLibrary(uid: string, owner: string, signal?: AbortSignal) {
+  async watchedLibrary(uid: string, owner: string, filters: WatchedFilters, signal: AbortSignal, cursor?: string) {
     this.assertIdentity(uid);
-    const prefix = `/users/${encodeURIComponent(owner)}`;
-    const [movies, shows, watches] = await Promise.all([
-      this.request(`${prefix}/movies/watched`, {signal}),
-      this.request(`${prefix}/shows/watched`, {signal}),
-      this.request(`${prefix}/movie/watches`, {signal}),
+    const resource = filters.kind === 'movie' ? 'movies' : 'shows';
+    const params = new URLSearchParams({page: 'true', limit: '40', sort: filters.sort});
+    if (filters.query.trim()) params.set('q', filters.query.trim());
+    if (cursor) params.set('cursor', cursor);
+    // Parse history only for members opening Watched. The module and data
+    // can load concurrently without delaying the first request.
+    const [data, {watchedPage}] = await Promise.all([
+      this.request(`/users/${encodeURIComponent(owner)}/${resource}/watched?${params}`, {signal}),
+      loadWatchedLibrary(),
     ]);
     this.assertIdentity(uid);
-    return watchedLibrary(movies, shows, watches, owner);
+    return watchedPage(data, owner, filters.kind, cursor);
+  }
+  async movieWatchHistory(uid: string, owner: string, movieId: number, signal: AbortSignal) {
+    this.assertIdentity(uid);
+    const [data, {filmHistory}] = await Promise.all([
+      this.request(`/users/${encodeURIComponent(owner)}/movie/${movieId}/watches`, {signal}),
+      loadWatchedLibrary(),
+    ]);
+    this.assertIdentity(uid);
+    return filmHistory(data, owner, movieId);
   }
   async continued(owner: string, signal?: AbortSignal) {
     return list(
@@ -620,11 +645,41 @@ export class FlixieApi {
       ),
     ).map(activity);
   }
-  async plans(signal?: AbortSignal) {
-    const raw = object(await this.request("/watch-plans", {
-      signal: signal && AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-    }));
-    return list(raw.plans).map(plan);
+  plans(signal?: AbortSignal, scope?: 'upcoming'): Promise<Plan[]>;
+  plans(signal: AbortSignal, scope: Exclude<PlanScope, 'upcoming'>, cursor?: string): Promise<PlanPage | Plan[]>;
+  async plans(signal?: AbortSignal, scope?: PlanScope, cursor?: string): Promise<PlanPage | Plan[]> {
+    const uid = this.identity()?.uid;
+    if (!uid) throw new SessionChanged();
+    const params = new URLSearchParams();
+    if (scope) params.set('scope', scope);
+    if (scope === 'upcoming') {
+      const now = new Date();
+      params.set('today', [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-'));
+    }
+    const items = new Map<string, Plan>();
+    const seen = new Set<string>();
+    // Active plans are ranked together. Only read older plans on demand.
+    // Older servers ignore scope, so exhaust their cursors before local filtering.
+    do {
+      this.assertIdentity(uid);
+      if (cursor) { params.set('cursor',cursor); seen.add(cursor); }
+      const raw = object(await this.request('/watch-plans' + (params.size ? '?' + params : ''), {
+        signal: signal && AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      }));
+      this.assertIdentity(uid);
+      if (!Array.isArray(raw.plans) || (raw.scope != null && raw.scope !== scope) ||
+        (raw.nextCursor != null && !text(raw.nextCursor))) throw Error('Invalid Watch Plan page.');
+      for (const row of raw.plans) {
+        const value = plan(row);
+        items.set(value.id, value);
+      }
+      cursor = text(raw.nextCursor) || undefined;
+      if (cursor && seen.has(cursor)) throw Error('Could not load the next Watch Plan page.');
+      if (scope && scope !== 'upcoming' && raw.scope === scope && (scope !== 'active' || !cursor)) {
+        return {items: [...items.values()], nextCursor: cursor ?? null};
+      }
+    } while (cursor);
+    return [...items.values()];
   }
   async createWatchPlan(uid: string, ownerId: string, input: PlanCreateInput) {
     this.assertIdentity(uid);

@@ -226,7 +226,7 @@ export function HomePage({
   const diary = useMemberFeed(cache?.diary, user.id, signal => api.diary(user.id, true, signal));
   const shows = useMemberFeed(cache?.shows, user.id, signal => api.continued(user.id, signal));
   const friends = useMemberFeed(cache?.friends, user.id, signal => api.friends(user.id, 3, signal));
-  const planFeed = useMemberFeed(cache?.plans, user.id, signal => api.plans(signal), revision);
+  const planFeed = useMemberFeed(cache?.plans, user.id, signal => api.plans(signal, 'upcoming'), revision);
   // Keep the selected chart entry stable across library refreshes.
   const trending = useMemberFeed(cache?.trending, `${user.id}:${user.country}`, signal => api.trendingMovies(signal));
   const savedTitles = details.items;
@@ -501,12 +501,14 @@ export function TitlePage({
   id,
   kind,
   watchlist,
+  backToWatchlist,
   actions,
   revision,
 }: {
   id: number;
   kind: "movie" | "show";
   watchlist?: Pick<Resource<Film[]>, 'loading' | 'error' | 'retry'>;
+  backToWatchlist?: () => void;
   actions: PageActions;
   revision: number;
 }) {
@@ -616,7 +618,10 @@ export function TitlePage({
       {result.error && <ErrorState message="The latest title details could not be loaded. Showing saved public details." retry={result.retry}/>}
       <div className="fx-title-view fx-cinematic-title">
       <div className="fx-breadcrumb">
-        <Link to={user ? "/app" : "/"} className="fx-title-home" aria-label="Home"><ChevronLeft size={22} aria-hidden="true"/><span>Home</span></Link>
+        <Link to={backToWatchlist ? "/app/watchlist" : user ? "/app" : "/"}
+          className="fx-title-home" aria-label={backToWatchlist ? "Back to Watchlist" : "Home"} onFollow={backToWatchlist}>
+          <ChevronLeft size={22} aria-hidden="true"/><span>{backToWatchlist ? "Watchlist" : "Home"}</span>
+        </Link>
         <ArrowRight size={13} />
         <span>{f.title}</span>
         {result.data && <TitleTrailer key={`${kind}:${id}`} film={result.data}/>}

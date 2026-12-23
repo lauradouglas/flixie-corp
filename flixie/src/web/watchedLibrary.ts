@@ -5,58 +5,88 @@ export interface WatchedTitle {
   film: Film;
   date: string | null;
   rating: number | null;
-  entries: DiaryEntry[];
+  watchCount: number | null;
+  reviewed: boolean;
 }
 export type WatchedSort = 'dateDesc' | 'dateAsc' | 'titleAsc' | 'titleDesc';
+export type WatchedFilters = {kind: MediaKind; query: string; sort: WatchedSort};
+export type WatchedPage = {items: WatchedTitle[]; nextCursor: string | null; total: number; paged: boolean};
+
 const score = (value: unknown) => {
   const result = number(value);
   return result !== null && result >= 1 && result <= 10 ? result : null;
 };
 
-/** Collection membership is authoritative; individual watches enrich those titles. */
-export function watchedLibrary(movies: unknown, shows: unknown, watches: unknown, owner: string): WatchedTitle[] {
-  if (![movies, shows, watches].every(Array.isArray)) throw new Error('Your watch history could not be loaded. Please try again.');
-  const owned = (value: unknown) => {
-    const row = object(value);
-    if (text(row.userId) && row.userId !== owner) throw new Error('Your watch history could not be confirmed. Please reload it.');
-    return row.removed !== true;
-  };
-  const history = new Map<number, DiaryEntry[]>();
-  for (const value of watches as unknown[]) {
-    if (!owned(value)) continue;
-    const row = object(value);
-    if (!text(row.id) || !object(row.movie).id) throw new Error('Your watch history could not be loaded.');
-    const entry = diaryEntry(row);
-    entry.rating = score(row.rating);
-    const entries = history.get(entry.movie.id) ?? [];
-    if (!entries.some(saved => saved.id === entry.id)) entries.push(entry);
-    history.set(entry.movie.id, entries);
-  }
-  const result = new Map<string, WatchedTitle>();
-  for (const [values, kind] of [[movies, 'movie'], [shows, 'show']] as [unknown[], MediaKind][]) {
-    for (const value of values) {
-      if (!owned(value)) continue;
-      const row = object(value), title = film(row[kind], kind);
-      if (!Number.isSafeInteger(title.id) || title.id <= 0 || title.title === 'Untitled') throw new Error('A watched title could not be loaded. Please try again.');
-      const entries = kind === 'movie' ? [...(history.get(title.id) ?? [])].sort((a, b) => {
-        const left = diaryDateKey(a.watchedAt), right = diaryDateKey(b.watchedAt);
-        return left === null ? right === null ? 0 : 1 : right === null ? -1 : right.localeCompare(left);
-      }) : [];
-      const latest = entries[0];
-      result.set(`${kind}:${title.id}`, {
-        film: title,
-        date: diaryDateKey(latest ? latest.watchedAt : text(kind === 'movie' ? row.watchedAt : row.createdAt)),
-        rating: latest ? latest.rating : score(row.rating),
-        entries,
-      });
-    }
-  }
-  return [...result.values()];
+function owned(value: unknown, owner: string) {
+  const row = object(value);
+  if (row.userId !== owner) throw new Error('Your watch history could not be confirmed. Please reload it.');
+  return row;
 }
 
-export function selectWatched(items: WatchedTitle[], query: string, kind: MediaKind, sort: WatchedSort) {
+export function watchedPage(value: unknown, owner: string, kind: MediaKind, cursor?: string): WatchedPage {
+  // Older servers can ignore page=true and send the complete selected collection.
+  const page = object(value), paged = !Array.isArray(value);
+  const rows = paged ? page.items : value;
+  const next = paged ? page.nextCursor : null;
+  const total = number(page.total);
+  if (!Array.isArray(rows) || (paged && (total === null || !Number.isSafeInteger(total) || total < 0)) ||
+      (next !== null && (typeof next !== 'string' || !next || next === cursor)) || (cursor && !paged)) {
+    throw new Error('Your watch history could not be loaded. Please try again.');
+  }
+  const items = new Map<number, WatchedTitle>();
+  for (const value of rows) {
+    const row = owned(value, owner);
+    if (row.removed === true) continue;
+    const title = film(row[kind], kind);
+    const id = row[kind === 'movie' ? 'movieId' : 'showId'];
+    if (title.title === 'Untitled' || (id !== undefined && number(id) !== title.id)) {
+      throw new Error('A watched title could not be loaded. Please try again.');
+    }
+    if (items.has(title.id)) continue;
+    const count = number(row.watchCount);
+    items.set(title.id, {
+      film: title,
+      date: diaryDateKey(text(kind === 'movie' ? row.watchedAt : row.createdAt)),
+      rating: score(row.rating),
+      watchCount: kind === 'movie' && count !== null && Number.isSafeInteger(count) && count >= 0 ? count : null,
+      reviewed: row.reviewed === true,
+    });
+  }
+  return {items: [...items.values()], total: paged ? total! : items.size, nextCursor: typeof next === 'string' ? next : null, paged};
+}
+
+export function appendWatched(current: WatchedPage, next: WatchedPage): WatchedPage {
+  const seen = new Set(current.items.map(item => item.film.id));
+  return {...next, items: [...current.items, ...next.items.filter(item => !seen.has(item.film.id))]};
+}
+
+export function filmHistory(value: unknown, owner: string, movieId: number): DiaryEntry[] {
+  if (!Array.isArray(value)) throw new Error('Your viewings could not be loaded. Please try again.');
+  const entries = new Map<string, DiaryEntry>();
+  for (const raw of value) {
+    const row = owned(raw, owner);
+    if (row.removed === true) continue;
+    if (!text(row.id) || number(row.movieId) !== movieId || number(object(row.movie).id) !== movieId) {
+      throw new Error('Your viewings could not be confirmed. Please reload this film.');
+    }
+    if (!entries.has(text(row.id))) {
+      const entry = diaryEntry(row);
+      entries.set(entry.id, {...entry, rating: score(row.rating)});
+    }
+  }
+  return [...entries.values()].sort((a, b) =>
+    (diaryDateKey(b.watchedAt) ?? '').localeCompare(diaryDateKey(a.watchedAt) ?? ''));
+}
+
+// Paged responses are already searched and ordered across the entire library.
+export function selectWatched(page: WatchedPage, {query, sort}: WatchedFilters) {
+  if (page.paged) {
+    if (sort.startsWith('title')) return page.items;
+    // Unknown dates can fall before real dates on ascending server pages.
+    return [...page.items.filter(item => item.date), ...page.items.filter(item => !item.date)];
+  }
   const needle = query.trim().toLocaleLowerCase('en');
-  return items.filter(item => item.film.kind === kind && item.film.title.toLocaleLowerCase('en').includes(needle)).sort((a, b) => {
+  return page.items.filter(item => item.film.title.toLocaleLowerCase('en').includes(needle)).sort((a, b) => {
     if (sort === 'titleAsc' || sort === 'titleDesc') return a.film.title.localeCompare(b.film.title, 'en', {numeric: true}) * (sort === 'titleDesc' ? -1 : 1);
     if (a.date === null) return b.date === null ? 0 : 1;
     if (b.date === null) return -1;
