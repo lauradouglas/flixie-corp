@@ -3,7 +3,7 @@ import { catalogueSearchPage, type SearchScope } from './catalogueSearch';
 import {watchedLibrary} from './watchedLibrary';
 import { validPersonId } from './personDetails';
 import { connectionState, friendRequests, inboxPage, peopleSearch } from './social';
-import {discoveryFilms, discoveryCountry, validDiscoveryCountry} from './publicDiscovery';
+import {discoveryFilms, discoveryCountry, discoveryYear, validDiscoveryCountry} from './publicDiscovery';
 import { castMembers, friendOpinions, titlePhotos } from "./titleDetails";
 import { savedProviders } from "./watchProviders";
 import { directorPeople, talent, talentCredits } from "./personDetails";
@@ -99,6 +99,19 @@ export class FlixieApi {
   ) {}
   assertIdentity(uid: string) {
     if (this.identity()?.uid !== uid) throw new SessionChanged();
+  }
+  async trendingMovies(signal: AbortSignal): Promise<Film[]> {
+    // A verified member's country determines the chart. Keep it out of the guest cache.
+    const raw = await this.request('/trending/movie/week', {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+    });
+    const rows = list(raw).slice(0, 100).map(object).filter(row =>
+      text(row.mediaType ?? row.media_type, 'movie').toLowerCase() === 'movie');
+    return discoveryFilms(rows, 'movie').filter(item => item.posterPath).slice(0, 3).map(item => {
+      // The cached weekly feed can supply a weekday-first date.
+      const releaseDate = /^\d{4}-/.test(item.releaseDate) ? item.releaseDate : discoveryYear(item.releaseDate);
+      return film({...item.raw, releaseDate, overview: text(rows.find(row => row.id === item.id)?.overview)});
+    });
   }
   async discovery(kind:MediaKind,signal?:AbortSignal,region='GB') {
     if(!validDiscoveryCountry(region))throw new Error('Choose a supported country.');

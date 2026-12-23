@@ -56,6 +56,7 @@ const apiData={
  terms:()=>({accepted:true}),watchlist:()=>empty?[]:params.has('priority')?fixtureSaved.map(item=>({...item,releaseDate:''})):fixtureSaved,
  watchlistDetails:()=>{if(params.has('dateError')&&detailReads++===0)throw Error('Fictional release metadata unavailable');return empty?[]:fixtureSaved;},
  watchSoon:()=>empty?[]:params.has('priority')?[homeTitles[7],homeTitles[2]]:movies.slice(0,2),
+ trendingMovies:()=>params.has('noTrends')?[]:[movies[0],movies[1],movies[5]],
  save:(_,item,enabled)=>{fixtureSaved=enabled?[...fixtureSaved.filter(saved=>saved.kind!==item.kind||saved.id!==item.id),item]:fixtureSaved.filter(saved=>saved.kind!==item.kind||saved.id!==item.id);window.responsiveFixture.mutations++;},
  diary:()=>empty?[]:params.has('stacked')?stackedDiary:diary,
  continued:()=>shows.map(f=>({showId:f.id,title:f.title,posterPath:f.posterPath,watched:3,total:12,last:{season:1,episode:3,title:'The third episode'}})),

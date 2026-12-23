@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, BookmarkCheck, Check, Clock3, MapPin, Tv } from 'lucide-react';
+import { ArrowRight, BookmarkCheck, BookmarkPlus, Check, Clock3, MapPin, TrendingUp, Tv } from 'lucide-react';
 import { useSession } from './auth';
 import { AvatarLink, FilmMeta, Link, Poster } from './components';
 import { useLoad } from './hooks';
@@ -74,16 +74,32 @@ export function PlanTicket({plan, owner, onOpen, home = false}: {
   </article>;
 }
 
-export function SavedSpotlight({films, actions}: {films: Film[]; actions: PageActions}) {
+export function FilmSpotlight({films, actions, trending, canSave}: {
+  films: Film[]; actions: PageActions; trending: boolean; canSave: boolean;
+}) {
   const [selection, select] = useState<number>();
   const film = useFeaturedFilm(films.find(item => item.id === selection) ?? films[0]);
-  return <section className="fx-night-feature fx-soon" aria-label="From your watchlist">
+  const saved = actions.saved(film);
+  const label = trending ? 'Trending this week' : 'From your watchlist';
+  return <section className="fx-night-feature fx-soon" aria-label={label}>
     <div className="fx-night-body">
       <FeatureArt film={film}/>
       <div className="fx-night-copy">
+        <p className="fx-spotlight-source">
+          {trending ? <TrendingUp size={17} aria-hidden="true"/> : <BookmarkCheck size={17} aria-hidden="true"/>}
+          {label}
+        </p>
         <div aria-live="polite">
-          <h2><Link to={titlePath(film.id)}>{film.title}</Link></h2>
-          <div className="fx-night-fact"><FilmMeta film={film}/><span><BookmarkCheck size={16} aria-hidden="true"/>In your watchlist</span></div>
+          <div className="fx-spotlight-title">
+            <h2><Link to={titlePath(film.id)}>{film.title}</Link></h2>
+            {trending && canSave && <button type="button" className="fx-spotlight-save"
+              aria-label={saved ? `Remove ${film.title} from watchlist` : `Save ${film.title} to watchlist`}
+              aria-pressed={saved} disabled={actions.busyIds.has(`movie:${film.id}`)}
+              onClick={() => actions.save(film, !saved)}>
+              {saved ? <BookmarkCheck aria-hidden="true"/> : <BookmarkPlus aria-hidden="true"/>}
+            </button>}
+          </div>
+          <div className="fx-night-fact"><FilmMeta film={film}/></div>
           {film.overview && <p className="fx-night-synopsis">{film.overview}</p>}
         </div>
         <div className="fx-night-actions">
@@ -91,7 +107,7 @@ export function SavedSpotlight({films, actions}: {films: Film[]; actions: PageAc
           <button className="fx-button" onClick={() => actions.open({type:'log',film})}><Check size={17}/>Log watch</button>
         </div>
       </div>
-      {films.length > 1 && <div className="fx-night-choices" role="group" aria-label="Feature a saved film">
+      {films.length > 1 && <div className="fx-night-choices" role="group" aria-label={trending ? 'Feature a trending film' : 'Feature a saved film'}>
         {films.map(item => <button key={item.id} aria-label={`Feature ${item.title}`}
           aria-pressed={item.id === film.id} onClick={() => select(item.id)}><Poster film={item}/></button>)}
       </div>}
