@@ -5,21 +5,27 @@ import { flixiePicks, type FlixiePick } from './flixiePicks';
 export async function loadPublishedPicks({
   slug,
   page = 1,
+  limit,
   signal,
   base,
   transport = fetch,
 }: {
   slug?: string;
   page?: number;
+  limit?: number;
   signal?: AbortSignal;
   base?: string;
   transport?: typeof fetch;
 } = {}) {
   const api =
     base ?? makeConfig(import.meta.env ?? {}, window.location.hostname).apiUrl;
-  // The list route returns cover summaries. Only an article needs the slug route.
+  const query = new URLSearchParams({page: String(page)});
+  if (limit !== undefined) {
+    query.set('summary', 'true');
+    query.set('limit', String(limit));
+  }
   const response = await transport(
-    api + (slug ? `/picks/${encodeURIComponent(slug)}` : `/picks?page=${page}`),
+    api + (slug ? `/picks/${encodeURIComponent(slug)}` : `/picks?${query}`),
     { signal, credentials: 'omit', cache: 'default' }
   );
   if (response.status === 404 && slug)
@@ -41,12 +47,19 @@ export async function loadPublishedPicks({
     throw Error('This post couldn’t be read. Please try again.');
   return { items, hasMore: !slug && raw.hasMore === true };
 }
-export function usePublishedPicks(
-  slug?: string,
-  initial?: FlixiePick,
+export function usePublishedPicks({
+  slug,
+  initial,
   page = 1,
-  reader = false
-) {
+  reader = false,
+  limit,
+}: {
+  slug?: string;
+  initial?: FlixiePick;
+  page?: number;
+  reader?: boolean;
+  limit?: number;
+} = {}) {
   const [state, setState] = useState(() => ({
     items: initial ? [initial] : reader ? [] : [...flixiePicks],
     hasMore: false,
@@ -58,7 +71,7 @@ export function usePublishedPicks(
     if (reader && !slug) return;
     const abort = new AbortController();
     setState((old) => ({ ...old, loading: true, error: '' }));
-    void loadPublishedPicks({ slug, page, signal: abort.signal })
+    void loadPublishedPicks({ slug, page, limit, signal: abort.signal })
       .then((value) => {
         if (!abort.signal.aborted)
           setState({ ...value, loading: false, error: '' });
@@ -72,6 +85,6 @@ export function usePublishedPicks(
           }));
       });
     return () => abort.abort();
-  }, [slug, page, attempt, reader]);
+  }, [slug, page, limit, attempt, reader]);
   return { ...state, retry: () => setAttempt((value) => value + 1) };
 }

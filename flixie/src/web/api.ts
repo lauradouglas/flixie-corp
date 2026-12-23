@@ -278,8 +278,20 @@ export class FlixieApi {
     this.assertIdentity(uid);await this.request(`/friends/${encodeURIComponent(ownerId)}/friend/${encodeURIComponent(id)}`,{method:'DELETE'});
     if((await this.profileFriends()).some(p=>p.id===id))throw new ApiError('The friendship change could not be confirmed. Refresh your friends.');
   }
-  async inbox(uid:string,ownerId:string,cursor?:string|null,signal?:AbortSignal){
-    this.assertIdentity(uid);return inboxPage(await this.request(`/notifications/user/${encodeURIComponent(ownerId)}?page=true${cursor?'&cursor='+encodeURIComponent(cursor):''}`,{signal}),ownerId);
+  inbox(uid: string, ownerId: string, cursor?: string | null, signal?: AbortSignal): Promise<ReturnType<typeof inboxPage>>;
+  inbox(uid: string, ownerId: string, cursor: null, signal: AbortSignal, mode: 'count'): Promise<ReturnType<typeof inboxPage> | {unreadCount: number}>;
+  async inbox(uid: string, ownerId: string, cursor?: string | null, signal?: AbortSignal, mode?: 'count') {
+    this.assertIdentity(uid);
+    const query = new URLSearchParams({page: 'true'});
+    if (cursor) query.set('cursor', cursor);
+    if (mode === 'count') query.set('countOnly', 'true');
+    const row = object(await this.request(`/notifications/user/${encodeURIComponent(ownerId)}?${query}`, {signal}));
+    // Older APIs ignore countOnly. Reuse their validated page when the inbox opens.
+    if (mode !== 'count' || 'items' in row) return inboxPage(row, ownerId);
+    const count = row.unreadCount;
+    if (row.userId !== ownerId || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0)
+      throw new ApiError('Your unread count could not be loaded.');
+    return {unreadCount: count};
   }
   async setNotificationRead(uid:string,id:string,read:boolean){
     this.assertIdentity(uid);const row=object(await this.request('/notifications/update',{method:'POST',body:{id,read}}));
@@ -451,11 +463,17 @@ export class FlixieApi {
   }
   async favouritePeople(ownerUid: string, ownerId: string, signal?: AbortSignal, targetId?: number) {
     this.assertIdentity(ownerUid);
-    // The web profile omits the watch history and saved libraries. Its 30-person
-    // preview proves membership, but a full preview cannot prove absence.
     if (targetId !== undefined) {
+      if (!validPersonId(targetId)) throw new ApiError('Choose a valid person.');
       try {
-        const profile = object(await this.request('/profiles/me', {signal}));
+        const profile = object(await this.request(`/profiles/me?favouritePersonId=${targetId}`, {signal}));
+        if ('personId' in profile || 'favourite' in profile) {
+          if (profile.id !== ownerId || profile.personId !== targetId || typeof profile.favourite !== 'boolean')
+            throw new ApiError('Your favourite people could not be loaded. Please try again.');
+          return profile.favourite ? [{id: targetId}] : [];
+        }
+        // An older API may ignore the projection. Its capped preview can prove
+        // membership, but a full preview cannot prove absence.
         if (profile.id !== ownerId || profile.relationship !== 'self' ||
           profile.detailsVisible !== true || !Array.isArray(profile.favouritePeople))
           throw new ApiError('Your favourite people could not be loaded. Please try again.');

@@ -19,7 +19,7 @@ after(() => unlink(output));
 function notice(id = 'fictional-invite:one', read = false): InboxItem {
   return { id, type: 'FRIEND_REQUEST', event: '', requestId: null, planId: null, title: 'A film night for Alien', message: 'Maya invited you to watch Alien.', read, createdAt: '2026-12-19T10:00:00Z', sender: { id: 'fictional-maya', username: 'maya_cinema', firstName: 'Maya', avatar: {}, profileBadges: ['OG_USER', 'FRAME:OG_USER'] }, destination: { native: false, href: '/app/friends', label: 'View invitation' } };
 }
-async function setup({ wide = true, path = '/app/watchlist', initial = [notice(), notice('fictional-read', true)], initialFailure = false } = {}) {
+async function setup({ wide = true, path = '/app/watchlist', initial = [notice(), notice('fictional-read', true)], initialFailure = false, counts = false } = {}) {
   const dom = new JSDOM('<!doctype html><head></head><body><div id="root"></div></body>', { url: 'https://www.flixie.co.uk' + path });
   dom.window.scrollTo = () => {};
   dom.window.HTMLElement.prototype.scrollTo = () => {};
@@ -31,13 +31,16 @@ async function setup({ wide = true, path = '/app/watchlist', initial = [notice()
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, history: dom.window.history, PopStateEvent: dom.window.PopStateEvent, ResizeObserver: class { observe() {} disconnect() {} }, IS_REACT_ACT_ENVIRONMENT: true });
   let notices = initial.map(item => ({ ...item })), failWrite = false, failRead = initialFailure, inboxReads = 0, cursor: string | null = null, libraryReads = 0;
   const mutations: unknown[] = [];
+  const reads: string[] = [];
   const me = account({ id: 'fictional-alex', externalId: 'fictional-alex-uid', username: 'fixture_alex', firstName: 'Alex', completedSetup: true, country: { abbreviation: 'GB' } }, 'fictional-alex-uid');
   const api = {
     trendingMovies: async () => [],
     terms: async () => ({ accepted: true }), watchlist: async () => { libraryReads++; return []; }, watchlistDetails: async () => [], watchSoon: async () => [], diary: async () => [], continued: async () => [], friends: async () => [], plans: async () => [], profileFriends: async () => [], friendRequests: async () => [],
-    inbox: async (_uid: string, _id: string, pageCursor?: string) => {
+    inbox: async (_uid: string, _id: string, pageCursor?: string, _signal?: AbortSignal, mode?: 'count') => {
       inboxReads++;
+      reads.push(mode ?? 'page');
       if (failRead) throw Error('Inbox unavailable. Please try again.');
+      if (counts && mode === 'count') return {unreadCount: notices.filter(item => !item.read).length};
       return { items: pageCursor ? [notice('fictional-older')] : notices.map(item => ({ ...item })), unreadCount: notices.filter(item => !item.read).length, nextCursor: pageCursor ? null : cursor };
     },
     setNotificationRead: async (uid: string, id: string, read: boolean) => {
@@ -55,8 +58,58 @@ async function setup({ wide = true, path = '/app/watchlist', initial = [notice()
   const click = async (element: Element | null) => { assert(element); await act(async () => (element as HTMLElement).click()); };
   const bell = () => doc.querySelector<HTMLElement>('.fx-notification-bell')!;
   const panel = () => doc.querySelector<HTMLDialogElement>('.fx-notification-panel[open]');
-  return { dom, doc, me, api, render, click, bell, panel, mutations, get inboxReads() { return inboxReads; }, get libraryReads() { return libraryReads; }, setFailWrite: (value: boolean) => { failWrite = value; }, setFailRead: (value: boolean) => { failRead = value; }, setCursor: () => { cursor = 'fictional-page-2'; }, resize: async (value: boolean) => act(async () => { media.matches = value; mediaListeners.forEach(listener => listener()); }), close: async () => { await act(async () => root.unmount()); dom.window.close(); } };
+  return { dom, doc, me, api, render, click, bell, panel, mutations, reads, get inboxReads() { return inboxReads; }, get libraryReads() { return libraryReads; }, setFailWrite: (value: boolean) => { failWrite = value; }, setFailRead: (value: boolean) => { failRead = value; }, setCursor: () => { cursor = 'fictional-page-2'; }, resize: async (value: boolean) => act(async () => { media.matches = value; mediaListeners.forEach(listener => listener()); }), close: async () => { await act(async () => root.unmount()); dom.window.close(); } };
 }
+
+test('the closed bell polls counts and only opens a page on demand, reusing a recent read', async context => {
+  let now = Date.now();
+  context.mock.method(Date, 'now', () => now);
+  for (const wide of [false, true]) {
+    const t = await setup({wide, counts:true});
+    try {
+      Object.defineProperty(t.doc, 'visibilityState', {value:'visible'});
+      assert.deepEqual(t.reads, ['count']);
+      assert.equal(t.bell().getAttribute('aria-label'), 'Notifications, 1 unread');
+      now += 60_000;
+      await act(async () => t.dom.window.dispatchEvent(new t.dom.window.Event('focus')));
+      assert.deepEqual(t.reads, ['count','count']);
+      await t.click(t.bell());
+      assert.deepEqual(t.reads, ['count','count','page']);
+      assert.equal(t.doc.querySelectorAll('.fx-notifications-list li').length, 2);
+      await t.click(t.doc.querySelector('[aria-label^="Mark read:"]'));
+      assert.equal(t.bell().getAttribute('aria-label'), 'Notifications');
+      if (wide) {
+        await t.click(t.panel()!.querySelector('[aria-label="Close"]'));
+        await t.click(t.bell());
+        assert.equal(t.panel()!.querySelector('[data-unread=true]'), null);
+        assert.equal(t.inboxReads, 3);
+      }
+    } finally { await t.close(); }
+  }
+});
+
+test('opening the inbox supersedes a slow count and ignores its late response', async context => {
+  let now = Date.now();
+  context.mock.method(Date, 'now', () => now);
+  const t = await setup({counts:true});
+  try {
+    Object.defineProperty(t.doc, 'visibilityState', {value:'visible'});
+    let finish!: () => void, pending: AbortSignal | undefined;
+    const inbox = t.api.inbox;
+    t.api.inbox = (...args) => args[4] === 'count' ? new Promise(resolve => {
+      pending = args[3];
+      finish = () => resolve({unreadCount:99});
+    }) : inbox(...args);
+    now += 60_000;
+    await act(async () => t.dom.window.dispatchEvent(new t.dom.window.Event('focus')));
+    await t.click(t.bell());
+    assert.equal(pending?.aborted, true);
+    assert.equal(t.panel()!.querySelectorAll('li').length, 2);
+    await act(async () => finish());
+    assert.equal(t.bell().getAttribute('aria-label'), 'Notifications, 1 unread');
+    assert.equal(t.panel()!.querySelectorAll('li').length, 2);
+  } finally { await t.close(); }
+});
 
 test('the bell coalesces focus and visibility events and shares a fresh first page on phones and desktop', async context => {
   let now = Date.now();

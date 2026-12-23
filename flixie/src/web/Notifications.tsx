@@ -12,7 +12,7 @@ import './notifications.css';
 export function NotificationBell({ first, current, expanded = false, onOpen }: {
   first: SharedInbox; current: boolean; expanded?: boolean; onOpen?: () => void;
 }) {
-  const unread = first.data?.unreadCount;
+  const unread = first.unreadCount;
   const label = unread ? `Notifications, ${unread} unread` : first.error ? 'Notifications, inbox unavailable' : 'Notifications';
   const content = <><Bell size={21} aria-hidden="true" />{!!unread && <span aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}</>;
   return onOpen
