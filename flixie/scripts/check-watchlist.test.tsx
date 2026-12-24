@@ -55,7 +55,7 @@ test('detail enrichment follows current membership and never confuses equal film
 test('filter metadata transport is authenticated, account-bound and rejects an unsupported response',async()=>{
   let uid='fixture-uid', raw:unknown=payload;
   const api=new FlixieApi('http://127.0.0.1:0',()=>({uid,token:async()=>'fixture-token'}),async(url,init)=>{
-    assert.equal(String(url),'http://127.0.0.1:0/users/fixture-owner/watchlists?includeDetails=true');
+    assert.equal(String(url),'http://127.0.0.1:0/users/fixture-owner/watchlists?view=saved&includeDetails=true&includeRatings=true');
     assert.equal(new Headers(init?.headers).get('Authorization'),'Bearer fixture-token');
     return new Response(JSON.stringify(raw),{status:200});
   });
@@ -139,7 +139,8 @@ test('switching accounts resets private search and filter choices',async()=>{
   }finally{await t.close();}
 });
 
-async function setupConnectedWatchlist(path = '/app/watchlist', failDetails = false, savedTitles?: Film[]) {
+async function setupConnectedWatchlist(path = '/app/watchlist', failDetails = false, savedTitles?: Film[],
+  readDetails?: FlixieApi['watchlistDetails']) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {url: 'https://www.flixie.co.uk' + path, pretendToBeVisual: true});
   dom.window.scrollTo = () => {};
   Object.assign(globalThis, {
@@ -157,8 +158,9 @@ async function setupConnectedWatchlist(path = '/app/watchlist', failDetails = fa
     terms: async () => { reads.terms++; return {accepted: true}; },
     inbox: async () => ({items: [], unreadCount: 0, nextCursor: null}),
     watchlist: async () => { reads.library++; return [...items]; },
-    watchlistDetails: async () => {
+    watchlistDetails: async (uid:string, owner:string, signal?:AbortSignal) => {
       reads.details++;
+      if (readDetails) return readDetails(uid,owner,signal);
       if (failDetails) { failDetails = false; throw Error('Details unavailable'); }
       return [...items];
     },
@@ -1083,4 +1085,158 @@ test('an interrupted second mood batch never returns a partial list or starts an
   });
   await assert.rejects(api.watchlistMatches('fixture',candidates,'feel_good',[],controller.signal),{name:'AbortError'});
   assert.equal(calls,2);
+});
+
+const savedPath = '/users/fixture-owner/watchlists?view=saved&includeDetails=true&includeRatings=true';
+const secondPath = savedPath + '&cursor=show%3A348';
+function watchlistPages() {
+  const movies = Array.from({length:399}, (_,index) => {
+    const id = index+1;
+    return {movieId:id,createdAt:new Date(Date.UTC(2025,0,id)).toISOString(),watched:id===348,
+      movie:{id,title:id===348?'Alien':'Movie '+id,genres:id===348?['Horror','Science Fiction']:['Drama'],
+        releaseDate:'1979-05-25',runtime:117,posterPath:'/movie.jpg',voteCount:id===348?20:19,voteAverage:'8.4',
+        tmdbVoteAverage:id===3?null:'7.2',tmdbVoteCount:id===3?null:56}};
+  });
+  const shows = [348,402].map(id=>({showId:id,createdAt:'2026-05-'+(id===348?'10':'12')+'T00:00:00Z',watched:id===402,
+    show:{id,title:id===348?'Severance':'The Diplomat',genres:['Drama'],firstAirDate:'2022-02-18',episodeRuntime:48,
+      voteCount:id===348?41:null,voteAverage:'8.6',tmdbVoteCount:id===348?41:null,tmdbVoteAverage:'8.6'}}));
+  const first = {ownerId:'fixture-owner',ratingsIncluded:true,nextCursor:'show:348',
+    movieWatchlistWithWatchedStatus:movies,showWatchlistWithWatchedStatus:shows.slice(0,1)};
+  const last = {...first,nextCursor:null,movieWatchlistWithWatchedStatus:[],showWatchlistWithWatchedStatus:shows.slice(1)};
+  const legacy = {detailsIncluded:true,
+    movieWatchlistWithWatchedStatus:movies.map(row=>({...row,userId:'fixture-owner',
+      movie:{...row.movie,genres:row.movie.genres.map(name=>({name}))}})),
+    showWatchlistWithWatchedStatus:shows.map(row=>({...row,userId:'fixture-owner',
+      show:{...row.show,genres:row.show.genres.map(name=>({name}))}})),
+  };
+  return {first,last,legacy};
+}
+
+function savedClient(read: (path:string, index:number)=>Response|Promise<Response>) {
+  const identity = {uid:'fixture-uid',token:async()=>'private-token'};
+  const requests:string[]=[];
+  const api = new FlixieApi('https://example.invalid',()=>identity,async(url,init)=>{
+    const path = String(url).slice('https://example.invalid'.length);
+    requests.push(path);
+    assert.equal(new Headers(init.headers).get('Authorization'),'Bearer private-token');
+    assert.equal(init.cache,'no-store');
+    return read(path,requests.length);
+  });
+  return {identity,requests,api,load:()=>api.watchlistDetails('fixture-uid','fixture-owner')};
+}
+
+test('400 and 401 mixed saves preserve legacy scores, sources, watched state, genres, searches and recent order', async()=>{
+  const {first,last,legacy}=watchlistPages();
+  for (const paged of [false,true]) {
+    const client=savedClient(path=>Response.json(path===savedPath ? {...first,nextCursor:paged?first.nextCursor:null} : last));
+    const items=await client.load();
+    assert.deepEqual(client.requests,paged?[savedPath,secondPath]:[savedPath]);
+    const original=watchlist({...legacy,showWatchlistWithWatchedStatus:legacy.showWatchlistWithWatchedStatus.slice(0,paged?2:1)});
+    const details=({raw,...item}:Film)=>({...item,watched:raw.watched,added:raw.watchlistAddedAt});
+    assert.deepEqual(items.map(details),original.map(details));
+    const score=(item:Film)=>[item.score,item.scoreCount,item.scoreSource];
+    assert.deepEqual(score(items[0]),[7.2,56,'TMDB']);
+    assert.deepEqual(score(items[2]),[null,0,null]);
+    assert.deepEqual(score(items.find(f=>f.kind==='movie' && f.id===348)!),[8.4,20,'Flixie']);
+    assert.deepEqual(score(items.find(f=>f.kind==='show' && f.id===348)!),[8.6,41,'TMDB']);
+    for (const filters of [{},{minimumRating:'8',sort:'ratingDesc'},{watched:'watched'},
+      {genre:'Horror',query:'alien'},{media:'show',maximumRuntime:'60'},{query:'Diplomat'}] as Partial<WatchlistFilters>[]) {
+      const keys=(items:Film[])=>selectWatchlist(items,{...defaultWatchlistFilters,...filters}).map(f=>f.kind+':'+f.id);
+      assert.deepEqual(keys(items),keys(original));
+    }
+    assert.equal(selectWatchlist(items,defaultWatchlistFilters)[0].title,paged?'The Diplomat':'Severance');
+  }
+});
+
+test('an older compact server gets one complete detail fallback, only for the correct first page',async()=>{
+  const {first,legacy}=watchlistPages();
+  const compact={...first,ratingsIncluded:undefined};
+  const client=savedClient((_path,i)=>Response.json(i===1?compact:legacy));
+  assert.equal((await client.load()).length,401);
+  assert.deepEqual(client.requests,[savedPath,'/users/fixture-owner/watchlists?includeDetails=true']);
+  for(const wrong of [{...compact,ownerId:'another'},{...legacy,ownerId:'another'},
+    {...legacy,showWatchlistWithWatchedStatus:[{userId:'another'}]}]){
+    const rejected=savedClient(()=>Response.json(wrong));
+    await assert.rejects(rejected.load());
+    assert.deepEqual(rejected.requests,[savedPath]);
+  }
+});
+
+test('reject failed, cross-account, incomplete and repeated pages without exposing any titles',async()=>{
+  const {first,last,legacy}=watchlistPages();
+  for (const invalid of [null,{...last,ownerId:'other'},{...last,ownerId:undefined},
+    {...last,nextCursor:first.nextCursor},{...last,nextCursor:undefined},{...last,nextCursor:''},legacy,
+    {...last,ratingsIncluded:undefined},{...last,showWatchlistWithWatchedStatus:undefined},
+    {...last,showWatchlistWithWatchedStatus:last.showWatchlistWithWatchedStatus.map(row=>{
+      const {tmdbVoteCount,...show}=row.show;
+      return {...row,show};
+    })},
+    {...last,showWatchlistWithWatchedStatus:first.showWatchlistWithWatchedStatus}]){
+    const client=savedClient((_path,i)=>i===1?Response.json(first):invalid?Response.json(invalid):new Response(null,{status:503}));
+    await assert.rejects(client.load());
+    assert.deepEqual(client.requests,[savedPath,secondPath]);
+  }
+  const client=savedClient((_path,i)=>{
+    if (i===2) client.identity.uid='different-account';
+    return Response.json(i===1?first:last);
+  });
+  await assert.rejects(client.load(),SessionChanged);
+  assert.deepEqual(client.requests,[savedPath,secondPath]);
+});
+
+test('Home and Watchlist share a single private list and never show a count from page one',async()=>{
+  const {first,last}=watchlistPages();
+  const pending=deferred<Response>();
+  const client=savedClient((_path,i)=>i===1?Response.json(first):pending.promise);
+  const t=await setupConnectedWatchlist('/app',false,undefined,client.api.watchlistDetails.bind(client.api));
+  try{
+    const count=()=>t.doc.querySelector('.fx-main-links a[href="/app/watchlist"] .fx-count')?.textContent;
+    assert.deepEqual(client.requests,[savedPath,secondPath]);
+    assert.equal(count(),undefined);
+    assert.equal(t.doc.querySelector('.fx-home-watchlist-preview .fx-film'),null);
+    await act(async()=>{pending.resolve(Response.json(last));});
+    assert.equal(count(),'401');
+    await t.navigate('/app/watchlist');
+    await t.set('Search your watchlist','Diplomat');
+    assert.equal(t.doc.querySelector('#watchlist-results .fx-film-title')?.textContent,'The Diplomat');
+    await t.navigate('/app');
+    assert.deepEqual(t.reads,{library:0,details:1,terms:1});
+    assert.deepEqual(client.requests,[savedPath,secondPath]);
+  }finally{await t.close();}
+});
+
+test('a failed continuation keeps the last complete snapshot and a late refresh cannot undo a removal',async context=>{
+  let now=Date.now();
+  context.mock.method(Date,'now',()=>now);
+  const {first,last}=watchlistPages();
+  const pending=deferred<Response>();
+  const client=savedClient((path,i)=>path===savedPath?Response.json(first):i===2?new Response(null,{status:503}):pending.promise);
+  const t=await setupConnectedWatchlist();
+  t.session.api.watchlistDetails=client.api.watchlistDetails.bind(client.api);
+  const visit=async()=>{await t.navigate('/app/diary');await t.navigate('/app/watchlist');};
+  const count=()=>t.doc.querySelector('.fx-main-links a[href="/app/watchlist"] .fx-count')?.textContent;
+  try{
+    now+=61_000;
+    await visit();
+    assert.equal(count(),'6');
+    assert.equal(t.reads.library,0);
+    await visit();
+    assert.deepEqual(client.requests,[savedPath,secondPath,savedPath,secondPath]);
+    await t.click('[aria-label="Remove Alien from watchlist"]');
+    await act(async()=>t.pending[0].succeed());
+    await act(async()=>{pending.resolve(Response.json(last));});
+    assert.equal(count(),'5');
+    assert.equal(t.doc.querySelector('[aria-label="Remove Alien from watchlist"]'),null);
+    assert.ok(t.doc.querySelector('a[href="/shows/348"]'));
+    assert.equal(t.doc.querySelector('a[href="/shows/402"]'),null);
+    assert.ok(t.doc.querySelector('a[href="/shows/203857"]'));
+  }finally{await t.close();}
+});
+
+test('an abandoned Watchlist read stops before the next cursor, even if the transport ignores abort',async()=>{
+  const {first}=watchlistPages();
+  const controller=new AbortController();
+  const client=savedClient(()=>{ controller.abort(); return Response.json(first); });
+  await assert.rejects(client.api.watchlistDetails('fixture-uid','fixture-owner',controller.signal),{name:'AbortError'});
+  assert.deepEqual(client.requests,[savedPath]);
 });

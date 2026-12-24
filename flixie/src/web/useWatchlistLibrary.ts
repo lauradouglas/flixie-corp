@@ -33,7 +33,7 @@ export function useWatchlistLibrary(user: Account | null, owner: string, revisio
     if (!user) return {items: []};
     if (!onHome && !onWatchlist && !slot.snapshot?.data.details) return {items: await api.watchlist(user.id, requestSignal(signal))};
     try {
-      const items = await api.watchlistDetails(user.externalId, user.id, requestSignal(signal));
+      const items = await api.watchlistDetails(user.externalId, user.id, signal);
       return {items, details: 'included'};
     } catch (error) {
       if (signal.aborted || accessLost(error) || slot.snapshot?.data.details === 'included') throw error;
@@ -76,7 +76,7 @@ export function useWatchlistItems(library: WatchlistLibrary, user: Account | nul
   const upgrade = useLoad(`library-details:${user?.externalId}:${user?.id}:${revision}:${library.details}`,
     async signal => {
       if (!user || library.details) return null;
-      const items = await api.watchlistDetails(user.externalId, user.id, requestSignal(signal));
+      const items = await api.watchlistDetails(user.externalId, user.id, signal);
       if (!signal.aborted) library.applyDetails?.(items);
       return items;
     });

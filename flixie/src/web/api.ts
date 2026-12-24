@@ -1,3 +1,4 @@
+import { savedTitlePages } from './savedTitlePages';
 import { freshness, PublicReads, reusableCataloguePath } from './publicReads';
 import { catalogueSearchPage, type SearchScope } from './catalogueSearch';
 import type { WatchedFilters } from './watchedLibrary';
@@ -658,11 +659,15 @@ export class FlixieApi {
     );
   }
   async watchlistDetails(uid: string, owner: string, signal?: AbortSignal) {
-    this.assertIdentity(uid);
-    const raw = object(await this.request(`/users/${encodeURIComponent(owner)}/watchlists?includeDetails=true`, { signal }));
-    this.assertIdentity(uid);
-    if (raw.detailsIncluded !== true) throw new ApiError('Watchlist filter details are not available yet. Please try again later.');
-    return watchlist(raw);
+    return savedTitlePages(owner, async path => {
+      this.assertIdentity(uid);
+      signal?.throwIfAborted();
+      const pageSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : undefined;
+      const raw = await this.request(path, {signal:pageSignal});
+      this.assertIdentity(uid);
+      pageSignal?.throwIfAborted();
+      return raw;
+    });
   }
   async watchlistMatches(uid: string, titles: Film[], mood: string, avoid: string[], signal: AbortSignal) {
     const matches = new Map<string, WatchlistFit>();
