@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { act, createElement, useState } from 'react';
 import { account } from '../src/web/models';
+import { FlixieApi } from '../src/web/api';
 import type { ShowSeason } from '../src/web/showSeasons';
 
 const output = resolve(`.impeccable/review/show-episodes/test-${process.pid}.mjs`);
@@ -34,12 +35,13 @@ const fixture: ShowSeason[] = [
     { id: 202, season: 2, number: 2, name: 'A long journey home', overview: 'The crew begins a journey with an unexpected destination.', still: '/journey.jpg', date: '2025-01-08', runtime: 50, watched: false },
   ] },
 ];
-async function setup(guest = false, previewCount?: number) {
+async function setup(guest = false, previewCount?: number, initial: ShowSeason[] = fixture,
+  seasonEpisodes?: () => Promise<ShowSeason['episodes']>) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1/tv/76331' });
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
   const { createRoot } = await import('react-dom/client');
   const root = createRoot(document.getElementById('root')!);
-  let data = structuredClone(fixture), id = 76331, changes = 0, signIns = 0;
+  let data = structuredClone(initial), id = 76331, changes = 0, signIns = 0;
   const reads: { id: number; owner?: { uid: string; id: string }; signal?: AbortSignal }[] = [];
   const writes: { uid: string; owner: string; id: number; episode: number; watched: boolean }[] = [];
   const io = {
@@ -50,6 +52,7 @@ async function setup(guest = false, previewCount?: number) {
     },
   };
   const api = {
+    seasonEpisodes,
     seasons: (id: number, owner?: { uid: string; id: string }, signal?: AbortSignal) => { reads.push({ id, owner, signal }); return io.read(id, owner, signal); },
     setEpisodeProgress: (uid: string, owner: string, id: number, episode: number, watched: boolean) => { writes.push({ uid, owner, id, episode, watched }); return io.write(uid, owner, id, episode, watched); },
   };
@@ -269,4 +272,126 @@ test('expanded episode previews survive save failures and guest gates without fa
     assert.equal(guest.writes.length, 0);
     assert.equal(guest.doc.querySelectorAll('li').length, 2);
   } finally { await guest.close(); }
+});
+
+const stamp = '2026-10-01T14:30:00.000Z';
+function attachBatch(t: Awaited<ReturnType<typeof setup>>, respond: (index:number) => Promise<Response>) {
+  const writes: unknown[] = [];
+  const client = new FlixieApi('https://example.invalid', () => t.session.user && ({
+    uid:t.session.user.externalId, token:async () => 'local',
+  }), async (url,init) => {
+    assert.equal(String(url),'https://example.invalid/users/alex/shows/76331/episodes/progress');
+    assert.equal(init.method,'PATCH');
+    assert.equal(new Headers(init.headers).get('authorization'),'Bearer local');
+    writes.push(JSON.parse(String(init.body)));
+    return respond(writes.length);
+  });
+  Object.assign(t.session.api,{changeSeasonProgress:client.changeSeasonProgress.bind(client),
+    clearPublicReads:client.clearPublicReads.bind(client)});
+  return writes;
+}
+
+test('one mark includes hidden released episodes, preserves old watches and undoes only confirmed IDs', async () => {
+  const data = structuredClone(fixture);
+  const season = data[1];
+  season.episodes.push({...season.episodes[1], id:105, number:5});
+  const t = await setup(false,1,data);
+  const mark = deferred<Response>(), refresh = deferred<ShowSeason[]>();
+  try {
+    t.io.read = async () => structuredClone(data);
+    const writes = attachBatch(t, async n => n === 1 ? mark.promise : Response.json({episodeIds:[102]}));
+    await t.click('input');
+    const markButton = t.doc.querySelector<HTMLButtonElement>('.fx-season-actions button')!;
+    assert.match(markButton.textContent!,/Mark 2 released episodes watched/);
+    assert.equal(t.doc.querySelectorAll('li').length,1);
+    await act(async () => {markButton.click();markButton.click();});
+    const episodes = [2,5].map(number => ({id:100+number,season:1,number,previous:null}));
+    assert.deepEqual(writes,[{action:'mark',watchedAt:null,episodes}]);
+    for (const item of season.episodes) if ([102,105].includes(item.id)) item.watched=true;
+    await act(async () => {mark.resolve(Response.json({episodeIds:[105,102],revision:stamp}));});
+    assert.equal(t.changes(),1);
+    assert.match(t.doc.body.textContent!, /3 of 5 watched/);
+    t.io.read = () => refresh.promise;
+    await t.click('button[aria-label^="Undo"]');
+    assert.deepEqual(writes[1],{action:'undo',episodes,revision:stamp,restoreWatched:false});
+    assert.match(t.doc.body.textContent!, /Later edits were kept/);
+    await t.click('.fx-all-episodes');
+    const states = () => [...t.doc.querySelectorAll('li button')].map(b => b.getAttribute('aria-pressed'));
+    assert.deepEqual(states(),['true','false','false','false','true']);
+    season.episodes[1].watched=false;
+    await act(async () => {refresh.resolve(data);});
+    assert.deepEqual(states(),['true','false','false','false','true']);
+    assert.equal(t.doc.querySelector('input')!.checked,false);
+    assert.equal(t.writes.length,0);
+    assert.equal(t.changes(),2);
+    await t.season(0);
+    assert.equal(t.doc.querySelector('.fx-season-actions button'),null);
+  } finally {await t.close();}
+});
+
+test('season conflict and invalid receipt require a progress refresh before a new attempt', async () => {
+  for (const reply of [Response.json({message:'Selection changed'},{status:409}), Response.json({episodeIds:[999],revision:stamp})]) {
+    const t = await setup();
+    try {
+      const writes = attachBatch(t, async () => reply);
+      const refresh = deferred<ShowSeason[]>();
+      t.io.read=()=>refresh.promise;
+      await t.click('.fx-season-actions button');
+      assert.equal(t.reads.length,2);
+      assert.ok(t.doc.querySelector('[role="alert"]'));
+      assert.ok(t.doc.querySelector<HTMLButtonElement>('.fx-season-actions button')!.disabled);
+      await t.click('.fx-season-actions button');
+      assert.equal(writes.length,1);
+      assert.equal(t.changes(),0);
+      const data=t.data();
+      data[1].episodes[1].watched=true;
+      await act(async () => {refresh.resolve(data);});
+      assert.equal(t.doc.querySelector('.fx-season-actions button'),null);
+      assert.match(t.doc.body.textContent!, /2 of 4 watched/);
+    } finally {await t.close();}
+  }
+});
+
+test('episode batches belong to the original viewer and never appear for guests', async () => {
+  const t = await setup();
+  const mark = deferred<Response>();
+  try {
+    attachBatch(t,()=>mark.promise);
+    await t.click('.fx-season-actions button');
+    t.session.user=account({id:'other',externalId:'next'},'next');
+    await t.render();
+    await act(async () => {mark.resolve(Response.json({episodeIds:[102],revision:stamp}));});
+    assert.equal(t.changes(),0);
+    assert.equal(t.doc.querySelector('button[aria-label^="Undo"]'),null);
+    t.session.user=null;
+    await t.render();
+    assert.equal(t.doc.querySelector('.fx-season-actions button'),null);
+    await t.click('li:nth-child(2) button');
+    assert.equal(t.signIns(),1);
+  } finally {await t.close();}
+});
+
+test('indexed seasons use private progress with the complete public season and refresh only the progress after saving',async()=>{
+  const index = {...fixture[1],episodes:[],episodeCount:4,watchedIds:[101]};
+  let details=0;
+  const t=await setup(false,1,[index],async()=>{
+    details++;
+    return fixture[1].episodes.map(e=>({...e,watched:false}));
+  });
+  try {
+    const writes=attachBatch(t,async()=>{
+      index.watchedIds.push(102);
+      return Response.json({episodeIds:[102],revision:stamp});
+    });
+    t.io.read=async()=>[structuredClone(index)];
+    const before=t.reads.length, detailReads=details;
+    assert.equal(detailReads,1);
+    assert.equal(t.doc.querySelectorAll('li').length,1);
+    assert.match(t.doc.body.textContent!,/Mark 1 released episode watched/);
+    await t.click('.fx-season-actions button');
+    assert.deepEqual(writes,[{action:'mark',watchedAt:null,episodes:[{id:102,season:1,number:2,previous:null}]}]);
+    assert.equal(t.reads.length,before+1);
+    assert.equal(details,detailReads);
+    assert.match(t.doc.body.textContent!,/2 of 4 watched/);
+  } finally {await t.close();}
 });

@@ -40,3 +40,15 @@ export function showSeasons(value: unknown, showId: number): ShowSeason[] {
   }).sort((a,b)=>a.number-b.number);
 }
 export function episodeReleased(episode:ShowEpisode,now=new Date()) { return Boolean(episode.date && episode.date <= now.toISOString().slice(0,10)); }
+
+export type SeasonProgressChange = {
+  episodes: {id: number; season: number; number: number; previous: null}[];
+  revision?: string;
+};
+
+export function remainingEpisodes(episodes: ShowEpisode[], season: number): SeasonProgressChange['episodes'] {
+  const today = new Date();
+  return episodes.filter(e => e.season === season && season > 0 && !e.watched && episodeReleased(e, today)
+    && Number.isFinite(Date.parse(e.date)) && new Date(e.date).toISOString().slice(0,10) === e.date)
+    .map(({id, number}) => ({id, season, number, previous:null}));
+}

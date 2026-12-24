@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, Undo2 } from 'lucide-react';
 import { useSession } from './auth';
+import { ApiError } from './api';
 import { Empty, ErrorState, Loading } from './components';
 import { errorMessage, useLoad } from './hooks';
 import { imageUrl, viewDate, type JsonObject } from './models';
-import { episodeReleased, showEpisodeSpoilers, type EpisodeSpoilerChoice, type ShowEpisode, type ShowSeason } from './showSeasons';
+import { episodeReleased, remainingEpisodes, showEpisodeSpoilers, type SeasonProgressChange, type EpisodeSpoilerChoice, type ShowEpisode, type ShowSeason } from './showSeasons';
 import './show-seasons.css';
 
 interface Props {
@@ -32,7 +33,9 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
   const [selected, setSelected] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [spoilerChoice, setSpoilerChoice] = useState<EpisodeSpoilerChoice>();
-  const [busy, setBusy] = useState<number | null>(null);
+  const [busy, setBusy] = useState<number | 'season' | null>(null);
+  const [receipt, setReceipt] = useState<SeasonProgressChange>();
+  const [progressRefresh, setProgressRefresh] = useState(0);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const lock = useRef(false);
@@ -55,7 +58,7 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
     setLoading(true);
     setLoadError('');
     // Progress refreshes retain the existing rows, selection, focus and artwork.
-    const index = revision === initialRevision.current && attempt === 0 ? initialIndex : undefined;
+    const index = revision === initialRevision.current && attempt === 0 && progressRefresh === 0 ? initialIndex : undefined;
     void api.seasons(id, user ? { uid: user.externalId, id: user.id } : undefined, controller.signal, index)
       .then(data => {
         if (active) { setSeasons(data); setLoading(false); }
@@ -64,36 +67,56 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
         if (active) { setLoadError(errorMessage(reason)); setLoading(false); }
       });
     return cancel;
-  }, [api, id, user?.externalId, user?.id, revision, attempt, initialIndex]);
+  }, [api, id, user?.externalId, user?.id, revision, attempt, progressRefresh, initialIndex]);
 
-  async function toggle(episode: ShowEpisode) {
+  function applyProgress(seasonNumber: number, episodeIds: number[], watched: boolean) {
+    // A read started before the save must not overwrite its acknowledgement.
+    cancelRead.current();
+    setLoading(false);
+    setLoadError('');
+    const changed = new Set(episodeIds);
+    setSeasons(previous => previous?.map(season => season.number !== seasonNumber ? season : ({
+      ...season,
+      watchedIds: season.watchedIds && [
+        ...season.watchedIds.filter(id => !changed.has(id)), ...(watched ? episodeIds : []),
+      ],
+      episodes: season.episodes.map(item => changed.has(item.id) ? {...item, watched} : item),
+    })));
+    onChange();
+  }
+
+  async function save(change: ShowEpisode | SeasonProgressChange) {
     if (!user) { onSignIn(); return; }
     if (lock.current) return;
     lock.current = true;
-    setBusy(episode.id);
+    setBusy('episodes' in change ? 'season' : change.id);
     setError('');
     setStatus('');
-    const watched = !episode.watched;
     try {
-      await api.setEpisodeProgress(user.externalId, user.id, id, episode.id, watched);
-      if (!mounted.current) return;
-      // A read started before the save must not overwrite its acknowledgement.
-      cancelRead.current();
-      setLoading(false);
-      setLoadError('');
-      setSeasons(previous => previous?.map(season => ({
-        ...season,
-        watchedIds: season.watchedIds && season.number === episode.season
-          ? [...season.watchedIds.filter(id => id !== episode.id), ...(watched ? [episode.id] : [])]
-          : season.watchedIds,
-        episodes: season.episodes.map(item => item.id === episode.id ? { ...item, watched } : item),
-      })));
-      setStatus(`Episode ${episode.number} marked ${watched ? 'watched' : 'unwatched'}.`);
-      onChange();
+      if ('episodes' in change) {
+        const result = await api.changeSeasonProgress(user.externalId, user.id, id, change);
+        if (!mounted.current) return;
+        const undo = !!change.revision;
+        applyProgress(change.episodes[0].season, result.episodeIds, !undo);
+        setReceipt(undo ? undefined : {episodes: change.episodes, revision:result.revision});
+        setProgressRefresh(n => n + 1);
+        const count = result.episodeIds.length;
+        const label = count === 1 ? '1 episode' : count + ' episodes';
+        setStatus(undo
+          ? `Restored ${label}.${count < change.episodes.length ? ' Later edits were kept.' : ''}`
+          : `Marked ${label} watched.`);
+      } else {
+        const watched = !change.watched;
+        await api.setEpisodeProgress(user.externalId, user.id, id, change.id, watched);
+        if (!mounted.current) return;
+        applyProgress(change.season, [change.id], watched);
+        setStatus(`Episode ${change.number} marked ${watched ? 'watched' : 'unwatched'}.`);
+      }
     } catch (reason) {
       if (mounted.current) {
         setError(errorMessage(reason));
         // Reconcile uncertain saves without removing the usable episode list.
+        if ('episodes' in change && reason instanceof ApiError && reason.status === 409) api.clearPublicReads();
         retry();
       }
     } finally {
@@ -111,6 +134,8 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
   const episodes = indexed
     ? (detail.data ?? []).map(e => ({...e, watched: watched.has(e.id)}))
     : season?.episodes ?? [];
+  const remaining = season && user ? remainingEpisodes(episodes, season.number) : [];
+  const undo = receipt && receipt.episodes[0].season === season?.number ? receipt : null;
   const canExpand = Boolean(previewCount && episodes.length > previewCount);
   const visibleEpisodes = !canExpand || expanded ? episodes : episodes.slice(0, previewCount);
   return <section id="title-episodes" className="fx-show-seasons">
@@ -121,7 +146,7 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
         {loadError && <ErrorState message={`Episode progress could not be refreshed. ${loadError}`} retry={retry}/>}
         {!season ? <Empty title="Episodes aren’t available yet">Check back when season details are available.</Empty> : <>
           <div className="fx-season-controls">
-            <label>Season<select value={season.number} onChange={event => { setSelected(Number(event.target.value)); setExpanded(false); setError(''); setStatus(''); }}>
+            <label>Season<select disabled={busy === 'season'} value={season.number} onChange={event => { setSelected(Number(event.target.value)); setExpanded(false); setError(''); setStatus(''); }}>
               {seasons?.map(item => <option key={item.id} value={item.number}>
                 {item.number === 0 ? 'Specials' : `Season ${item.number}`} · {item.episodeCount ?? item.episodes.length} episodes
               </option>)}
@@ -135,7 +160,19 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
             ? `${season.watchedIds?.length ?? episodes.filter(episode => episode.watched).length} of ${season.episodeCount ?? episodes.length} watched`
             : 'Sign in to track what you’ve watched.'}</p>
           {error && <p role="alert" className="fx-form-error">{error}</p>}
-          <p className="fx-sr-only" role="status">{status}</p>
+          <div className="fx-season-actions">
+            {remaining.length > 0 && remaining.length <= 1000 &&
+              <button type="button" className="fx-button fx-soft" disabled={busy !== null || loading || !!loadError}
+                onClick={() => void save({episodes:remaining})}>
+                <Check size={16} aria-hidden="true"/>
+                Mark {remaining.length} released {remaining.length === 1 ? 'episode' : 'episodes'} watched
+              </button>}
+            <span className="fx-small" role="status">{busy === 'season' ? 'Saving progress…' : status}</span>
+            {undo && <button type="button" className="fx-text-button" disabled={busy !== null || loading || !!loadError}
+              onClick={() => void save(undo)} aria-label="Undo marking released episodes watched">
+              <Undo2 size={16} aria-hidden="true"/> Undo
+            </button>}
+          </div>
           {indexed && detail.loading ? <Loading layout="episodes" label="Loading episodes…"/>
             : indexed && detail.error ? <ErrorState message={detail.error} retry={retry}/>
             : !episodes.length ? <p>No episodes are listed for this season yet.</p>
@@ -163,7 +200,7 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
                   aria-pressed={episode.watched}
                   aria-label={`Mark season ${episode.season} episode ${episode.number} ${episode.watched ? 'unwatched' : 'watched'}`}
                   disabled={busy !== null || episode.season < 1 || (!episode.watched && !released)}
-                  onClick={() => void toggle(episode)}>
+                  onClick={() => void save(episode)}>
                   {episode.watched && <Check size={17} aria-hidden="true"/>}
                   {busy === episode.id ? 'Saving…' : episode.season < 1 ? 'Special · details only'
                     : episode.watched ? 'Watched' : released ? 'Mark watched' : 'Not aired yet'}

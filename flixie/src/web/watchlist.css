@@ -28,3 +28,19 @@
   .flixie-web .fx-watchlist-toolbar > .fx-watchlist-search { flex-basis: 100%; }
   .flixie-web .fx-watchlist-toolbar > .fx-watchlist-filter-toggle { flex-grow: 1; }
 }
+
+.flixie-web .fx-watchlist-mood { margin-top: 18px; padding-block: 18px; border-block: 1px solid var(--fx-line); }
+.flixie-web .fx-watchlist-filter-panel:not([hidden]) + .fx-watchlist-mood { margin-top: 0; border-top: 0; }
+.flixie-web .fx-mood-controls, .flixie-web .fx-mood-actions, .flixie-web .fx-mood-controls fieldset > div {
+  display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center;
+}
+.flixie-web .fx-mood-controls { align-items: start; row-gap: 16px; }
+.flixie-web .fx-mood-controls > label, .flixie-web .fx-mood-controls legend { font-size: var(--fx-type-label); font-weight: 700; }
+.flixie-web .fx-mood-controls > label { display: grid; gap: 6px; flex: 1 1 13rem; min-width: 0; }
+.flixie-web .fx-mood-controls fieldset { flex: 3 1 29rem; min-width: 0; border: 0; padding: 0; }
+.flixie-web .fx-mood-controls fieldset label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.flixie-web .fx-mood-controls input[type=checkbox] { width: 18px; height: 18px; min-height: 0; padding: 0; accent-color: var(--fx-brand); }
+.flixie-web .fx-watchlist-mood > p { margin-block: 12px; max-width: 68ch; }
+.flixie-web .fx-mood-actions button { min-height: 44px; }
+.flixie-web .fx-match-reason { margin-top: 8px; line-height: 1.5; overflow-wrap: anywhere; color: var(--fx-muted); }
+.flixie-web .fx-match-reason strong { color: var(--fx-purple); }

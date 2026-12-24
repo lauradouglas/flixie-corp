@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, CalendarPlus, Check, ChevronDown, Film as FilmIcon, Heart, Home, Layers, Lightbulb, Moon, Mountain, Smile, Sofa, Sparkles, Sun, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarPlus, Check, ChevronDown, Film as FilmIcon, Home, Layers, Sparkles, Users } from 'lucide-react';
 import { useSession } from './auth';
 import { Avatar, Loading, ErrorState, FilmMeta, Poster, Sheet } from './components';
 import { errorMessage } from './hooks';
 import { useAudienceDirectory } from './useAudienceDirectory';
 import type { Film } from './models';
 import { pickGenres, type PickPreferences } from './pickForUs';
+import { concerns, moods } from './moods';
 import { pickLanguages } from './pickLanguages';
 import { emptyDeck, fillDeck, passPick, undoPick } from './pickDeck';
 import { pickerPlanContext, type PickPlanContext } from './watchPlanCreation';
@@ -14,22 +15,20 @@ import WatchPlanComposer from './WatchPlanComposer';
 import PickerServices from './PickerServices';
 import './pick-for-us.css';
 
-const moods=[['laugh','Have a laugh',Smile],['hooked','Get hooked',FilmIcon],['feel_good','Feel good',Sun],['escape','Escape somewhere',Mountain],['switch_off','Switch off',Sofa],['feel_something','Feel something',Heart],['challenged','Be challenged',Lightbulb],['scared','Get scared',Moon]] as const;
-const concerns=[['horror','Horror'],['violence','Graphic violence'],['bleak','Bleak tone'],['heavy','Heavy themes']];
 function Choice({selected,children,onClick,icon,disabled=false,mood}:{selected:boolean;children:ReactNode;onClick:()=>void;icon?:ReactNode;disabled?:boolean;mood?:string}){
   return <button type="button" className="fx-pick-choice" data-mood={mood} aria-pressed={selected} onClick={onClick} disabled={disabled}>{icon}<span>{children}</span>{selected&&<Check size={17} aria-hidden="true"/>}</button>;
 }
 export default function PickForUs({onClose,onChoose,onPlanSaved,onViewPlans,initialMood,initialFriend}:{onClose:()=>void;onChoose:(film:Film)=>void;onPlanSaved:()=>void;onViewPlans:()=>void;initialMood?:'laugh'|'hooked';initialFriend?:string}){
   const {api,user}=useSession(),owner=useRef({uid:user!.externalId,id:user!.id}),active=useRef(true),lock=useRef(false),body=useRef<HTMLDivElement>(null),heading=useRef<HTMLHeadingElement>(null);
   const [step,setStep]=useState(0),[company,setCompany]=useState<'solo'|'friend'|'group'>(initialFriend?'friend':'solo'),[viewer,setViewer]=useState(initialFriend??''),[mood,setMood]=useState(initialMood??'any'),[minutes,setMinutes]=useState<number|null>(null),[venue,setVenue]=useState<'streaming'|'cinema'>('streaming'),[watching,setWatching]=useState<'together'|'separately'>('together'),[rent,setRent]=useState(false),[request,setRequest]=useState(''),[rewatches,setRewatches]=useState(false),[avoid,setAvoid]=useState<string[]>([]),[genreIds,setGenres]=useState<number[]>([]),[genreMatch,setGenreMatch]=useState<'any'|'all'>('any'),[languages,setLanguages]=useState<string[]>([]),[languageQuery,setLanguageQuery]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  const directory = useAudienceDirectory(owner.current, step === 0 ? 'solo' : company === 'friend' ? 'friends' : company);
+  const directory = useAudienceDirectory(owner.current, step === 0 ? 'solo' : company === 'friend' ? 'friends' : company, viewer);
   const [services,setServices]=useState({editing:false,busy:false});
   const [results,setResults]=useState<Awaited<ReturnType<typeof api.pickForUs>>|null>(null),[deck,setDeck]=useState(emptyDeck),submitted=useRef<PickPreferences|null>(null);
   const [planFilm,setPlanFilm]=useState<Film|null>(null),[planContext,setPlanContext]=useState<PickPlanContext|null>(null);
   useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
   useEffect(()=>{body.current?.scrollTo({top:0});heading.current?.focus({preventScroll:true});},[step,results!==null,deck.current?.film.id]);
   const friend = directory.friends.find(p => p.id === viewer);
-  const group = directory.groups.find(g => g.id === viewer);
+  const group = directory.group;
   const people=friend?[user!,friend]:group?.members??[user!],solo=company==='solo',valid=solo||!!friend||!!group;
   const genreLabel=genreIds.length?genreIds.map(id=>pickGenres[id]).join(genreMatch==='any'?' or ':' + '):'Any genre',moodLabel=moods.find(([id])=>id===mood)?.[1]??'Any mood',companyLabel=solo?'Just me':friend?`With ${friend.firstName||friend.username}`:group?.name??'Choose your people';
   const selected=deck.current,selectedLanguages=languages.map(code=>pickLanguages[code]??code).join(' or ')||'Any language';
@@ -75,7 +74,7 @@ export default function PickForUs({onClose,onChoose,onPlanSaved,onViewPlans,init
               <select value={viewer} onChange={e => setViewer(e.target.value)}>
                 <option value="">Choose {company === 'friend' ? 'a friend' : 'a group'}</option>
                 {directory.friends.map(p => <option key={p.id} value={p.id}>{p.firstName || p.username}</option>)}
-                {directory.groups.map(g => <option key={g.id} value={g.id}>{g.name} · {g.members.length} people</option>)}
+                {directory.groups.map(g => <option key={g.id} value={g.id}>{g.name} · {'memberCount' in g ? g.memberCount : g.members.length} people</option>)}
               </select>
             </label>
             {directory.loading && <Loading layout="rows" count={2} label="Loading your people…"/>}

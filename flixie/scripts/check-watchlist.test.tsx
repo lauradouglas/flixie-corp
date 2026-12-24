@@ -965,3 +965,122 @@ test('Diary retains data through a temporary failure and drops it on access loss
     assert.ok(t.doc.querySelector('main .fx-loading-diary'));
   } finally { await t.close(); }
 });
+
+const moodToggle = '.fx-watchlist-toolbar button:last-child';
+const findMood = '.fx-mood-actions .fx-primary';
+const moodResult = {tier:'possible',eligible:true,unknownAvoids:[],reasons:['A warm story.']};
+
+test('Watchlist mood batches start at 25, adapt only to the advertised size and keep movie and TV IDs separate',async()=>{
+  const titles = Array.from({length:125},(_,i) => film({id:i || 1,title:'Saved '+i},i ? 'movie' : 'show'));
+  for (const maxTitles of [undefined,100]) {
+    const sizes:number[]=[];
+    const api = new FlixieApi('https://example.invalid',()=>({uid:'owner',token:async()=>'local'}),async(url,init)=>{
+      assert.equal(String(url),'https://example.invalid/recommendations/watchlist-fit');
+      assert.equal(init.method,'POST');
+      assert.equal(new Headers(init.headers).get('Authorization'),'Bearer local');
+      assert.equal(init.cache,'no-store');
+      const body=JSON.parse(String(init.body));
+      const offset = sizes.reduce((sum,n)=>sum+n,0);
+      sizes.push(body.titles.length);
+      assert.deepEqual(body,{titles:titles.slice(offset,offset+body.titles.length).map(({id,kind})=>({id,mediaType:kind})),
+        mood:'feel_good',avoid:['horror'],batch:true,includePossible:true,includeUnknownContent:false});
+      const results=body.titles.map(({id,mediaType}:{id:number;mediaType:string})=>({
+        ...moodResult,id,mediaType,eligible:id!==2,unknownAvoids:id===3?['horror']:[],tier:id===4?'excluded':id===5?'unknown':mediaType==='movie'?'match':'possible',
+      }));
+      return Response.json({results:[...results,{...moodResult,id:999,mediaType:'show'}],maxTitles});
+    });
+    const result=await api.watchlistMatches('owner',titles,'feel_good',['horror'],new AbortController().signal);
+    assert.deepEqual(sizes,maxTitles?[25,100]:[25,25,25,25,25]);
+    assert.equal(result.size,121);
+    assert.equal(result.get('movie:1')?.tier,'match');
+    assert.equal(result.get('show:1')?.tier,'possible');
+    assert.deepEqual(result.get('movie:124')?.reasons,['A warm story.']);
+  }
+});
+
+test('mood matching uses current filters, shows reasons and confidence and restores the original position and sort',async()=>{
+  const t=await setup();
+  try {
+    const queries:unknown[]=[];
+    let position=0;
+    Object.defineProperty(t.dom.window,'scrollY',{value:214});
+    t.dom.window.scrollTo = (options: ScrollToOptions | number, y?: number) => {
+      position = typeof options === 'number' ? y : options.top;
+    };
+    const client = new FlixieApi('https://example.invalid',()=>({uid:'fixture-uid',token:async()=>'local'}),async(_url,init)=>{
+      queries.push(JSON.parse(String(init.body)));
+      return Response.json({results:[
+        {...moodResult,id:912649,mediaType:'movie'},
+        {...moodResult,id:557,mediaType:'movie',tier:'match',reasons:['Reviewed for this mood.']},
+        {...moodResult,id:348,mediaType:'movie',eligible:false},
+        {...moodResult,id:4,mediaType:'movie',unknownAvoids:['horror']},
+      ]});
+    });
+    Object.assign(t.api,{watchlistMatches:client.watchlistMatches.bind(client)});
+    const names = () => [...t.doc.querySelectorAll('.fx-film-title')].map(n=>n.textContent);
+    await t.set('Type','movie');
+    await t.set('Sort by','titleDesc');
+    const before=names();
+    await t.click(moodToggle);
+    await t.set('Mood','feel_good');
+    await t.click('.fx-watchlist-mood input');
+    assert.equal(queries.length,0);
+    await t.click(findMood);
+    assert.deepEqual(queries,[{titles:select({media:'movie',sort:'titleDesc'}).map(f=>({id:f.id,mediaType:f.kind})),
+      mood:'feel_good',avoid:['horror'],includePossible:true,includeUnknownContent:false,batch:true}]);
+    assert.deepEqual(names(),['Spider-Man','The Odyssey']);
+    assert.match(t.doc.querySelector('#watchlist-results')!.textContent!,/Mood matchReviewed for this mood.*Possible matchA warm story/);
+    await t.click('.fx-mood-actions .fx-text-button');
+    assert.equal(position,214);
+    assert.deepEqual(names(),before);
+    assert.equal(t.doc.activeElement,t.doc.querySelector(moodToggle));
+    assert.equal(queries.length,1);
+  } finally {await t.close();}
+});
+
+test('mood errors keep browsing available, retry supports empty results and stale searches are discarded',async()=>{
+  const t=await setup();
+  try {
+    let attempts=0, stopped:AbortSignal, finish:(value:Map<string,unknown>)=>void;
+    Object.assign(t.api,{watchlistMatches:async (_uid:string,_titles:Film[],_mood:string,_avoid:string[],signal:AbortSignal)=>{
+      attempts++;
+      if (attempts===1) throw Error('Try again later');
+      if (attempts===2) return new Map();
+      stopped=signal;
+      return new Promise(resolve=>{finish=resolve;});
+    }});
+    await t.click(moodToggle);
+    await t.set('Mood','laugh');
+    await t.click(findMood);
+    assert.equal(t.doc.querySelectorAll('.fx-film').length,5);
+    await t.click('.fx-watchlist-mood .fx-error button');
+    assert.match(t.doc.body.textContent!,/No matches for this mood/);
+    await t.set('Mood','hooked');
+    assert.equal(t.doc.querySelectorAll('.fx-film').length,5);
+    await t.click(findMood);
+    await t.set('Search your watchlist','Alien');
+    assert.ok(stopped!.aborted);
+    await act(async()=>{finish(new Map([['movie:4',moodResult]]));});
+    assert.equal(t.doc.querySelector('.fx-film-title')?.textContent,'Alien');
+    assert.equal(t.doc.querySelector('.fx-match-reason'),null);
+    await t.click(findMood);
+    t.session.user=account({id:'other',externalId:'other-uid'},'other-uid');
+    await t.render();
+    assert.ok(stopped!.aborted);
+    await act(async()=>{finish(new Map([['movie:348',moodResult]]));});
+    assert.equal(t.doc.querySelector('.fx-match-reason'),null);
+    assert.equal(attempts,4);
+  } finally {await t.close();}
+});
+
+test('an interrupted second mood batch never returns a partial list or starts another read',async()=>{
+  const candidates=Array.from({length:75},(_,i)=>film({id:i+1,title:'Film'}));
+  const controller=new AbortController();
+  let calls=0;
+  const api=new FlixieApi('https://example.invalid',()=>({uid:'fixture',token:async()=>'local'}),async()=>{
+    if (++calls===2) controller.abort();
+    return Response.json({results:[{...moodResult,id:1,mediaType:'movie'}]});
+  });
+  await assert.rejects(api.watchlistMatches('fixture',candidates,'feel_good',[],controller.signal),{name:'AbortError'});
+  assert.equal(calls,2);
+});
