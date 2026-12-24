@@ -30,6 +30,12 @@ async function setup(personSnapshot = snapshot) {
   return {
     doc,
     click: async (selector: string) => act(async () => (doc.querySelector(selector) as HTMLElement).click()),
+    jumpTo: async (hash: string) => act(async () => {
+      const changed = new Promise<void>(resolve => dom.window.addEventListener('hashchange', () => resolve(), { once: true }));
+      doc.querySelector<HTMLAnchorElement>(`.fx-person-section-links a[href="${hash}"]`)!.click();
+      await changed;
+      assert.equal(dom.window.location.hash, hash);
+    }),
     value: async (selector: string, value: string) => act(async () => {
       const element = doc.querySelector(selector) as HTMLInputElement | HTMLSelectElement;
       const prototype = element.tagName === 'INPUT' ? dom.window.HTMLInputElement.prototype : dom.window.HTMLSelectElement.prototype;
@@ -95,9 +101,9 @@ test('guests can jump from the full filmography back to Known for and open a tit
   try {
     const active = () => t.doc.querySelector('.fx-person-section-links [aria-current]')?.getAttribute('href');
     assert.equal(active(), '#person-known-for');
-    await t.click('a[href="#person-credits"]');
+    await t.jumpTo('#person-credits');
     assert.equal(active(), '#person-credits');
-    await t.click('a[href="#person-known-for"]');
+    await t.jumpTo('#person-known-for');
     assert.equal(active(), '#person-known-for');
     assert.equal(t.doc.querySelector('#person-known-for a')?.getAttribute('href'), '/movies/157336');
     assert.equal(t.doc.querySelector('#person-known-for .fx-save-film'), null);
@@ -109,12 +115,10 @@ test('without highlights section navigation starts at Filmography and identifies
   try {
     assert.equal(t.doc.querySelector('#person-known-for, a[href="#person-known-for"]'), null);
     assert.equal(t.doc.querySelector('.fx-person-section-links [aria-current]')!.getAttribute('href'), '#person-credits');
-    await t.click('.fx-person-section-links a[href="#person-photos"]');
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
+    await t.jumpTo('#person-photos');
     assert.equal(t.doc.querySelector('.fx-person-section-links [aria-current]')!.getAttribute('href'), '#person-photos');
     assert(t.doc.querySelector('#person-photos'));
-    await t.click('.fx-person-section-links a[href="#person-credits"]');
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
+    await t.jumpTo('#person-credits');
     assert.equal(t.doc.querySelector('.fx-person-section-links [aria-current]')!.getAttribute('href'), '#person-credits');
   } finally { await t.close(); }
 });
