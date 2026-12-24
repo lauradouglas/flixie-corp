@@ -10,9 +10,9 @@ import { maxSavedProviders, savedProviders } from "./watchProviders";
 import { directorPeople, talent, talentCredits } from "./personDetails";
 import { userProfile, profilePosts, profileFriends } from './userProfiles';
 import { rankedFavourites, sameFavouriteMembership, type RankedFavourite } from './favouriteRanking';
-import { showSeasons, type ShowSeason } from './showSeasons';
+import { showSeasons, type SeasonProgressChange, type ShowSeason } from './showSeasons';
 import { planReceiptMatches, type PlanCreateInput } from './watchPlanCreation';
-import { pickGroups, pickRequest, pickResults, type PickPreferences } from './pickForUs';
+import { pickGroupMembers, pickGroups, pickRequest, pickResults, type PickPreferences } from './pickForUs';
 import {
   account,
   activity,
@@ -48,6 +48,11 @@ function loadWatchedLibrary() {
 
 function validReviewCount(value: unknown) {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+export interface WatchlistFit {
+  tier: 'match' | 'possible';
+  reasons: string[];
 }
 
 export const movieBatchSize = 25;
@@ -659,6 +664,36 @@ export class FlixieApi {
     if (raw.detailsIncluded !== true) throw new ApiError('Watchlist filter details are not available yet. Please try again later.');
     return watchlist(raw);
   }
+  async watchlistMatches(uid: string, titles: Film[], mood: string, avoid: string[], signal: AbortSignal) {
+    const matches = new Map<string, WatchlistFit>();
+    let limit = 25;
+    for (let offset = 0; offset < titles.length;) {
+      signal.throwIfAborted();
+      this.assertIdentity(uid);
+      const batch = titles.slice(offset, offset + limit);
+      const body = {
+        titles: batch.map(({id, kind}) => ({id, mediaType:kind})),
+        mood, avoid, batch:true, includePossible:true, includeUnknownContent:false,
+      };
+      const result = object(await this.request('/recommendations/watchlist-fit', {method:'POST', body, signal}));
+      this.assertIdentity(uid);
+      signal.throwIfAborted();
+      if (!Array.isArray(result.results)) throw new ApiError('Your matches could not be loaded.');
+      const requested = new Set(batch.map(mediaKey));
+      for (const row of result.results.map(object)) {
+        if ((row.mediaType !== 'movie' && row.mediaType !== 'show') || !Number.isSafeInteger(row.id) ||
+          row.eligible !== true || (row.tier !== 'match' && row.tier !== 'possible')) continue;
+        const key = row.mediaType + ':' + row.id;
+        if (!requested.has(key)) continue;
+        if (avoid.length && (!Array.isArray(row.unknownAvoids) || row.unknownAvoids.length)) continue;
+        const reasons = list(row.reasons).map(reason => text(reason).trim()).filter(Boolean);
+        matches.set(key, {tier:row.tier, reasons});
+      }
+      offset += batch.length;
+      limit = result.maxTitles === 100 ? 100 : 25;
+    }
+    return matches;
+  }
   async watchSoon() {
     const raw = object(await this.request("/users/me/watch-soon"));
     return list(raw.items).map((row) => film(object(row).movie));
@@ -911,7 +946,13 @@ export class FlixieApi {
   }
   async pickerGroups(uid:string,ownerId:string,signal?:AbortSignal){
     this.assertIdentity(uid);
-    return pickGroups(await this.request(`/groups/user/${encodeURIComponent(ownerId)}`,{signal}),ownerId);
+    return pickGroups(await this.request(`/groups/user/${encodeURIComponent(ownerId)}?view=social`,{signal}),ownerId);
+  }
+  async pickerGroupMembers(uid: string, ownerId: string, groupId: string, signal: AbortSignal) {
+    this.assertIdentity(uid);
+    const rows = await this.request(`/groups/${encodeURIComponent(groupId)}/members`, {signal});
+    this.assertIdentity(uid);
+    return pickGroupMembers(rows, groupId, ownerId);
   }
   async pickForUs(uid:string,preferences:PickPreferences){
     this.assertIdentity(uid);
@@ -936,6 +977,25 @@ export class FlixieApi {
     }
     // Only episode metadata is public. Progress comes from the active viewer's index.
     return showSeasons({id, seasons: [raw]}, id)[0].episodes;
+  }
+  async changeSeasonProgress(uid: string, owner: string, showId: number, change: SeasonProgressChange) {
+    this.assertIdentity(uid);
+    const {episodes, revision} = change;
+    const ids = new Set(episodes.map(e => e.id));
+    if (!episodes.length || episodes.length > 1000 || ids.size !== episodes.length)
+      throw new ApiError('This selection cannot be saved together. Update individual episodes instead.');
+    const body = revision
+      ? {action:'undo', episodes, revision, restoreWatched:false}
+      : {action:'mark', episodes, watchedAt:null};
+    const path = `/users/${encodeURIComponent(owner)}/shows/${showId}/episodes/progress`;
+    const result = object(await this.request(path, {method:'PATCH', body}));
+    this.assertIdentity(uid);
+    const updated = result.episodeIds;
+    const stamp = text(result.revision);
+    if (!Array.isArray(updated) || updated.some(id => !ids.has(id)) || new Set(updated).size !== updated.length ||
+      (!revision && (updated.length !== ids.size || !Number.isFinite(Date.parse(stamp)) || new Date(stamp).toISOString() !== stamp)))
+      throw new ApiError('The episode update could not be confirmed. Refresh your progress before trying again.');
+    return {episodeIds: updated as number[], revision: stamp};
   }
   async setEpisodeProgress(uid:string,owner:string,showId:number,episodeId:number,watched:boolean){
     this.assertIdentity(uid);

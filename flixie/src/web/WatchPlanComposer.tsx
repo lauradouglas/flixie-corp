@@ -17,12 +17,12 @@ export default function WatchPlanComposer({ film, context, fromTitle = false, on
   const { api, user } = useSession();
   const owner = useRef({uid:user!.externalId,id:user!.id}), active = useRef(true), attempt = useRef(new WatchPlanSubmission()), draftId = useRef(crypto.randomUUID());
   const [audience,setAudience] = useState<'solo'|'friends'|'group'>(context.viewer.type==='solo'?'solo':context.viewer.type==='friend'?'friends':'group');
-  const { friends, groups, loading: directoryLoading, error: directoryError, retry } = useAudienceDirectory(owner.current, audience);
   const [friendIds,setFriendIds] = useState<string[]>(context.viewer.type==='friend'?[context.viewer.id]:[]), [groupId,setGroupId] = useState(context.viewer.type==='group'?context.viewer.id:'');
   const [place,setPlace] = useState<PlanPlaceKind>(context.place),[hostId,setHostId] = useState(owner.current.id),[venue,setVenue] = useState(''),[day,setDay] = useState(''),[time,setTime] = useState('');
   const [busy,setBusy] = useState(false),[uncertain,setUncertain] = useState(false),[error,setError] = useState(''),[saved,setSaved] = useState<Plan|null>(null);
   useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
-  const group = groups.find(g => g.id === groupId);
+  const { friends, groups, group, loading: directoryLoading, error: directoryError, retry } =
+    useAudienceDirectory(owner.current, audience, groupId);
   const invitees = audience === 'group' ? group?.members.filter(p => p.id !== owner.current.id) ?? []
     : friends.filter(p => friendIds.includes(p.id));
   const participants = [user!, ...invitees];
@@ -31,7 +31,7 @@ export default function WatchPlanComposer({ film, context, fromTitle = false, on
   async function save(event: FormEvent) {
     event.preventDefault(); if(busy)return;setBusy(true);setError('');
     try {
-      const result = await attempt.current.save(()=>createPlanInput({id:draftId.current,ownerId:owner.current.id,film,audience,friendIds,groupId,friends,groups,place,hostId,venue,day,time}), input=>api.createWatchPlan(owner.current.uid,owner.current.id,input));
+      const result = await attempt.current.save(()=>createPlanInput({id:draftId.current,ownerId:owner.current.id,film,audience,friendIds,groupId,friends,groups:group ? [group] : [],place,hostId,venue,day,time}), input=>api.createWatchPlan(owner.current.uid,owner.current.id,input));
       if(active.current){setSaved(result);onSaved();}
     } catch(error) {if(active.current){setError(errorMessage(error));setUncertain(attempt.current.snapshot!==null);}}
     finally {if(active.current)setBusy(false);}
@@ -44,13 +44,13 @@ export default function WatchPlanComposer({ film, context, fromTitle = false, on
       <form id="fx-plan-compose-form" onSubmit={e=>void save(e)}>
         <fieldset disabled={busy||uncertain}>
           <legend>Who’s coming?</legend>
-          <div className="fx-plan-audience" role="group" aria-label="Plan audience">{(['solo','friends','group'] as const).map(value=><button key={value} type="button" className="fx-button" aria-pressed={audience===value} onClick={()=>{setAudience(value);setHostId(owner.current.id);}}>{({solo:'Just me',friends:'Invite friends',group:'My group'})[value]}</button>)}</div>
+          <div className="fx-plan-audience" role="group" aria-label="Plan audience">{(['solo','friends','group'] as const).map(value=><button key={value} type="button" className="fx-button" aria-pressed={audience===value} onClick={()=>{setAudience(value);if(value!=='group')setGroupId('');setHostId(owner.current.id);}}>{({solo:'Just me',friends:'Invite friends',group:'My group'})[value]}</button>)}</div>
           {audience==='friends'&&<>
             <p className="fx-small fx-muted">Choose up to 20 friends. Only the people you select will be invited.</p>
             {!!friends.length&&<ul className="fx-plan-friend-choices">{friends.map(person=><li key={person.id}><label><input type="checkbox" checked={friendIds.includes(person.id)} disabled={!friendIds.includes(person.id)&&friendIds.length>=20} onChange={e=>{setFriendIds(e.target.checked?[...friendIds,person.id]:friendIds.filter(id=>id!==person.id));if(!e.target.checked&&hostId===person.id)setHostId(owner.current.id);}}/><Avatar person={person}/><span><strong>{person.firstName||person.username}</strong>{person.firstName&&<small>@{person.username}</small>}</span></label></li>)}</ul>}
             {!directoryLoading&&!directoryError&&!friends.length&&<p>No friends to invite yet. You can save a plan just for you.</p>}
           </>}
-          {audience==='group'&&<><label className="fx-plan-input">Choose your group<select value={groupId} onChange={e=>{setGroupId(e.target.value);setHostId(owner.current.id);}}><option value="">Choose a group</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name} · {g.members.length} people</option>)}</select></label>{!directoryLoading&&!directoryError&&!groups.length&&<p>No eligible groups yet. Invite individual friends instead.</p>}</>}
+          {audience==='group'&&<><label className="fx-plan-input">Choose your group<select value={groupId} onChange={e=>{setGroupId(e.target.value);setHostId(owner.current.id);}}><option value="">Choose a group</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name} · {'memberCount' in g ? g.memberCount : g.members.length} people</option>)}</select></label>{!directoryLoading&&!directoryError&&!groups.length&&<p>No eligible groups yet. Invite individual friends instead.</p>}</>}
           {directoryLoading&&<Loading layout="rows" count={2} label="Loading your people…"/>}
           {directoryError&&<ErrorState message={directoryError} retry={retry}/>}
           {unavailable&&!directoryLoading&&!directoryError&&<p role="alert">Your earlier selection is unavailable. Choose who to invite again.</p>}

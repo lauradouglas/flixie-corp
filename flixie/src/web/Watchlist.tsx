@@ -6,6 +6,8 @@ import {Empty, ErrorState, FilmCard, Loading} from './components';
 import {useWatchlistItems, type WatchlistLibrary} from './useWatchlistLibrary';
 import type {PageActions} from './pages';
 import {defaultWatchlistFilters, selectWatchlist, watchlistFilterCount, watchlistOptions, watchlistSorts, type WatchlistFilters} from './watchlistSelection';
+import {MatchReason, useWatchlistMood} from './WatchlistMood';
+import {mediaKey} from './models';
 import './watchlist.css';
 import WatchedPage from './Watched';
 import {navigate} from './routing';
@@ -66,6 +68,9 @@ function SavedWatchlist({library, actions, revision = 0}: Props) {
   const selected = useMemo(() => selectWatchlist(items, filters), [items, filters]);
   const options = useMemo(() => watchlistOptions(items), [items]);
   const count = watchlistFilterCount(filters);
+  const mood = useWatchlistMood(selected, filters, revision, library.loading || !!library.error || (count > 0 && details.loading));
+  const visible = mood.ordered ?? selected;
+  const page = mood.matches ? mood : {limit, showMore};
   const hasFilters = count > 0 || Boolean(filters.query) || filters.media !== 'all' || filters.sort !== 'recent';
   function change<K extends keyof WatchlistFilters>(key: K) {
     return (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setFilters({...filters, [key]: event.target.value});
@@ -80,6 +85,7 @@ function SavedWatchlist({library, actions, revision = 0}: Props) {
         <label>Type<select value={filters.media} onChange={change('media')}><option value="all">Films &amp; TV</option><option value="movie">Films</option><option value="show">TV shows</option></select></label>
         <label>Sort by<select value={filters.sort} onChange={change('sort')}>{watchlistSorts.map(([value, label]) => <option key={value} value={value} disabled={!ready && !['recent','titleAsc','titleDesc'].includes(value)}>{label}</option>)}</select></label>
         <button type="button" className="fx-button fx-watchlist-filter-toggle" aria-expanded={expanded} aria-controls={filterId} onClick={() => setExpanded(value => !value)}><SlidersHorizontal size={18} aria-hidden="true"/>Filters{count > 0 ? ` (${count})` : ''}</button>
+        {user && mood.toggle}
       </div>
       <div id={filterId} className="fx-watchlist-filter-panel" hidden={!expanded}>
         {!ready && <p className="fx-small fx-muted" role="status">{details.error ? 'Search, type and title sorting are available. Other filters need title details.' : 'Loading details for your filters…'}</p>}
@@ -94,16 +100,23 @@ function SavedWatchlist({library, actions, revision = 0}: Props) {
         </fieldset>
         <p className="fx-small fx-muted">Length is film runtime or the longest known regular episode. Titles with an unknown length or rating are excluded when that filter is set.</p>
       </div>
+      {user && mood.panel}
       {details.error && <div className="fx-watchlist-details-error" role="alert"><p>{details.error}</p><button type="button" className="fx-text-button" onClick={details.retry}>Retry filter details</button></div>}
       <div className="fx-watchlist-results-summary">
-        <p role="status" aria-live="polite" aria-atomic="true">{selected.length} of {items.length} {items.length === 1 ? 'title' : 'titles'}</p>
+        <p role="status" aria-live="polite" aria-atomic="true">{mood.matches ? `${visible.length} ${visible.length === 1 ? 'match' : 'matches'} from ${selected.length}` : `${selected.length} of ${items.length}`} {(mood.matches ? selected.length : items.length) === 1 ? 'title' : 'titles'}</p>
         {hasFilters && <button type="button" className="fx-text-button" onClick={clear}><X size={16} aria-hidden="true"/>Clear search &amp; filters</button>}
       </div>
       <div id="watchlist-results" ref={results}>
-        {count > 0 && !ready && details.loading ? <Loading layout="collection" label="Applying your watchlist filters…"/> : selected.length ? <>
-          <div className="fx-collection">{selected.slice(0, limit).map(item => <FilmCard key={`${item.kind}:${item.id}`} film={item} saved onOpen={openTitle} onSave={actions.save} busy={actions.busyIds.has(`${item.kind}:${item.id}`)}/>)}</div>
-          <ShowMore controls="watchlist-results" label="Show more saved titles" limit={limit} total={selected.length} onMore={showMore}/>
-        </> :
+        {count > 0 && !ready && details.loading ? <Loading layout="collection" label="Applying your watchlist filters…"/> : visible.length ? <>
+          <div className="fx-collection">{visible.slice(0, page.limit).map(item => {
+            const key = mediaKey(item), fit = mood.matches?.get(key);
+            return <FilmCard key={key} film={item} saved onOpen={openTitle} onSave={actions.save} busy={actions.busyIds.has(key)}>
+              {fit && <MatchReason fit={fit}/>}
+            </FilmCard>;
+          })}</div>
+          <ShowMore controls="watchlist-results" label="Show more saved titles" limit={page.limit} total={visible.length} onMore={page.showMore}/>
+        </> : mood.matches ?
+          <Empty title="No matches for this mood">Try a different mood or <button type="button" className="fx-text-button" onClick={mood.clear}>return to your Watchlist</button>.</Empty> :
           <Empty title="No matching titles">Try another search or filter, or <button type="button" className="fx-text-button" onClick={clear}>clear search &amp; filters</button>.</Empty>}
       </div>
     </> : <Empty title="Keep your next watch close">Search for a film above, then save it here for another night.</Empty>}

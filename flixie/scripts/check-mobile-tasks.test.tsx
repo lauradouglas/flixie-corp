@@ -424,3 +424,70 @@ test('oversized service selections stay editable across search, the limit and a 
     assert.match(document.querySelector('.fx-pick-services p')!.textContent!, /Channel 50 · Channel 52$/);
   } finally { await t.close(); }
 });
+
+for (const picker of [true,false]) {
+  test(`${picker ? 'Pick for Us' : 'Watch Plan'} waits for the selected group, ignores late members and includes every host`, async () => {
+    const requests: string[] = [];
+    const member = (id:string, inviteStatus='ACCEPTED') => ({memberId:id,inviteStatus,
+      user:{id,username:id,firstName:id,profileBadges:[{badge:'OG_USER'}]}});
+    const firstFive = Array.from({length:5},(_,i) => member('friend-'+i));
+    let resolveEarlier: (response:Response) => void;
+    let attempts = 0;
+    const api = new FlixieApi('https://example.invalid', () => identity, async (url,init) => {
+      const path = String(url).slice('https://example.invalid'.length);
+      requests.push(path);
+      assert.equal(init?.cache,'no-store');
+      assert.equal(new Headers(init?.headers).get('Authorization'),'Bearer fixture-token');
+      if (path.includes('/user/')) return Response.json({
+        groups:[1,2,6,12,13].map(memberCount => ({id:'club'+memberCount,name:'Club '+memberCount,memberCount,memberPreview:firstFive})),
+        invites:[{id:'invite',name:'Not joined',memberCount:8}],
+      });
+      if (path.includes('/club2/')) return new Promise<Response>(resolve => {resolveEarlier = resolve;});
+      if (path.includes('/club6/')) return Response.json([...firstFive,member(user.id,'PENDING')]);
+      if (!attempts++) return new Response(null,{status:503});
+      return Response.json([...firstFive,member(user.id),...Array.from({length:6},(_,i) => member('host-'+i)),member('pending','PENDING')]);
+    });
+    api.savedProviders = async () => [];
+    const t = await setup(api);
+    try {
+      if (picker) {
+        await t.render(createElement(runtime.Picker,{onClose(){},onChoose(){},onPlanSaved(){},onViewPlans(){}}));
+        await act(async () => t.button('Continue').click());
+      } else await t.render(createElement(runtime.Composer,{film:title,context:{viewer:{type:'solo'},place:'home'},
+        onBack(){},onClose(){},onSaved(){},onViewPlans(){}}));
+      assert.deepEqual(requests,[]);
+      await act(async () => t.button(picker?'Group':'My group').click());
+      const select = t.dialog().querySelector('select')!;
+      const submit = () => t.button(picker?'Find our film':'Create plan & invite');
+      const choose = (value:string) => act(async () => {
+        select.value=value;
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+      });
+      assert.deepEqual([...select.options].map(o=>o.value),['','club2','club6','club12']);
+      assert.match(select.textContent!,/Club 12 · 12 people/);
+      assert.deepEqual(requests,['/groups/user/fictional-owner?view=social']);
+      await choose('club2');
+      assert.ok(submit().disabled);
+      await choose('club12');
+      assert.ok(submit().disabled);
+      await act(async () => t.button('Try again').click());
+      assert.ok(!submit().disabled);
+      await act(async () => {resolveEarlier(Response.json([member(user.id),member('late')]));});
+      const audience = t.dialog().querySelector('.fx-pick-viewers')!;
+      assert.equal(audience.children.length,12);
+      assert.doesNotMatch(audience.textContent!,/pending|late/);
+      assert.match(audience.textContent!,/host-5/);
+      assert.ok(audience.querySelector('[data-badges="OG_USER"]'));
+      if (!picker) {
+        const host = t.dialog().querySelector<HTMLOptionElement>('option[value="host-5"]')!.closest('select')!;
+        assert.equal(host.options.length,13);
+        await act(async () => {host.value='host-5';host.dispatchEvent(new Event('change',{bubbles:true}));});
+        assert.equal(host.value,'host-5');
+      }
+      await choose('club6');
+      assert.ok(submit().disabled);
+      assert.doesNotMatch(t.dialog().textContent!,/host-5/);
+      assert.deepEqual(requests.slice(1),['club2','club12','club12','club6'].map(id=>'/groups/'+id+'/members'));
+    } finally { await t.close(); }
+  });
+}

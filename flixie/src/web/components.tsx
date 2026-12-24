@@ -167,9 +167,11 @@ export function FilmCard({
   onSave,
   busy = false,
   onOpen,
+  children,
 }: {
   film: Film;
   saved: boolean;
+  children?: ReactNode;
   onOpen?: (link: HTMLAnchorElement) => void;
   onSave: (film: Film, enabled: boolean) => void;
   busy?: boolean;
@@ -208,6 +210,7 @@ export function FilmCard({
           </span>
         )}
       </p>
+      {children}
     </article>
   );
 }

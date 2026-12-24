@@ -7,10 +7,48 @@ export function pickRequest(p:PickPreferences){
   if(!['solo','friend','group'].includes(p.viewer.type)||(p.viewer.type!=='solo'&&!p.viewer.id.trim())||!['any','switch_off','feel_good','laugh','hooked','feel_something','escape','challenged','scared'].includes(p.mood)||!(p.maxMinutes===null||[90,120,150,180,240].includes(p.maxMinutes))||p.request.length>300||p.avoid.some(v=>!['bleak','horror','violence','heavy'].includes(v))||!['streaming','cinema'].includes(p.venue)||!['together','separately'].includes(p.watching)||(p.viewer.type==='solo'&&p.watching!=='together')||(p.venue==='cinema'&&p.watching!=='together')||(p.openToRent&&(p.watching!=='together'||p.venue!=='streaming')))throw new Error('Check who is watching and your viewing preferences.');
   return { ...(p.viewer.type==='friend'?{friendId:p.viewer.id}:p.viewer.type==='group'?{groupId:p.viewer.id}:{}),mood:p.mood,maxMinutes:p.maxMinutes,venue:p.venue,watching:p.watching,openToRent:p.openToRent,request:p.request.trim(),allowRewatches:p.allowRewatches,avoid:[...new Set(p.avoid)],includePossible:true,includeUnknownContent:false,genreIds:[...new Set(p.genreIds??[])],genreMatch:p.genreMatch??'any',originalLanguages:[...new Set(p.originalLanguages??[])],...((p.excludeMovieIds??[]).length?{excludeMovieIds:[...new Set(p.excludeMovieIds)]}:{}) };
 }
-export function pickGroups(value:unknown,ownerId:string):PickGroup[]{
-  if(!Array.isArray(value))throw new Error('Your groups could not be loaded.');
-  return value.map(value=>{const g=object(value),id=text(g.id);const members=list(g.members).filter(v=>text(object(v).inviteStatus).toUpperCase()==='ACCEPTED').map(v=>person(object(v).user));return{id,name:text(g.name,'Your group'),members};}).filter(g=>g.id&&g.members.some(p=>p.id===ownerId)&&g.members.length>=2&&g.members.length<=12);
+export type GroupChoice = PickGroup | { id: string; name: string; memberCount: number; members?: never };
+
+function acceptedMembers(value: unknown, groupId: string, ownerId: string) {
+  const members: Person[] = [];
+  const ids = new Set<string>();
+  for (const row of list(value).map(object)) {
+    if (text(row.inviteStatus).toUpperCase() !== 'ACCEPTED') continue;
+    const member = person(row.user);
+    if (!member.id || ids.has(member.id) || (row.groupId != null && row.groupId !== groupId)
+      || (row.memberId != null && row.memberId !== member.id)) return null;
+    ids.add(member.id);
+    members.push(member);
+  }
+  return ids.has(ownerId) && ids.size >= 2 && ids.size <= 12 ? members : null;
 }
+
+export function pickGroupMembers(value: unknown, groupId: string, ownerId: string) {
+  const members = acceptedMembers(value, groupId, ownerId);
+  if (!members) throw new Error('Choose a group you belong to with 2 to 12 members.');
+  return members;
+}
+
+export function pickGroups(value: unknown, ownerId: string): GroupChoice[] {
+  const legacy = Array.isArray(value);
+  const rows = legacy ? value : object(value).groups;
+  if (!Array.isArray(rows)) throw new Error('Your groups could not be loaded.');
+  const groups: GroupChoice[] = [];
+  for (const row of rows.map(object)) {
+    const id = text(row.id), name = text(row.name, 'Your group');
+    if (!id) continue;
+    if (legacy) {
+      const members = acceptedMembers(row.members, id, ownerId);
+      if (members) groups.push({id, name, members});
+    } else {
+      const count = row.memberCount;
+      if (typeof count === 'number' && Number.isInteger(count) && count >= 2 && count <= 12)
+        groups.push({id, name, memberCount:count});
+    }
+  }
+  return groups;
+}
+
 export function pickResults(value:unknown){
   const row=object(value);if(!Array.isArray(row.choices))throw new Error('Your picks could not be loaded. Please try again.');
   const choices:Pick[]=row.choices.map(value=>{const p=object(value),availability=object(p.availability);return{film:{...film(p),raw:{}},reasons:list(p.reasonDetails).map(v=>text(object(v).text)).filter(Boolean),offers:[...new Set(list(availability.viewers).flatMap(value=>{
