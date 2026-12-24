@@ -92,7 +92,10 @@ export const signInWithPopup=async(_,provider)=>{control.calls.push(provider.pro
 export const signOut=async()=>{auth.currentUser=null;control.listeners.forEach(fn=>fn(null));}; export const sendPasswordResetEmail=async()=>{};
 `;
 let sequence=0;
-async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:'accepted'|'declined';stored?:string;failSave?:boolean;failProfileOnce?:boolean;holdSave?:boolean;saveLink?:boolean;withStreaming?:boolean}={}) {
+async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:'accepted'|'declined';stored?:string;failSave?:boolean;failProfileOnce?:boolean;holdSave?:boolean;saveLink?:boolean;withStreaming?:boolean;regionalSignup?:boolean}={}) {
+  const regionalSignup = options.regionalSignup ?? true;
+  const env = regionalSignup ? { PROD: true, VITE_REGIONAL_SIGNUP: 'true' } : { PROD: true };
+  const catalogueRequests: string[] = [];
   const dom=new JSDOM('<div id="root"></div>',{url:options.saveLink?'https://www.flixie.co.uk/app/join?save=movie:348&next=%2Fmovies%2F348':'https://www.flixie.co.uk/picks/films-that-hit-differently-the-second-time#pick-film-alien'});
   dom.window.localStorage.setItem('flixie_website_analytics_v3',options.choice??'accepted');
   Object.defineProperty(dom.window.navigator, 'language', { value: 'en-CA' });
@@ -108,6 +111,7 @@ async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:
     const path=new URL(String(url)).pathname;
     const response=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
     if(path==='/movies/id/348')return response(selected);
+    if (path === '/utils/countries' || path.startsWith('/utils/streaming-providers/')) catalogueRequests.push(path);
     if(path==='/utils/countries')return response([{id:2,abbreviation:'CA',name:'Canada'}]);
     if(path==='/utils/streaming-providers/2')return response({
       countryId:2,region:'CA',watchProviders:[{id:230,providerName:'Crave'}]
@@ -116,7 +120,8 @@ async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:
     if(path==='/users/'&&init?.method==='POST'){
       const body = JSON.parse(String(init.body));
       assert.equal(body.signupPlatform,'web');
-      assert.equal(body.countryId,2);
+      if (regionalSignup) assert.equal(body.countryId,2);
+      else assert.equal('countryId' in body, false);
       assert.deepEqual(body.watchProviderIds,options.withStreaming ? [230] : undefined);
       profileWrites++;member=true;return response(profile);
     }
@@ -129,7 +134,7 @@ async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:
   };
   const file=resolve(`.impeccable/review/signup-journey-${process.pid}-${sequence++}.mjs`);
   await mkdir(resolve('.impeccable/review'),{recursive:true});
-  const bundled=await build({stdin:{contents:`export {AuthProvider} from './src/web/auth';export {ConnectedPickActions,PickFilmActions} from './src/editorial/PickFilmActions';export {signupJourney} from './src/web/signupJourney';export {useSaveLink} from './src/web/SignupContinuation';export {websiteAnalytics} from './src/websiteAnalytics';export {control} from 'firebase/auth';export {analyticsControl} from 'posthog-js';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{"PROD":true}'},plugins:[{name:'fictional-boundaries',setup(plugin){
+  const bundled=await build({stdin:{contents:`export {AuthProvider} from './src/web/auth';export {ConnectedPickActions,PickFilmActions} from './src/editorial/PickFilmActions';export {signupJourney} from './src/web/signupJourney';export {useSaveLink} from './src/web/SignupContinuation';export {websiteAnalytics} from './src/websiteAnalytics';export {control} from 'firebase/auth';export {analyticsControl} from 'posthog-js';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':JSON.stringify(env)},plugins:[{name:'fictional-boundaries',setup(plugin){
     plugin.onResolve({filter:/^(firebase\/(auth|app)|posthog-js)$/},args=>({path:args.path,namespace:'fixture'}));
     plugin.onLoad({filter:/.*/,namespace:'fixture'},args=>({loader:'js',contents:args.path==='firebase/auth'?firebaseBoundary:args.path==='firebase/app'?`export const getApps=()=>[{name:'flixie-web'}];export const initializeApp=()=>({});export const getApp=()=>({});`:`export const analyticsControl={events:[]};export default {init(){},opt_in_capturing(){},opt_out_capturing(){},capture(event,properties){analyticsControl.events.push({event,properties});}};`}));
   }}]});
@@ -140,7 +145,7 @@ async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:
   await act(async()=>root.render(h(runtime.AuthProvider,null,options.saveLink?h(LinkRestore):null,h(runtime.ConnectedPickActions,null,h(runtime.PickFilmActions,{film:{id:'alien',movieId:348,title:'Alien',year:1979,posterPath:selected.posterPath,paragraphs:[],cue:'',source:''},returnTo:'/picks/films-that-hit-differently-the-second-time#pick-film-alien'})))));
   const click=async(label:string)=>act(async()=>{const button=[...dom.window.document.querySelectorAll<HTMLButtonElement>('button')].find(button=>button.textContent?.trim()===label||button.getAttribute('aria-label')===label);assert(button,`Missing button: ${label}`);button.click();});
   const type=async(id:string,value:string)=>act(async()=>{const input=dom.window.document.getElementById(id)!;Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value')!.set!.call(input,value);input.dispatchEvent(new dom.window.Event('input',{bubbles:true}));});
-  return {dom,runtime,click,type,saves:()=>saves,releaseSave:()=>releaseSave?.(),profileWrites:()=>profileWrites,saved:()=>saved,setFail:(value:boolean)=>{failSave=value;},submit:()=>act(async()=>{dom.window.document.querySelector('form')!.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));}),async close(){await act(async()=>root.unmount());dom.window.close();globalThis.fetch=originalFetch;await unlink(file);}};
+  return {dom,runtime,click,type,catalogueRequests,saves:()=>saves,releaseSave:()=>releaseSave?.(),profileWrites:()=>profileWrites,saved:()=>saved,setFail:(value:boolean)=>{failSave=value;},submit:()=>act(async()=>{dom.window.document.querySelector('form')!.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));}),async close(){await act(async()=>root.unmount());dom.window.close();globalThis.fetch=originalFetch;await unlink(file);}};
 }
 
 test('cancel and reload retain the chosen film; email signup saves it once and tracks confirmed outcomes',async()=>{
@@ -167,6 +172,23 @@ test('cancel and reload retain the chosen film; email signup saves it once and t
     for(const name of ['website_signup_started','website_signup_completed','website_intent_completed','website_first_action_completed'])assert.equal(events.filter((event:{event:string})=>event.event===name).length,1,name);
     assert(!JSON.stringify(events).includes('Alien'));assert(!JSON.stringify(events).includes('fictional-signup'));assert(!JSON.stringify(events).includes('fixture@example.invalid'));
   } finally {await next.close();}
+});
+
+test('production signup saves the pending film without regional fields or catalogue requests by default', async () => {
+  const f = await fixture({regionalSignup: false});
+  try {
+    await f.click('Save Alien to Watchlist');
+    assert.equal(f.dom.window.document.querySelector('.fx-signup-watching'), null);
+    await f.type('fx-first-name', 'Sam');
+    await f.type('fx-username', 'film_friend');
+    await f.type('fx-email', 'fixture@example.invalid');
+    await f.type('fx-password', 'FictionalOnly1!');
+    await act(async () => f.dom.window.document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1].click());
+    await f.submit();
+    assert.equal(f.profileWrites(), 1);
+    assert.equal(f.saves(), 1);
+    assert.deepEqual(f.catalogueRequests, []);
+  } finally { await f.close(); }
 });
 
 test('a guest save already on the returning account completes without another write', async () => {
