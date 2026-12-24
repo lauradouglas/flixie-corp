@@ -75,6 +75,8 @@ jobs:
 
       - name: Compile and Build Assets
         working-directory: ./flixie
+        env:
+          VITE_REGIONAL_SIGNUP: 'true'
         run: npm run build
 
       - name: Verify generated SEO pages
