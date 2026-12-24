@@ -20,6 +20,7 @@ import {
   diaryEntry,
   film,
   list,
+  mediaKey,
   object,
   number,
   pick,
@@ -762,22 +763,30 @@ export class FlixieApi {
     return confirmed;
   }
 
-  async savedMovieIds(uid: string, owner: string) {
+  async watchlistMembership(uid: string, owner: string, signal?: AbortSignal) {
     this.assertIdentity(uid);
-    const raw = object(await this.request(`/users/${encodeURIComponent(owner)}/watchlists?membershipOnly=true`));
+    const raw = object(await this.request(`/users/${encodeURIComponent(owner)}/watchlists?membershipOnly=true`, {
+      signal: signal && AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    }));
     this.assertIdentity(uid);
-    const rows = raw.movieWatchlist ?? raw.movieWatchlistWithWatchedStatus;
     const invalid = new ApiError('Your Watchlist could not be checked. Please try again.');
-    if (!Array.isArray(rows)) throw invalid;
-    const ids = new Set<number>();
-    for (const value of rows) {
-      const row = object(value);
-      if (row.removed === true) continue;
-      if ((row.userId != null && row.userId !== owner) || typeof row.movieId !== 'number' ||
-          !Number.isSafeInteger(row.movieId) || row.movieId < 1) throw invalid;
-      ids.add(row.movieId);
+    if (raw.ownerId != null && raw.ownerId !== owner) throw invalid;
+    const keys = new Set<string>();
+    // Older servers ignore membershipOnly. Read their nested IDs without building Film objects.
+    for (const kind of ['movie', 'show'] as const) {
+      const rows = raw[`${kind}Watchlist`] ?? raw[`${kind}WatchlistWithWatchedStatus`];
+      if (!Array.isArray(rows)) throw invalid;
+      for (const value of rows) {
+        const row = object(value);
+        if (row.removed === true) continue;
+        const nested = object(row[kind]).id;
+        const id = row[`${kind}Id`] ?? nested;
+        if ((row.userId != null && row.userId !== owner) || (nested != null && nested !== id) ||
+            typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1) throw invalid;
+        keys.add(mediaKey({kind, id}));
+      }
     }
-    return ids;
+    return keys;
   }
 
   async save(owner: string, title: Film, enabled: boolean) {

@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { act, createElement as h } from 'react';
 let sequence=0;
-async function fixture(guest=true){
+async function fixture(guest=true, existing: number[] = []){
  const dom=new JSDOM('<div id="root"></div>',{url:'https://www.flixie.co.uk/picks/fictional-guide'});
  Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,HTMLInputElement:dom.window.HTMLInputElement,Event:dom.window.Event,IS_REACT_ACT_ENVIRONMENT:true});
  dom.window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}} as unknown as MediaQueryList);
@@ -17,7 +17,7 @@ async function fixture(guest=true){
  await writeFile(file,result.outputFiles[0].text);const m=await import(pathToFileURL(file).href);
  const identity={uid:'fictional-reader',token:async()=> 'fixture'};
  const member={id:'fixture-member',externalId:identity.uid,username:'film_friend',firstName:'Sam',avatar:{},profileBadges:[],country:'GB',completedSetup:true};
- const calls:{path:string;body:Record<string,unknown>}[]=[];let fail=false, libraryReads=0;const watches:Record<string,object>={};const saves=new Set<number>();
+ const calls:{path:string;body:Record<string,unknown>}[]=[];let fail=false, libraryReads=0;const watches:Record<string,object>={};const saves=new Set(existing);
  let pendingWrite: Promise<void> | undefined;
  const api=new m.FlixieApi('https://fixture.invalid',()=>identity,async(input:string,options:RequestInit)=>{
   const path=new URL(String(input)).pathname;
@@ -39,8 +39,10 @@ async function fixture(guest=true){
    saves.add(Number(path.split('/').at(-1)));return Response.json({});
   }
   if(path.includes('/picks/'))return Response.json({ratings:{},watches});
-  if(path.endsWith('/watchlists'))libraryReads++;
-  return Response.json({movies:[...saves].map(id=>({movie:{id,title:'Saved fixture'}})),shows:[]});
+  assert.equal(new URL(input).search, '?membershipOnly=true');
+  assert.equal(path, '/users/fixture-member/watchlists');
+  libraryReads++;
+  return Response.json({movieWatchlist: [...saves].map(movieId => ({movieId})), showWatchlist: [{showId: 329865}]});
  });
  const post={slug:'fictional-guide',title:'Films for a night in',films:[{id:'alien',movieId:348,title:'Alien',year:1979,posterPath:'',paragraphs:[],cue:'',source:''},{id:'arrival',movieId:329865,title:'Arrival',year:2016,posterPath:'',paragraphs:[],cue:'',source:''}]};
  let session={user:guest?null:member,identity:guest?null:identity,loading:false,error:'',api,local:false,signIn:async()=>{},join:async()=>{},provider:async()=>{throw {code:'auth/popup-closed-by-user'};},signOut:async()=>{},reset:async()=>{},reloadProfile:async()=>{}};
@@ -113,4 +115,16 @@ test('watch-only entry has no score; a failed save keeps choices and can retry',
   await f.click('Save 1 choice');assert.deepEqual(f.calls[1].body,f.calls[0].body);
   assert.match(f.dom.window.document.querySelector('dialog')!.textContent!,/1 title is now/);
  }finally{await f.cleanup();}
+});
+
+test('Select all keeps existing films and still adds a film sharing a saved TV ID', async () => {
+  const f = await fixture(false, [348]);
+  try {
+    await f.click('Choose titles from this post');
+    await f.click('Select all');
+    await f.click('Save 2 choices');
+    assert.deepEqual(f.calls, [{path: '/users/fixture-member/movies/watchlist', body: {movieIds: [329865]}}]);
+    assert.match(f.dom.window.document.querySelector('dialog')!.textContent!, /2 titles are now/);
+    assert.equal(f.libraryReads, 1);
+  } finally { await f.cleanup(); }
 });

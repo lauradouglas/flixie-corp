@@ -7,7 +7,7 @@ import { film } from '../src/web/models';
 
 const films = [film({ id:348, title:'Alien' }),film({id:329865,title:'Arrival'}),film({id:1399,title:'Game of Thrones'},'show')];
 const noMovieWrites = {
-  async savedMovieIds(): Promise<Set<number>> { throw Error('Unexpected membership read'); },
+  async watchlistMembership(): Promise<Set<string>> { throw Error('Unexpected membership read'); },
   async saveWatchlistMovies(): Promise<Set<number>> { throw Error('Unexpected batch'); },
 };
 function receipt(ids: number[]) {
@@ -269,4 +269,25 @@ test('movie receipts reject missing, conflicting, duplicate, foreign, removed an
       async () => Response.json(data));
     await assert.rejects(api.saveWatchlistMovies('actor', 'fictional-reader', [348]), /confirmed/);
   }
+});
+
+test('saved title membership distinguishes media, ignores removals and rejects inconsistent or foreign rows', async () => {
+  const read = (body: unknown) => new FlixieApi('https://fixture.invalid',
+    () => ({uid: 'actor', token: async () => 'fixture'}), async () => Response.json(body))
+    .watchlistMembership('actor', 'reader');
+  assert.deepEqual(await read({
+    movieWatchlist: [{movieId: 348}, {movieId: 348}],
+    showWatchlist: [{showId: 348}],
+  }), new Set(['movie:348', 'show:348']));
+  assert.deepEqual(await read({
+    movieWatchlistWithWatchedStatus: [{userId: 'reader', movie: {id: 348}}, {movieId: 557, removed: true}],
+    showWatchlistWithWatchedStatus: [{show: {id: 557}}],
+  }), new Set(['movie:348', 'show:557']));
+  for (const body of [
+    {ownerId: 'other', movieWatchlist: [], showWatchlist: []},
+    {movieWatchlist: [{userId: 'other', movieId: 348}], showWatchlist: []},
+    {movieWatchlist: [{movieId: 348, movie: {id: 557}}], showWatchlist: []},
+    {movieWatchlist: [], showWatchlist: [{showId: -1}]},
+    {movieWatchlist: [], showWatchlist: [{movieId: 348}]},
+  ]) await assert.rejects(read(body), /Watchlist could not be checked/);
 });

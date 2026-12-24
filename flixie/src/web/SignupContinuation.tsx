@@ -3,7 +3,7 @@ import { useSession } from './auth';
 import { Poster } from './components';
 import { pendingFilm, signupEntry, signupJourney, signupOwner, type PendingSave } from './signupJourney';
 import { safeNext } from './routing';
-import type { Film } from './models';
+import { mediaKey, type Film } from './models';
 
 export function useSignupJourney() {
   const journey = signupJourney();
@@ -53,18 +53,20 @@ export function useSaveLink(page:string) {
 }
 
 /** Resume only after the matching account and its Watchlist have been resolved. */
-export function usePendingSave(library: { data?:Film[]; loading:boolean; error:string }, onSaved:(film:Film, alreadySaved:boolean)=>void) {
+export function usePendingSave(library: { data?: Film[] | ReadonlySet<string>; loading: boolean; error: string }, onSaved:(film:Film, alreadySaved:boolean)=>void) {
   const { user, identity, loading, api } = useSession();
   const { pending, journey } = useSignupJourney();
   const owner = user ? signupOwner(identity?.uid ?? user.externalId,user.id) : null;
   const current = useRef(owner), callback = useRef(onSaved);
   current.current=owner; callback.current=onSaved;
   useEffect(() => {
-    if (!user || !owner || loading || library.loading || library.error || !pending) return;
+    if (!user || !owner || loading || library.loading || library.error || !library.data || !pending) return;
     const claimed = journey.claim(owner);
     if (!claimed) return;
     const film = pendingFilm(claimed);
-    const exists = library.data?.some(item => item.kind===film.kind && item.id===film.id) ?? false;
+    const exists = Array.isArray(library.data)
+      ? library.data.some(item => item.kind === film.kind && item.id === film.id)
+      : library.data.has(mediaKey(film));
     // The atomic claim also prevents React StrictMode/effect rerenders from saving twice.
     void (exists ? Promise.resolve() : api.save(user.id,film,true)).then(() => {
       if (current.current !== owner) return;

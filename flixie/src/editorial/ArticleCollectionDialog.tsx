@@ -6,13 +6,13 @@ import { Poster, Sheet } from '../web/components';
 import { errorMessage } from '../web/hooks';
 import { signupJourney } from '../web/signupJourney';
 import { titlePath } from '../web/routing';
-import type { Film } from '../web/models';
+import { mediaKey, type Film } from '../web/models';
 import type { PickReaderDetails } from '../web/api';
 import '../web/watch-log.css';
-import { ArticleSelection, articleFilmKey } from './articleSelection';
+import { ArticleSelection } from './articleSelection';
 
 export function ArticleCollectionDialog({ slug, title, films, library, personal, ready, onClose, onSaved }: {
-  slug: string; title: string; films: Film[]; library: Film[]; personal?: PickReaderDetails;
+  slug: string; title: string; films: Film[]; library: ReadonlySet<string>; personal?: PickReaderDetails;
   ready: boolean; onClose: () => void; onSaved: (saved: Film[], logged: boolean) => void;
 }) {
   const { user, identity, loading, api } = useSession();
@@ -44,7 +44,7 @@ export function ArticleCollectionDialog({ slug, title, films, library, personal,
     try {
       await selection.save({ api, uid: identity?.uid ?? user.externalId, owner: user.id,
         isCurrent: () => active.current && current.current === actor,
-        saved: new Set(library.map(articleFilmKey)), watched: new Set(Object.keys(movieWatches)) });
+        saved: library, watched: new Set(Object.keys(movieWatches)) });
     } catch (failure) {
       if (active.current && current.current === actor) setError(errorMessage(failure));
     } finally {
@@ -54,7 +54,7 @@ export function ArticleCollectionDialog({ slug, title, films, library, personal,
           // A later failure does not undo earlier confirmed saves in this batch.
           const completed = new Set(selection.getSnapshot().rows.filter(row => row.done).map(row => row.key));
           const added = new Set(remaining.filter(row => row.choice === 'watchlist' && completed.has(row.key)).map(row => row.key));
-          onSaved(films.filter(film => added.has(articleFilmKey(film))), remaining.some(row => row.choice === 'watched'));
+          onSaved(films.filter(film => added.has(mediaKey(film))), remaining.some(row => row.choice === 'watched'));
         }
         setBusy(false);
       }
@@ -71,7 +71,7 @@ export function ArticleCollectionDialog({ slug, title, films, library, personal,
       {stage === 'auth' && !user ? <div className="fx-article-selection-body">
         <p className="fx-muted">{title}</p><p><strong>{chosen.length} {chosen.length === 1 ? 'title' : 'titles'} selected.</strong> Your choices stay here when you sign up or sign in. You’ll review and save them next.</p>
         <div className="fx-article-auth-selection" role="region" aria-label="Your selected titles" tabIndex={0}>{chosen.map(row => {
-          const film = films.find(f => articleFilmKey(f) === row.key)!;
+          const film = films.find(f => mediaKey(f) === row.key)!;
           return <div key={row.key}><Poster film={film}/><span><strong>{film.title}</strong><small>{row.choice === 'watched' ? `Watched${row.rating ? ` · ${row.rating}/10` : ' · no rating'}` : 'Watchlist'}</small></span></div>;
         })}</div>
         <AuthForm initialJoin onComplete={() => setStage('choose')}/>
@@ -84,7 +84,7 @@ export function ArticleCollectionDialog({ slug, title, films, library, personal,
             <button type="button" className="fx-text-button" disabled={busy} onClick={() => selection.selectAll()}>Select all</button>
             <button type="button" className="fx-text-button" disabled={busy} onClick={() => selection.clear()}>Clear selections</button></div>
           <div className="fx-article-selection-list">{films.map(film => {
-            const key = articleFilmKey(film), row = draft.rows.find(r => r.key === key)!;
+            const key = mediaKey(film), row = draft.rows.find(r => r.key === key)!;
             const watched = Boolean(movieWatches[key]);
             const locked = busy || row.done || row.attempted;
             return <section className="fx-article-selection-row" key={key} aria-label={film.title}>

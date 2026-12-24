@@ -92,7 +92,7 @@ export const signInWithPopup=async(_,provider)=>{control.calls.push(provider.pro
 export const signOut=async()=>{auth.currentUser=null;control.listeners.forEach(fn=>fn(null));}; export const sendPasswordResetEmail=async()=>{};
 `;
 let sequence=0;
-async function fixture(options:{existing?:boolean;choice?:'accepted'|'declined';stored?:string;failSave?:boolean;failProfileOnce?:boolean;holdSave?:boolean;saveLink?:boolean}={}) {
+async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:'accepted'|'declined';stored?:string;failSave?:boolean;failProfileOnce?:boolean;holdSave?:boolean;saveLink?:boolean}={}) {
   const dom=new JSDOM('<div id="root"></div>',{url:options.saveLink?'https://www.flixie.co.uk/app/join?save=movie:348&next=%2Fmovies%2F348':'https://www.flixie.co.uk/picks/films-that-hit-differently-the-second-time#pick-film-alien'});
   dom.window.localStorage.setItem('flixie_website_analytics_v3',options.choice??'accepted');
   if(options.stored)dom.window.sessionStorage.setItem('flixie_signup_journey_v1',options.stored);
@@ -101,7 +101,7 @@ async function fixture(options:{existing?:boolean;choice?:'accepted'|'declined';
   dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
   const originalFetch=globalThis.fetch;
   let releaseSave:(()=>void)|undefined;
-  let member=Boolean(options.existing), saved=false, failSave=Boolean(options.failSave), profileWrites=0, saves=0, failProfile=Boolean(options.failProfileOnce);
+  let member=Boolean(options.existing), saved=Boolean(options.alreadySaved), failSave=Boolean(options.failSave), profileWrites=0, saves=0, failProfile=Boolean(options.failProfileOnce);
   const profile={id:'fictional-member',externalId:'fictional-signup',username:'film_friend',firstName:'Sam'};
   globalThis.fetch=async(url,init)=>{
     const path=new URL(String(url)).pathname;
@@ -109,7 +109,10 @@ async function fixture(options:{existing?:boolean;choice?:'accepted'|'declined';
     if(path==='/movies/id/348')return response(selected);
     if(path.includes('/users/external-id/')){if(member&&failProfile){failProfile=false;return response({error:'Fictional profile read failed'},503);}return response(member?profile:{},member?200:404);}
     if(path==='/users/'&&init?.method==='POST'){assert.equal(JSON.parse(String(init.body)).signupPlatform,'web');profileWrites++;member=true;return response(profile);}
-    if(path.endsWith('/watchlists'))return response({movieWatchlist:saved?[{movie:{id:348,title:'Alien'}}]:[]});
+    if (path.endsWith('/watchlists')) {
+      assert.equal(new URL(String(url)).search, '?membershipOnly=true');
+      return response({movieWatchlist: saved ? [{movieId: 348}] : [], showWatchlist: []});
+    }
     if(path.endsWith('/movie/watchlist/348')&&init?.method==='POST'){saves++;if(options.holdSave)await new Promise<void>(resolve=>{releaseSave=resolve;});if(failSave)return response({error:'Fictional failure'},503);saved=true;return response({id:'fictional-save'});}
     throw Error(`Unexpected fixture request: ${path}`);
   };
@@ -153,6 +156,18 @@ test('cancel and reload retain the chosen film; email signup saves it once and t
     for(const name of ['website_signup_started','website_signup_completed','website_intent_completed','website_first_action_completed'])assert.equal(events.filter((event:{event:string})=>event.event===name).length,1,name);
     assert(!JSON.stringify(events).includes('Alien'));assert(!JSON.stringify(events).includes('fictional-signup'));assert(!JSON.stringify(events).includes('fixture@example.invalid'));
   } finally {await next.close();}
+});
+
+test('a guest save already on the returning account completes without another write', async () => {
+  const f = await fixture({existing: true, alreadySaved: true});
+  try {
+    await f.click('Save Alien to Watchlist');
+    await f.click('Sign in with Google');
+    assert.equal(f.saves(), 0);
+    assert(!f.runtime.signupJourney().getSnapshot().pending);
+    assert(f.dom.window.document.querySelector('[aria-label="Remove Alien from Watchlist"]'));
+    assert.match(f.dom.window.document.body.textContent!, /Alien is already in Watchlist/);
+  } finally { await f.close(); }
 });
 
 test('returning provider sign-in preserves the film after cancellation; failed saving retries without another sign-in',async()=>{

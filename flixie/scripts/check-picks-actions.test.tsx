@@ -8,7 +8,7 @@ import {JSDOM} from 'jsdom';
 import {act,createElement as h} from 'react';
 
 let sequence=0;
-async function fixture(guest=false,kind:'movie'|'show'='movie'){
+async function fixture(guest=false,kind:'movie'|'show'='movie', options: {otherSaved?: boolean; failReadOnce?: boolean} = {}){
   const dom=new JSDOM('<div id="root"></div>',{url:'https://www.flixie.co.uk/picks/films-that-hit-differently-the-second-time#pick-film-arrival'});
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,HTMLInputElement:dom.window.HTMLInputElement,Event:dom.window.Event,IS_REACT_ACT_ENVIRONMENT:true});
   dom.window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}} as unknown as MediaQueryList);
@@ -19,6 +19,7 @@ async function fixture(guest=false,kind:'movie'|'show'='movie'){
   const bundled=await build({stdin:{contents:`export {ConnectedPickActions,PickFilmActions} from './src/editorial/PickFilmActions';export {SessionContext} from './src/web/auth';export {FlixieApi} from './src/web/api';export {flixiePicks} from './src/editorial/flixiePicks';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
   await writeFile(file,bundled.outputFiles[0].text);
   const m=await import(pathToFileURL(file).href);
+  const {otherSaved, failReadOnce} = options;
   let reads=0, saved=false, fail=false, deferred: null | (()=>void)=null, hold=false;
   const calls:{url:string;body:Record<string,unknown>}[]=[];
   const identity={uid:'fictional-picks',token:async()=> 'fixture-token'};
@@ -31,8 +32,15 @@ async function fixture(guest=false,kind:'movie'|'show'='movie'){
       saved=options.method==='POST';
       return new Response(JSON.stringify({id:'fixture-save'}),{headers:{'content-type':'application/json'}});
     }
-    if(String(url).endsWith('/watchlists')) reads++;
-    return new Response(JSON.stringify(kind==='show'?{showWatchlist:saved?[{show:{id:329865,title:'Arrival TV fixture'}}]:[]}:{movieWatchlist:saved?[{movie:{id:329865,title:'Arrival'}}]:[]}),{headers:{'content-type':'application/json'}});
+    const path = new URL(url);
+    if (!path.pathname.endsWith('/watchlists')) throw Error('Unexpected read ' + path.pathname);
+    assert.equal(path.search, '?membershipOnly=true');
+    reads++;
+    if (failReadOnce && reads === 1) return Response.json({movieWatchlist: []});
+    return Response.json({
+      movieWatchlist: (kind === 'movie' ? saved : otherSaved) ? [{movieId: 329865}] : [],
+      showWatchlist: (kind === 'show' ? saved : otherSaved) ? [{showId: 329865}] : [],
+    });
   });
   const member={id:'fictional-reader',externalId:identity.uid,username:'Reader',firstName:'Reader',avatar:{},profileBadges:[],country:'GB',completedSetup:true};
   let session={user:guest?null:member,identity:guest?null:identity,loading:false,error:'',api,local:true,signIn:async()=>{},join:async()=>{},provider:async()=>{},signOut:async()=>{},reset:async()=>{},reloadProfile:async()=>{}};
@@ -89,4 +97,34 @@ test('TV article actions keep show identity for Watchlist, rating and review',as
   assert.deepEqual(f.calls[2].body.review,{title:'A fictional show review',body:'TV thoughts from the article.',rating:9,recommended:true,containsSpoilers:false,userId:'fictional-reader',mediaId:329865,language:'en'});
   assert.equal(doc.querySelector('[role=dialog]'),null);
  }finally{await f.cleanup();}
+});
+
+test('a saved show never selects the bookmark for a film with the same ID, or vice versa', async () => {
+  for (const kind of ['movie', 'show'] as const) {
+    const f = await fixture(false, kind, {otherSaved: true});
+    try {
+      const title = kind === 'show' ? 'Arrival TV fixture' : 'Arrival';
+      await f.click('Save ' + title + ' to Watchlist');
+      assert(f.calls[0].url.endsWith('/' + kind + '/watchlist/329865'));
+      assert.equal(f.calls[0].body.method, 'POST');
+      assert(f.dom.window.document.querySelector('[aria-pressed=true]'));
+      assert.equal(f.reads, 1);
+    } finally { await f.cleanup(); }
+  }
+});
+
+test('incomplete membership disables bookmarks until the member retries', async () => {
+  const f = await fixture(false, 'movie', {failReadOnce: true});
+  try {
+    const bookmark = () => f.dom.window.document.querySelector<HTMLButtonElement>('[aria-label="Save Arrival to Watchlist"]')!;
+    assert.match(f.dom.window.document.querySelector('[role=alert]')!.textContent!, /Watchlist couldn’t be loaded/);
+    assert(bookmark().disabled);
+    await f.click('Save Arrival to Watchlist');
+    assert.equal(f.calls.length, 0);
+    await f.click('Try again');
+    assert(!bookmark().disabled);
+    await f.click('Save Arrival to Watchlist');
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.reads, 2);
+  } finally { await f.cleanup(); }
 });
