@@ -54,8 +54,6 @@
 .flixie-web .fx-app-layout .site-footer-inner { padding-block: 32px; }
 .flixie-web .fx-app-layout .site-footer-main { gap: 24px; }
 .flixie-web .fx-app-layout:has(.fx-download-prompt) .site-footer-download { display: none; }
-.flixie-web .fx-app-layout .fx-person-bio-preview .fx-person-bio-detail { display: none; }
-.flixie-web .fx-app-layout .fx-person-biography .fx-person-bio-toggle { display: inline-flex; }
 .flixie-web .fx-app-layout .site-footer :is(.site-footer-tagline,.site-footer-copy) { display: none; }
 .flixie-web .fx-app-layout .site-footer-link { font-size: .875rem; }
 @media(max-width: 85rem) {
@@ -85,7 +83,6 @@
 /* Explore and saved titles */
 .flixie-web .fx-app-layout .fx-discovery-save { inset: auto 7px 7px auto; color: white; background: #11131f; border: 0; }
 .flixie-web .fx-app-layout .fx-discovery-save[aria-pressed=true] { color: #ffc857; }
-.flixie-web .fx-app-layout .fx-person-known-grid > div { min-width: 0; overflow-wrap: anywhere; }
 .flixie-web .fx-app-layout .fx-person-section { scroll-margin-top: calc(var(--fx-header-height,76px) + 16px); }
 .flixie-web .fx-app-layout :is(.fx-explore-header,.fx-library-heading,.fx-profile-intro) {
   display: flex; align-items: center; justify-content: space-between;
@@ -111,23 +108,23 @@
 .flixie-web .fx-explore-guide .fx-button { color: var(--fx-bg); background: var(--fx-ink); }
 .flixie-web .fx-explore-guide p { color: var(--fx-muted); line-height: 1.6; margin: 14px 0 20px; max-width: 52ch; font-size: 1rem; }
 .flixie-web .fx-explore-guide h2 { font-size: clamp(1.5rem,2vw,2rem); }
-.flixie-web .fx-app-layout :is(.fx-watchlist-page, .fx-plans-page, .fx-person-page, .fx-user-profile) { max-width: none; }
+.flixie-web .fx-app-layout :is(.fx-watchlist-page, .fx-plans-page, .fx-user-profile) { max-width: none; }
 .flixie-web .fx-app-layout :is(.fx-watchlist-page .fx-collection,.fx-search-results) {
   grid-template-columns: repeat(auto-fill,minmax(min(100%,11rem),1fr)); gap: 30px 20px;
 }
 .flixie-web .fx-app-layout .fx-watchlist-toolbar > .fx-watchlist-search { margin-right: auto; flex: 1 1 21rem; max-width: 32rem; }
 .flixie-web .fx-app-layout .fx-watchlist-toolbar > label:not(.fx-watchlist-search) { flex: 0 1 13rem; }
-.flixie-web .fx-app-layout :is(.fx-search-results, .fx-person-known-grid) { max-width: none; }
-.flixie-web .fx-app-layout :is(.fx-profile-posters, .fx-person-known-grid, .fx-plan-ideas .fx-film-shelf) {
+.flixie-web .fx-app-layout .fx-search-results { max-width: none; }
+.flixie-web .fx-app-layout :is(.fx-profile-posters, .fx-plan-ideas .fx-film-shelf) {
   display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,12rem),1fr)); gap: 24px 18px;
 }
 @media(min-width:80rem) {
-  .flixie-web .fx-app-layout :is(.fx-profile-posters, .fx-person-known-grid, .fx-plan-ideas .fx-film-shelf) { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .flixie-web .fx-app-layout :is(.fx-profile-posters, .fx-plan-ideas .fx-film-shelf) { grid-template-columns: repeat(6,minmax(0,1fr)); }
 }
 @media(max-width:48rem) {
   .flixie-web .fx-main .fx-explore-guide { grid-template-columns: minmax(0,1fr); gap: 18px; }
   .flixie-web .fx-explore-guide .fx-pick-card-art { grid-row: 1; gap: 8px; }
-  .flixie-web .fx-app-layout :is(.fx-profile-posters,.fx-person-known-grid,.fx-plan-ideas .fx-film-shelf,.fx-watchlist-page .fx-collection,.fx-search-results) {
+  .flixie-web .fx-app-layout :is(.fx-profile-posters,.fx-plan-ideas .fx-film-shelf,.fx-watchlist-page .fx-collection,.fx-search-results) {
     grid-template-columns: repeat(auto-fill,minmax(min(100%,8rem),1fr)); gap: 22px 14px;
   }
   .flixie-web .fx-app-layout .fx-watchlist-toolbar > label:not(.fx-watchlist-search) { flex: 1 1 9rem; }
@@ -199,9 +196,6 @@
 .flixie-web .fx-border-preview + .fx-avatar-options { grid-template-columns: repeat(auto-fit,minmax(min(100%,7.5rem),1fr)); }
 @media(min-width: 62rem) {
   .flixie-web .fx-profile-totals > div + div { border-left: 1px solid var(--fx-line); padding-left: 2vw; }
-  .flixie-web .fx-app-layout .fx-person-hero { grid-template-columns: clamp(10rem,14vw,13rem) minmax(0,1fr); align-content: center; }
-  .flixie-web .fx-app-layout .fx-person-heading { justify-content: space-between; }
-  .flixie-web .fx-person-hero .fx-person-biography p { max-width: 78ch; font-size: 1rem; }
 }
 @media(max-width: 32rem) {
   .flixie-web .fx-profile-header .fx-profile-identity { flex-wrap: wrap; gap: 12px; }
