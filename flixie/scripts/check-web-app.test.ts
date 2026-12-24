@@ -516,3 +516,84 @@ test('signed-in review pages reject an invalid total, item identity or continuat
     await assert.rejects(api.titleReviews(348, 'movie', identity.uid), ApiError);
   }
 });
+
+test('movie detail maps unique opinions, private badges and flags without counting list entries', async () => {
+  const paths: string[] = [];
+  const user = {id:'casey',username:'Casey',avatar:{storagePath:'casey.png'},profileBadges:[{badge:'OG_USER'}]};
+  const items = [
+    {user, list:{id:'shared'}},
+    {user:{id:'list-only'},list:{id:'another'}},
+    {user, rating:9, reviewed:true, recommended:false, watchCount:3, favorited:true, reviewSnippet:'Spoiler'},
+    {user, rating:2},
+    {user:{id:'sam',username:'Sam'},rating:5,reviewed:false,recommended:true,onWatchlist:true},
+  ];
+  const api = new FlixieApi(local, () => identity, async (url,init) => {
+    paths.push(String(url).slice(local.length));
+    assert.equal(new Headers(init?.headers).get('Authorization'),'Bearer current');
+    assert.equal(init?.cache,'no-store');
+    return reply({items,reviewCount:0});
+  });
+  const {opinions,reviewCount} = await api.movieFriendDetails(348,identity.uid,'owner/id',new AbortController().signal);
+  assert.deepEqual(paths,['/movies/id/348/friends-activity?userId=owner%2Fid&view=detail']);
+  assert.equal(reviewCount,0);
+  const {friendOpinions} = await import('../src/web/titleDetails');
+  assert.deepEqual(opinions,friendOpinions({friends:[
+    {userId:'sam',username:'Sam',rating:5,recommends:true,onWatchlist:true},
+    {...user,rating:9,recommends:false,watchCount:3,favorited:true},
+  ]}));
+  assert.deepEqual(opinions.friends[1].person.profileBadges,['OG_USER']);
+  assert.equal(opinions.average,7);
+});
+
+test('ambiguous review recommendations use the original rating decision and reuse the detail count', async () => {
+  const paths: string[] = [];
+  const api = new FlixieApi(local, () => identity, async url => {
+    paths.push(String(url).slice(local.length));
+    if (String(url).includes('friends-activity')) return reply({reviewCount:7,items:[
+      {user:{id:'rated'},reviewed:true,rating:5,recommended:true},
+      {user:{id:'review-only'},reviewed:true,rating:9,recommended:true},
+    ]});
+    return reply({movieId:348,friends:[
+      {userId:'review-only',rating:9,recommends:true},
+      {userId:'rated',rating:5,recommends:null},
+    ]});
+  });
+  const {opinions,reviewCount} = await api.movieFriendDetails(348,identity.uid,'owner',new AbortController().signal);
+  assert.equal(reviewCount,7);
+  assert.deepEqual(opinions.friends.map(f => [f.person.id,f.rating,f.recommends]),
+    [['review-only',9,true],['rated',5,false]]);
+  assert.deepEqual(paths,['/movies/id/348/friends-activity?userId=owner&view=detail',
+    '/movies/348/friend-recommendation?includeActivity=true']);
+});
+
+test('only unsupported movie detail needs both original reads, and an unavailable count stays unknown', async () => {
+  const paths: string[] = [];
+  let response = () => reply({items:[], reviewCount:4});
+  const api = new FlixieApi(local, () => identity, async url => {
+    const path = String(url).slice(local.length);
+    paths.push(path);
+    if (path.includes('friends-activity')) return response();
+    if (path.includes('friend-summary')) return reply({reviewCount:2});
+    return reply({movieId:348,friends:[{userId:'sam',watched:true}]});
+  });
+  const load = () => api.movieFriendDetails(348,identity.uid,'owner',new AbortController().signal);
+  assert.equal((await load()).reviewCount,4);
+  for (const reviewCount of [undefined,null,-1,0.5,'3']) {
+    response = () => reply({items:[],reviewCount});
+    assert.equal((await load()).reviewCount,null);
+  }
+  assert.equal(paths.length,6);
+  for (response of [() => reply([]),() => reply({},404),() => reply({},405)]) {
+    paths.length = 0;
+    const details = await load();
+    assert.equal(details.reviewCount,2);
+    assert.equal(details.opinions.watchedCount,1);
+    assert.deepEqual(paths.slice(1).sort(),['/movies/348/friend-recommendation?includeActivity=true',
+      '/movies/348/friend-summary?includeReviewCount=true']);
+  }
+  paths.length = 0;
+  response = () => reply({},403);
+  await assert.rejects(load(),ApiError);
+  await assert.rejects(api.movieFriendDetails(348,'someone-else','owner',new AbortController().signal),SessionChanged);
+  assert.equal(paths.length,1);
+});

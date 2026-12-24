@@ -5,7 +5,7 @@ import { diaryParams, parseDiaryCalendar, parseDiaryPage, type DiaryFilters, typ
 import { validPersonId } from './personDetails';
 import { friendRequests, inboxPage, peopleSearch } from './social';
 import {discoveryFilms, discoveryCountry, discoveryYear, validDiscoveryCountry} from './publicDiscovery';
-import { castMembers, friendOpinions, titlePhotos } from "./titleDetails";
+import { castMembers, friendOpinions, movieActivityOpinions, titlePhotos } from "./titleDetails";
 import { maxSavedProviders, savedProviders } from "./watchProviders";
 import { directorPeople, talent, talentCredits } from "./personDetails";
 import { userProfile, profilePosts, profileFriends } from './userProfiles';
@@ -44,6 +44,10 @@ function loadWatchedLibrary() {
     historyModule = undefined;
     throw error;
   });
+}
+
+function validReviewCount(value: unknown) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
 export const movieBatchSize = 25;
@@ -407,9 +411,12 @@ export class FlixieApi {
   }
   async credits(id: number, kind: MediaKind, signal?: AbortSignal, preview = false) {
     const path = `/${kind === "movie" ? "movies" : "shows"}/${id}/credits`;
-    const raw = await this.request(path + (preview && kind === 'show' ? '?preview=true' : ''), { public: true, signal });
+    const query = preview ? (kind === 'show' ? '?preview=true' : '?view=detail') : '';
+    const raw = object(await this.request(path + query, { public: true, signal }));
     const cast = castMembers(raw);
-    return { cast, directors: directorPeople(raw), castCount: number(object(raw).castCount) ?? cast.length };
+    const hasMoreCast = preview && kind === 'movie' && raw.hasMoreCast === true;
+    const castCount = hasMoreCast ? undefined : number(raw.castCount) ?? cast.length;
+    return { cast, directors: directorPeople(raw), castCount, hasMoreCast };
   }
   async pickReaderDetails(uid: string, slug: string, signal?: AbortSignal): Promise<PickReaderDetails> {
     this.assertIdentity(uid);
@@ -528,13 +535,40 @@ export class FlixieApi {
   async personCredits(id: number, signal?: AbortSignal) {
     return talentCredits(await this.request(`/people/${id}/credits`, { public: true, signal }));
   }
-  async images(id: number, kind: MediaKind, signal?: AbortSignal) {
-    return titlePhotos(
-      await this.request(
-        `/${kind === "movie" ? "movies" : "shows"}/${id}/images`,
-        { public: true, signal },
-      ),
-    );
+  async images(id: number, kind: MediaKind, signal?: AbortSignal, view?: 'detail' | 'gallery') {
+    const path = `/${kind === 'movie' ? 'movies' : 'shows'}/${id}/images`;
+    const query = kind === 'movie' && view ? '?view=' + view : '';
+    const raw = object(await this.request(path + query, { public: true, signal }));
+    const photos = titlePhotos(raw);
+    // The API counts source entries, before duplicate or invalid paths are removed.
+    const received = list(raw.backdrops).length + list(raw.posters).length;
+    if (kind === 'movie' && view === 'detail')
+      return { photos, incomplete: (number(raw.galleryCount) ?? 0) > received };
+    return photos;
+  }
+  async movieFriendDetails(id: number, viewerUid: string, ownerId: string, signal: AbortSignal) {
+    this.assertIdentity(viewerUid);
+    const path = `/movies/id/${id}/friends-activity?userId=${encodeURIComponent(ownerId)}&view=detail`;
+    let raw: unknown;
+    try {
+      raw = await this.request(path, {signal});
+    } catch (error) {
+      if (!(error instanceof ApiError && [404, 405].includes(error.status))) throw error;
+    }
+    this.assertIdentity(viewerUid);
+    signal.throwIfAborted();
+    const {items, reviewCount} = object(raw);
+    if (Array.isArray(items)) {
+      const opinions = movieActivityOpinions(items) ?? await this.titleFriends(id, 'movie', signal);
+      return {opinions, reviewCount: validReviewCount(reviewCount)};
+    }
+    // Older servers return a bare activity list or do not expose this route.
+    const [opinions, count] = await Promise.all([
+      this.titleFriends(id, 'movie', signal),
+      this.titleReviewCount(id, 'movie', viewerUid, signal).catch(() => null),
+    ]);
+    this.assertIdentity(viewerUid);
+    return {opinions, reviewCount: count};
   }
   async titleFriends(id: number, kind: MediaKind, signal?: AbortSignal) {
     const raw =
@@ -565,8 +599,7 @@ export class FlixieApi {
     this.assertIdentity(viewerUid);
     const path = `/${kind === 'movie' ? 'movies' : 'shows'}/${id}/friend-summary?includeReviewCount=true`;
     const { reviewCount } = object(await this.request(path, { signal }));
-    return typeof reviewCount === 'number' && Number.isSafeInteger(reviewCount) && reviewCount >= 0
-      ? reviewCount : null;
+    return validReviewCount(reviewCount);
   }
   async titleReviews(id: number, kind: MediaKind, viewerUid: string | null, signal?: AbortSignal, cursor?: string) {
     // Guests keep their separate, bounded public preview even with an active token.
