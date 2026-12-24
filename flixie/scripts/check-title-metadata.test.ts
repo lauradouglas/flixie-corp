@@ -13,10 +13,11 @@ const alien = { kind: 'movie' as const, id: 348, title: 'Alien', releaseDate: '1
 
 test('movie and show metadata keeps year, search intent and complete descriptions', () => {
   const metadata = titleMetadata(alien);
-  assert.equal(metadata.title, 'Where to Watch Alien (1979) | Flixie');
+  assert.equal(metadata.title, 'Alien (1979) | Flixie');
+  assert.equal(titleMetadata({ ...alien, title: 'The Odyssey', releaseDate: '2026' }).title, 'The Odyssey (2026) | Flixie');
   assert.equal(metadata.description, 'Check whether Alien (1979) is in cinemas and see where to stream, rent or buy it in your country. Save it to your Flixie watchlist.');
   assert.equal(titleMetadata({ ...alien, kind: 'show', title: 'Upcoming show', releaseDate: '' }).title, 'Upcoming show: Watchlist & Where to Watch | Flixie');
-  assert.equal(titleMetadata({ ...alien, title: 'Unknown', releaseDate: 'TBA' }).title, 'Where to Watch Unknown | Flixie');
+  assert.equal(titleMetadata({ ...alien, title: 'Unknown', releaseDate: 'TBA' }).title, 'Unknown | Flixie');
 });
 
 test('prerendered catalog metadata uses the same formatter as hydrated title pages', () => {

@@ -29,6 +29,9 @@ export interface FriendOpinion {
   rating: number | null;
   watched: boolean;
   recommends: boolean;
+  watchCount: number;
+  onWatchlist: boolean;
+  favourite: boolean;
 }
 export interface FriendOpinions {
   friends: FriendOpinion[];
@@ -93,9 +96,13 @@ export function friendOpinions(value: unknown): FriendOpinions {
         rawRating !== null && rawRating >= 1 && rawRating <= 10
           ? rawRating
           : null;
-    const watched = row.watched === true,
-      recommends = row.recommends === true;
-    if (rating === null && !watched && !recommends) return [];
+    const watchCount = typeof row.watchCount === "number" && Number.isSafeInteger(row.watchCount) && row.watchCount > 0
+      ? row.watchCount : 0;
+    const watched = row.watched === true || watchCount > 0,
+      recommends = row.recommends === true,
+      onWatchlist = row.onWatchlist === true,
+      favourite = row.favorited === true;
+    if (rating === null && !watched && !recommends && !onWatchlist && !favourite) return [];
     seen.add(id);
     // Review snippets have no spoiler flag in this contract. Deliberately omit them.
     return [
@@ -108,6 +115,9 @@ export function friendOpinions(value: unknown): FriendOpinions {
         rating,
         watched,
         recommends,
+        watchCount,
+        onWatchlist,
+        favourite,
       },
     ];
   });
