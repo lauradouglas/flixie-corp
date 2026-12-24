@@ -92,9 +92,10 @@ export const signInWithPopup=async(_,provider)=>{control.calls.push(provider.pro
 export const signOut=async()=>{auth.currentUser=null;control.listeners.forEach(fn=>fn(null));}; export const sendPasswordResetEmail=async()=>{};
 `;
 let sequence=0;
-async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:'accepted'|'declined';stored?:string;failSave?:boolean;failProfileOnce?:boolean;holdSave?:boolean;saveLink?:boolean}={}) {
+async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:'accepted'|'declined';stored?:string;failSave?:boolean;failProfileOnce?:boolean;holdSave?:boolean;saveLink?:boolean;withStreaming?:boolean}={}) {
   const dom=new JSDOM('<div id="root"></div>',{url:options.saveLink?'https://www.flixie.co.uk/app/join?save=movie:348&next=%2Fmovies%2F348':'https://www.flixie.co.uk/picks/films-that-hit-differently-the-second-time#pick-film-alien'});
   dom.window.localStorage.setItem('flixie_website_analytics_v3',options.choice??'accepted');
+  Object.defineProperty(dom.window.navigator, 'language', { value: 'en-CA' });
   if(options.stored)dom.window.sessionStorage.setItem('flixie_signup_journey_v1',options.stored);
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,HTMLInputElement:dom.window.HTMLInputElement,Event:dom.window.Event,IS_REACT_ACT_ENVIRONMENT:true});
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
@@ -107,8 +108,18 @@ async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:
     const path=new URL(String(url)).pathname;
     const response=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
     if(path==='/movies/id/348')return response(selected);
+    if(path==='/utils/countries')return response([{id:2,abbreviation:'CA',name:'Canada'}]);
+    if(path==='/utils/streaming-providers/2')return response({
+      countryId:2,region:'CA',watchProviders:[{id:230,providerName:'Crave'}]
+    });
     if(path.includes('/users/external-id/')){if(member&&failProfile){failProfile=false;return response({error:'Fictional profile read failed'},503);}return response(member?profile:{},member?200:404);}
-    if(path==='/users/'&&init?.method==='POST'){assert.equal(JSON.parse(String(init.body)).signupPlatform,'web');profileWrites++;member=true;return response(profile);}
+    if(path==='/users/'&&init?.method==='POST'){
+      const body = JSON.parse(String(init.body));
+      assert.equal(body.signupPlatform,'web');
+      assert.equal(body.countryId,2);
+      assert.deepEqual(body.watchProviderIds,options.withStreaming ? [230] : undefined);
+      profileWrites++;member=true;return response(profile);
+    }
     if (path.endsWith('/watchlists')) {
       assert.equal(new URL(String(url)).search, '?membershipOnly=true');
       return response({movieWatchlist: saved ? [{movieId: 348}] : [], showWatchlist: []});
@@ -203,7 +214,7 @@ test('email sign-in completes the selected save when analytics is declined',asyn
 
 for (const method of ['email', 'google', 'apple'] as const) {
   test(`${method} website signup includes web platform with optional analytics declined`, async () => {
-    const f = await fixture({choice:'declined'});
+    const f = await fixture({choice:'declined', withStreaming:true});
     try {
       await f.click('Save Alien to Watchlist');
       if (method !== 'email') await f.click(`Sign in with ${method === 'apple' ? 'Apple' : 'Google'}`);
@@ -213,6 +224,9 @@ for (const method of ['email', 'google', 'apple'] as const) {
       }
       const terms = f.dom.window.document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1];
       await act(async () => terms.click());
+      await f.click('Choose streaming services (optional)');
+      const service = f.dom.window.document.querySelector<HTMLInputElement>('.fx-signup-services input')!;
+      await act(async () => service.click());
       await f.submit();
       assert.equal(f.profileWrites(),1);
       assert.equal(f.saves(),1);

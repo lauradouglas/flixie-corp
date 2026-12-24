@@ -30,6 +30,15 @@ window.fetch=async(input,init={})=>{
   const url=new URL(String(input),location.origin),path=url.pathname;
   const member=localStorage.getItem('flixie_fixture_member')==='yes';
   const saved=JSON.parse(localStorage.getItem('flixie_fixture_saved')??'[]');
+  const countries=[{id:1,name:'United Kingdom',abbreviation:'GB'},{id:2,name:'United States',abbreviation:'US'},{id:3,name:'Canada',abbreviation:'CA'}];
+  if(path==='/utils/countries')return respond(countries);
+  if(path.startsWith('/utils/streaming-providers/')){
+    const countryId=Number(path.split('/').at(-1)),region=countries.find(c=>c.id===countryId)?.abbreviation;
+    if(!region)return respond({},404);
+    const local=region==='GB'?[[38,'BBC iPlayer'],[41,'ITVX']]:region==='CA'?[[230,'Crave']]:[[15,'Hulu']];
+    const services=[[8,'Netflix'],...local,[9,'Amazon Prime Video'],[337,'Disney+'],[350,'Apple TV'],[11,'MUBI']];
+    return respond({countryId,region,watchProviders:services.map(([id,providerName])=>({id,providerName}))});
+  }
   if(path.includes('/users/external-id/'))return respond(member?profile:{},member?200:404);
   if(path==='/users/'&&init.method==='POST'){localStorage.setItem('flixie_fixture_member','yes');return respond(profile);}
   if(path.includes('/watchlist/')){

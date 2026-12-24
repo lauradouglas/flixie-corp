@@ -4,6 +4,28 @@
 .flixie-web .fx-signup-selection strong { display:block; font-size:1rem; margin:4px 0; overflow-wrap:anywhere; }
 .flixie-web .fx-signup-selection p { margin:0; font-size:.875rem; line-height:1.5; color:var(--fx-muted); }
 .flixie-web .fx-auth h1 { overflow-wrap:anywhere; text-wrap:balance; }
+.flixie-web main > .fx-auth:has(.fx-signup-watching) { width:min(460px, 100% - 32px); }
+.flixie-web .fx-signup-watching select {
+  display:block; width:100%; min-height:46px; margin-top:7px; padding:10px;
+  font:inherit; font-size:1rem; font-weight:500; color:var(--fx-ink);
+  border:1px solid var(--fx-line); border-radius:8px; background:var(--fx-lift);
+}
+.flixie-web .fx-signup-watching p { margin:6px 0; font-size:.875rem; line-height:1.5; }
+.flixie-web .fx-signup-watching .fx-signup-toggle {
+  display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left;
+  gap:8px; min-height:44px; padding-inline:0; white-space:normal;
+}
+.flixie-web .fx-signup-toggle svg { flex:none; }
+.flixie-web .fx-signup-toggle[aria-expanded=true] svg { transform:rotate(180deg); }
+.flixie-web .fx-signup-services { max-height:min(45vh, 18rem); overflow:auto; margin-top:8px; }
+.flixie-web .fx-auth .fx-signup-services .fx-check {
+  margin:0; align-items:center; min-height:46px; padding:6px 4px;
+  font-size:.875rem; overflow-wrap:anywhere; cursor:pointer;
+}
+.flixie-web .fx-signup-services img { border-radius:6px; flex:none; }
+.flixie-web .fx-signup-services input { margin:0; }
+.flixie-web .fx-signup-watching input::placeholder { color:var(--fx-muted); opacity:1; }
+.flixie-web .fx-signup-services label:focus-within { background:var(--fx-lift); }
 .flixie-web .fx-auth-divider { display:flex; align-items:center; gap:12px; font-size:.875rem; color:var(--fx-muted); margin:22px 0 12px; }
 .flixie-web .fx-auth-divider::before, .flixie-web .fx-auth-divider::after { content:''; height:1px; flex:1; background:var(--fx-line); }
 .flixie-web .fx-pending-save { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:20px 0; padding:20px; border:1px solid var(--fx-purple); border-radius:12px; background:var(--fx-surface); }

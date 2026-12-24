@@ -3,6 +3,7 @@ import { authMessage, useSession } from "./auth";
 import { navigate, safeNext } from "./routing";
 import { ErrorState } from "./components";
 import { SelectedFilm, useSignupJourney } from "./SignupContinuation";
+import { useSignupWatching } from "./SignupWatching";
 export function AuthProgress({ provider }: { provider?: "google" | "apple" }) {
   const name = provider === "apple" ? "Apple" : "Google";
   return (
@@ -67,6 +68,7 @@ export default function AuthForm({
   }, [session.user]);
   const isJoining =
     join || Boolean(session.identity && !session.user && !session.loading);
+  const watching = useSignupWatching(session.api, isJoining && !session.user, busy);
   useEffect(() => {
     if (isJoining && !session.loading && !session.user && !viewed.current) {
       viewed.current = true;
@@ -92,6 +94,7 @@ export default function AuthForm({
           lastName: "",
           communitySharing: sharing,
           termsAccepted: true,
+          ...watching.fields,
         });
       } else await session.signIn(name, password);
     } catch (e) {
@@ -135,6 +138,7 @@ export default function AuthForm({
         setUsername("");
         setAccepted(false);
         setSharing(true);
+        watching.reset();
         setError("");
         setNotice("");
       })
@@ -255,6 +259,7 @@ export default function AuthForm({
         )}
         {isJoining && (
           <>
+            {watching.controls}
             <label className="fx-check">
               <input
                 disabled={busy}

@@ -17,10 +17,11 @@ const member = account(
   { id: "fictional-member", externalId: identity.uid, username: "film_friend" },
   identity.uid,
 );
-async function setup(initialJoin = true) {
+async function setup(initialJoin = true, transport?: typeof fetch, language = 'en-GB') {
   const dom = new JSDOM('<!doctype html><div id="test"></div>', {
     url: "http://localhost/app/join",
   });
+  Object.defineProperty(dom.window.navigator, 'language', { value: language });
   Object.assign(globalThis, {
     window: dom.window,
     document: dom.window.document,
@@ -40,9 +41,9 @@ async function setup(initialJoin = true) {
     api: new FlixieApi(
       "http://localhost:3000",
       () => null,
-      async () => {
+      transport ?? (async () => {
         throw Error("No real network in component tests");
-      },
+      }),
     ),
     signIn: async () => {},
     join: async () => {},
@@ -120,6 +121,115 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
+
+const countries = [
+  { id: 1, abbreviation: 'GB', name: 'United Kingdom' },
+  { id: 2, abbreviation: 'CA', name: 'Canada' },
+  { id: 3, abbreviation: 'FR', name: 'France' },
+];
+const netflix = { id: 8, providerName: 'Netflix' };
+const reply = (data: unknown) => new Response(JSON.stringify(data));
+
+test('signup suggests the browser region, loads local ranks on demand and saves only shared choices after switching', async () => {
+  const paths: string[] = [];
+  const late = deferred();
+  const t = await setup(true, async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    paths.push(path);
+    assert.equal(new Headers(init?.headers).has('Authorization'), false);
+    if (path === '/utils/countries') return reply(countries);
+    if (path === '/utils/streaming-providers/1') return reply({
+      countryId: 1, region: 'GB', watchProviders: [
+        { id: 38, providerName: 'BBC iPlayer', displayPriority: 55 }, netflix,
+        { id: 9, providerName: 'Prime Video' }, { id: 10, providerName: 'ITVX' },
+        { id: 11, providerName: 'NOW' }, { id: 12, providerName: 'MUBI' },
+      ],
+    });
+    if (path === '/utils/streaming-providers/3') {
+      await late.promise;
+      return reply({ countryId: 3, region: 'FR', watchProviders: [{ id: 381, providerName: 'Canal+' }] });
+    }
+    return reply({ countryId: 2, region: 'CA', watchProviders: [{ id: 230, providerName: 'Crave' }, netflix] });
+  });
+  try {
+    const doc = t.dom.window.document;
+    const select = doc.querySelector('select')!;
+    const choose = async (id: string) => act(async () => {
+      select.value = id;
+      select.dispatchEvent(new t.dom.window.Event('change', { bubbles: true }));
+    });
+    let profile: Record<string, unknown> = {};
+    t.session.join = async (_, __, data) => { profile = data; };
+    await t.render();
+    await t.fill();
+    assert.equal(select.value, '1');
+    assert.deepEqual(paths, ['/utils/countries']);
+    const labels = () => [...doc.querySelectorAll('.fx-signup-services label')].map(label => label.textContent);
+    const toggle = doc.querySelector<HTMLButtonElement>('.fx-signup-toggle')!;
+    await act(async () => toggle.click());
+    assert.deepEqual(labels(), ['BBC iPlayer', 'Netflix', 'Prime Video', 'ITVX', 'NOW']);
+    await act(async () => [...doc.querySelectorAll('button')].find(b => b.textContent === 'Show all services')!.click());
+    assert.equal(labels().at(-1), 'MUBI');
+    const rows = doc.querySelectorAll<HTMLInputElement>('.fx-signup-services input');
+    await act(async () => rows[0].click());
+    await act(async () => rows[1].click());
+    await choose('3');
+    assert.deepEqual(labels(), []);
+    await choose('2');
+    await act(async () => late.resolve());
+    assert.deepEqual(labels(), ['Crave', 'Netflix']);
+    assert.equal(doc.querySelectorAll<HTMLInputElement>('.fx-signup-services input')[1].checked, true);
+    const search = doc.querySelector<HTMLInputElement>('input[type=search]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(t.dom.window.HTMLInputElement.prototype, 'value')!.set!.call(search, 'bbc');
+      search.dispatchEvent(new t.dom.window.Event('input', { bubbles: true }));
+    });
+    assert.deepEqual(labels(), []);
+    await act(async () => toggle.click());
+    await t.submit();
+    assert.equal(profile.countryId, 2);
+    assert.deepEqual(profile.watchProviderIds, [8]);
+    assert.deepEqual(paths, ['/utils/countries', '/utils/streaming-providers/1',
+      '/utils/streaming-providers/3', '/utils/streaming-providers/2']);
+  } finally { await t.close(); }
+});
+
+test('unmatched browser, missing or wrong-market lists and clearing the country never require a service', async () => {
+  let attempts = 0;
+  const t = await setup(true, async url => {
+    if (String(url).endsWith('/countries')) return reply(countries);
+    if (++attempts === 1) return reply({ countryId: 2, region: 'CA', watchProviders: [netflix] });
+    return reply({ countryId: 1, region: 'GB', watchProviders: [] });
+  }, 'en');
+  try {
+    const doc = t.dom.window.document;
+    const select = doc.querySelector('select')!;
+    const profiles: Record<string, unknown>[] = [];
+    t.session.join = async (_, __, data) => { profiles.push(data); };
+    await t.render();
+    await t.fill();
+    assert.equal(select.value, '');
+    assert.equal(doc.querySelector('.fx-signup-toggle'), null);
+    await act(async () => {
+      select.value = '1';
+      select.dispatchEvent(new t.dom.window.Event('change', { bubbles: true }));
+    });
+    await act(async () => doc.querySelector<HTMLButtonElement>('.fx-signup-toggle')!.click());
+    assert.doesNotMatch(doc.body.textContent!, /Netflix/);
+    await t.submit();
+    assert.equal(profiles[0].countryId, 1);
+    assert.equal('watchProviderIds' in profiles[0], false);
+    await act(async () => [...doc.querySelectorAll('button')].find(b => b.textContent === 'Try again')!.click());
+    assert.match(doc.body.textContent!, /don’t have streaming listings/);
+    await act(async () => {
+      select.value = '';
+      select.dispatchEvent(new t.dom.window.Event('change', { bubbles: true }));
+    });
+    await t.submit();
+    assert.equal('countryId' in profiles[1], false);
+    assert.equal('watchProviderIds' in profiles[1], false);
+  } finally { await t.close(); }
+});
 
 test("email sign-up keeps one filled form and exactly two chosen checkboxes while Firebase and profile creation finish", async () => {
   const t = await setup();
