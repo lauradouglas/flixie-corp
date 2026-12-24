@@ -23,8 +23,18 @@ async function fixture(guest=true){
   const path=new URL(String(input)).pathname;
   if(options?.method==='POST'){
    const body=options.body?JSON.parse(String(options.body)):{};calls.push({path,body});
-   if(fail){fail=false;return Response.json({error:'Fixture unavailable'},{status:503});}
    if(pendingWrite)await pendingWrite;
+   if (path === '/users/fixture-member/movies/watchlist') {
+     assert.equal(new URL(input).search, '?receipt=true');
+     const failedMovieIds = fail ? [348] : [];
+     fail = false;
+     const saved = body.movieIds.filter((id: number) => !failedMovieIds.includes(id)).map((movieId: number) => {
+       saves.add(movieId);
+       return {movieId, id: 'save-' + movieId, userId: member.id, removed: false};
+     });
+     return Response.json({saved, failedMovieIds});
+   }
+   if(fail){fail=false;return Response.json({error:'Fixture unavailable'},{status:503});}
    if(path==='/watch-requests/log-watch'){watches[`movie:${body.movieId}`]={watchedAt:null,notes:''};return Response.json({id:body.draftId});}
    saves.add(Number(path.split('/').at(-1)));return Response.json({});
   }
@@ -49,7 +59,7 @@ test('a watchlist-only collection confirms both bookmarks without reloading memb
   await f.click('Choose titles from this post');
   await f.click('Select all');
   await f.click('Save 2 choices');
-  assert.equal(f.calls.length,2);
+  assert.deepEqual(f.calls,[{path:'/users/fixture-member/movies/watchlist',body:{movieIds:[348,329865]}}]);
   assert.match(f.dom.window.document.querySelector('dialog')!.textContent!,/2 titles are now/);
   assert.equal(f.libraryReads,1);
  }finally{await f.cleanup();}
@@ -64,14 +74,15 @@ test('a partial save offers retry only after the other bookmark finishes and kee
     f.holdWrites(new Promise<void>(resolve => { release = resolve; }));
     await f.click('Save 2 choices');
     const dialog = f.dom.window.document.querySelector('dialog')!;
-    assert.equal(f.calls.length, 2);
+    assert.equal(f.calls.length, 1);
     assert.match(dialog.textContent!, /Saving your choices/);
     assert.doesNotMatch(dialog.textContent!, /unconfirmed|Retry/);
     await act(async () => release());
     assert.match(dialog.querySelector('[role="alert"]')!.textContent!, /1 saved.*Retry saves only the remaining choices/);
     assert.match(dialog.querySelector('[aria-label="Arrival"]')!.textContent!, /In your Watchlist/);
     await f.click('Save 1 choice');
-    assert.deepEqual(f.calls.map(c => c.path.split('/').at(-1)), ['348', '329865', '348']);
+    assert.deepEqual(f.calls.map(c => c.body.movieIds), [[348, 329865], [348]]);
+    assert.equal(f.libraryReads, 1);
     assert.match(dialog.textContent!, /2 titles are now/);
   } finally { await f.cleanup(); }
 });
@@ -89,7 +100,8 @@ test('article choices survive close and signup; confirmation writes only the sel
   await f.click('Continue to signup');await f.signIn();assert.equal(f.calls.length,0,'authentication alone does not write');
   await f.click('Save 2 choices');assert.equal(f.calls.length,2);
   assert.equal(f.calls[0].path,'/watch-requests/log-watch');assert.equal(f.calls[0].body.rating,8);assert.equal(f.calls[0].body.watchedAt,null);
-  assert.equal(f.calls[1].path,'/users/fixture-member/movie/watchlist/329865');
+  assert.equal(f.calls[1].path,'/users/fixture-member/movies/watchlist');
+  assert.deepEqual(f.calls[1].body,{movieIds:[329865]});
   assert.match(f.dom.window.document.querySelector('dialog')!.textContent!,/2 titles are now/);
  }finally{await f.cleanup();}
 });

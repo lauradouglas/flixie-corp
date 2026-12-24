@@ -585,7 +585,7 @@ test('members see the title count before opening Reviews, then the live list tak
       window.history.replaceState(null, '', '#title-reviews');
       window.dispatchEvent(new window.HashChangeEvent('hashchange'));
     });
-    assert.equal(paths.at(-1), '/users/MOVIE/350/reviews');
+    assert.equal(paths.at(-1), '/users/MOVIE/350/reviews?page=true');
     assert.equal(tab(), 'Reviews (1)');
     assert.match(window.document.querySelector('#title-reviews')!.textContent!, /New review/);
   } finally {
@@ -711,3 +711,111 @@ test('show trailers use a public series read and a late response or outage never
     assert.ok(requests.every(item => item.auth === null));
   } finally { await t.close(); }
 });
+
+function reviewRows(count: number) {
+  return Array.from({length: count}, (_, index) => ({
+    id: 'review-' + index, title: 'Review #' + index, body: 'Content #' + index,
+    containsSpoilers: index === 4, createdAt: '2026-12-12T00:00:00.000Z',
+    user: {id: 'author-' + index, username: 'Reader ' + index, profileBadges: [{badge: 'OG_USER'}]},
+  }));
+}
+
+for (const kind of ['movie', 'show'] as const) {
+  test(`${kind} reviews keep the first total, page on request, retry in place and protect spoilers`, async () => {
+    const t = await setup(kind, true);
+    try {
+      const rows = reviewRows(25);
+      const member = {uid: 'reader', token: async () => 'fixture'};
+      Object.assign(t.session, {identity: member, user: account({id: 'reader', externalId: member.uid}, member.uid)});
+      const cursors: (string | null)[] = [];
+      const client = new FlixieApi('https://fixture.invalid', () => member, async (input, init) => {
+        const url = new URL(String(input));
+        assert.equal(url.pathname, '/users/' + kind.toUpperCase() + '/348/reviews');
+        assert.equal(url.searchParams.get('page'), 'true');
+        assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer fixture');
+        const cursor = url.searchParams.get('cursor');
+        cursors.push(cursor);
+        if (!cursor) return Response.json({items: rows.slice(0, 4), total: 25, nextCursor: 'page +/='});
+        if (cursors.length === 2) return Response.json({}, {status: 503});
+        if (cursor === 'page +/=') return Response.json({items: rows.slice(4, 24), nextCursor: 'last'});
+        return Response.json({items: rows.slice(23), nextCursor: null});
+      });
+      Object.assign(t.api, {titleReviews: client.titleReviews.bind(client)});
+      await t.render();
+      const section = document.querySelector('#title-reviews')!;
+      const assertCount = (size: number) => {
+        assert.equal(section.querySelector('h2')?.textContent, 'Reviews (25)');
+        assert.equal(document.querySelector('a[href="#title-reviews"]')?.textContent, 'Reviews (25)');
+        assert.equal(section.querySelectorAll('article').length, size);
+        assert.equal(section.querySelectorAll('[data-badges="OG_USER"]').length, size);
+      };
+      assertCount(4);
+      assert.deepEqual(cursors, [null]);
+      const more = () => section.querySelector<HTMLButtonElement>('.fx-list-more button');
+      assert.equal(more()?.textContent, 'Show more reviews');
+      await act(async () => { const button = more()!; button.click(); button.click(); });
+      assertCount(4);
+      assert.deepEqual(cursors, [null, 'page +/=']);
+      await t.click('#title-reviews [role="alert"] button');
+      assertCount(24);
+      assert.doesNotMatch(section.textContent!, /Content #4/);
+      await t.click('#title-reviews .fx-reveal-review');
+      await t.click('#title-reviews .fx-list-more button');
+      assertCount(25);
+      assert.equal(more(), null);
+      assert.deepEqual([...section.querySelectorAll('h3')].map(h => h.textContent), rows.map(r => r.title));
+      assert.deepEqual(cursors, [null, 'page +/=', 'page +/=', 'last']);
+    } finally { await t.close(); }
+  });
+
+  test(`${kind} review paging resets on revision, navigation and sign-out, ignoring late pages`, async () => {
+    const t = await setup(kind, true);
+    try {
+      const member = {uid: 'reader', token: async () => 'fixture'};
+      Object.assign(t.session, {identity: member, user: account({id: 'reader', externalId: member.uid}, member.uid)});
+      let size = 0;
+      let release!: () => void;
+      let continuation: AbortSignal | undefined;
+      const client = new FlixieApi('https://fixture.invalid', () => member, async (input, init) => {
+        const url = new URL(String(input));
+        if (url.pathname.startsWith('/guest/')) {
+          assert.equal(url.search, '');
+          return Response.json([]);
+        }
+        if (url.searchParams.has('cursor')) {
+          continuation = init?.signal ?? undefined;
+          await new Promise<void>(resolve => { release = resolve; });
+          return Response.json({items: reviewRows(5).slice(4), nextCursor: null});
+        }
+        return Response.json({items: reviewRows(Math.min(size, 4)), total: size, nextCursor: size > 4 ? 'next' : null});
+      });
+      Object.assign(t.api, {titleReviews: client.titleReviews.bind(client)});
+      const count = () => document.querySelectorAll('#title-reviews article').length;
+      const more = '#title-reviews .fx-list-more button';
+      await t.render();
+      assert.equal(count(), 0);
+      assert.match(document.querySelector('#title-reviews')!.textContent!, /No reviews yet/);
+      size = 4;
+      t.changes.push('review');
+      await t.render();
+      assert.equal(count(), 4);
+      assert.equal(document.querySelector(more), null);
+      size = 5;
+      t.changes.push('review');
+      await t.render();
+      await t.click(more);
+      await t.render(349);
+      assert(continuation?.aborted);
+      await act(async () => release());
+      assert.equal(count(), 4);
+      await t.click(more);
+      Object.assign(t.session, {identity: null, user: null});
+      await t.render(349);
+      assert(continuation?.aborted);
+      await act(async () => release());
+      assert.equal(count(), 0);
+      assert.equal(document.querySelector(more), null);
+      assert.match(document.querySelector('#title-reviews')!.textContent!, /No public reviews yet/);
+    } finally { await t.close(); }
+  });
+}

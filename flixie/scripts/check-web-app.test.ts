@@ -253,7 +253,7 @@ test('member title reviews reject an account change and never substitute the gue
   await assert.rejects(api.titleReviews(348, 'movie', 'another-uid'), SessionChanged);
   await assert.rejects(api.titleReviews(348, 'movie', identity.uid), ApiError);
   await assert.rejects(api.titleReviews(348, 'movie', identity.uid), SessionChanged);
-  assert.deepEqual(paths, [local + '/users/MOVIE/348/reviews', local + '/users/MOVIE/348/reviews']);
+  assert.deepEqual(paths, [local + '/users/MOVIE/348/reviews?page=true', local + '/users/MOVIE/348/reviews?page=true']);
 });
 test("guest metadata omits reviews and bearer token; save uses the show endpoint", async () => {
   const calls: { path: string; init: RequestInit | undefined }[] = [];
@@ -506,4 +506,13 @@ test("movie and show friends use their authenticated title scope and reject a di
     showIds: [15621],
   });
   await assert.rejects(api.titleFriends(348, "movie"), ApiError);
+});
+
+test('signed-in review pages reject an invalid total, item identity or continuation', async () => {
+  const page = {items: [{id: 'review'}], nextCursor: 'next', total: 5};
+  for (const data of [{...page, total: -1}, {...page, total: undefined}, {...page, items: [{}]},
+    {...page, items: []}, {...page, nextCursor: 12}, {...page, nextCursor: ' '}]) {
+    const api = new FlixieApi(local, () => identity, async () => reply(data));
+    await assert.rejects(api.titleReviews(348, 'movie', identity.uid), ApiError);
+  }
 });

@@ -6,7 +6,7 @@ import { validPersonId } from './personDetails';
 import { friendRequests, inboxPage, peopleSearch } from './social';
 import {discoveryFilms, discoveryCountry, discoveryYear, validDiscoveryCountry} from './publicDiscovery';
 import { castMembers, friendOpinions, titlePhotos } from "./titleDetails";
-import { savedProviders } from "./watchProviders";
+import { maxSavedProviders, savedProviders } from "./watchProviders";
 import { directorPeople, talent, talentCredits } from "./personDetails";
 import { userProfile, profilePosts, profileFriends } from './userProfiles';
 import { rankedFavourites, sameFavouriteMembership, type RankedFavourite } from './favouriteRanking';
@@ -45,6 +45,7 @@ function loadWatchedLibrary() {
   });
 }
 
+export const movieBatchSize = 25;
 export type PlanPage = {items: Plan[]; nextCursor: string | null};
 type PlanScope = 'upcoming' | 'active' | 'past' | 'cancelled';
 export class ApiError extends Error {
@@ -566,15 +567,27 @@ export class FlixieApi {
     return typeof reviewCount === 'number' && Number.isSafeInteger(reviewCount) && reviewCount >= 0
       ? reviewCount : null;
   }
-  async titleReviews(id: number, kind: MediaKind, viewerUid: string | null, signal?: AbortSignal) {
-    // The guest feed is a limited Around Flixie preview, even with a token.
+  async titleReviews(id: number, kind: MediaKind, viewerUid: string | null, signal?: AbortSignal, cursor?: string) {
+    // Guests keep their separate, bounded public preview even with an active token.
     if (viewerUid) this.assertIdentity(viewerUid);
+    const params = new URLSearchParams({page: 'true'});
+    if (cursor) params.set('cursor', cursor);
     const path = viewerUid
-      ? `/users/${kind.toUpperCase()}/${id}/reviews`
+      ? `/users/${kind.toUpperCase()}/${id}/reviews?${params}`
       : `/guest/titles/${kind}/${id}/reviews`;
-    const rows = await this.request(path, { public: !viewerUid, signal });
-    if (!Array.isArray(rows)) throw new ApiError('Reviews could not be loaded. Please try again.');
-    return rows.map(review).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const raw = await this.request(path, {
+      public: !viewerUid, signal: signal && AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    });
+    // Older servers ignore the paging parameters and return the complete array.
+    if (Array.isArray(raw)) return raw.map(review).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const {items, total, nextCursor} = object(raw);
+    if (!viewerUid || !Array.isArray(items) || items.some(item => !text(object(item).id)) ||
+        (nextCursor !== null && (typeof nextCursor !== 'string' || !nextCursor.trim() || !items.length)) ||
+        (!cursor && (typeof total !== 'number' || !Number.isSafeInteger(total) || total < items.length))) {
+      throw new ApiError('Reviews could not be loaded. Please try again.');
+    }
+    return {items: items.map(review), total: typeof total === 'number' ? total : undefined,
+      nextCursor: text(nextCursor) || null};
   }
   async search(query: string, signal?: AbortSignal) {
     const raw = object(
@@ -721,6 +734,52 @@ export class FlixieApi {
     if (!planReceiptMatches(raw, input, ownerId)) throw new ApiError('The saved plan could not be confirmed. Check Watch Plans, or retry the same invitation.', 0, 'PLAN_RECEIPT_MISSING');
     return plan(raw);
   }
+  async saveWatchlistMovies(uid: string, owner: string, movieIds: number[]) {
+    this.assertIdentity(uid);
+    const requested = new Set(movieIds);
+    if (!requested.size || requested.size > movieBatchSize ||
+      movieIds.some(id => !Number.isSafeInteger(id) || id < 1 || id > 2147483647)) {
+      throw new ApiError(`Choose up to ${movieBatchSize} valid films.`);
+    }
+    const receipt = object(await this.request(`/users/${encodeURIComponent(owner)}/movies/watchlist?receipt=true`, {
+      method: 'POST', body: {movieIds: [...requested]},
+    }));
+    this.assertIdentity(uid);
+    // Each requested ID must occur exactly once across the two outcomes.
+    const invalid = new ApiError('The saved films could not be confirmed. Please try again.');
+    if (!Array.isArray(receipt.saved) || !Array.isArray(receipt.failedMovieIds)) throw invalid;
+    const confirmed = new Set<number>();
+    for (const value of receipt.saved) {
+      const row = object(value);
+      if (row.userId !== owner || row.removed !== false || !text(row.id) ||
+          typeof row.movieId !== 'number' || !requested.delete(row.movieId)) throw invalid;
+      confirmed.add(row.movieId);
+    }
+    for (const id of receipt.failedMovieIds) {
+      if (typeof id !== 'number' || !requested.delete(id)) throw invalid;
+    }
+    if (requested.size) throw invalid;
+    return confirmed;
+  }
+
+  async savedMovieIds(uid: string, owner: string) {
+    this.assertIdentity(uid);
+    const raw = object(await this.request(`/users/${encodeURIComponent(owner)}/watchlists?membershipOnly=true`));
+    this.assertIdentity(uid);
+    const rows = raw.movieWatchlist ?? raw.movieWatchlistWithWatchedStatus;
+    const invalid = new ApiError('Your Watchlist could not be checked. Please try again.');
+    if (!Array.isArray(rows)) throw invalid;
+    const ids = new Set<number>();
+    for (const value of rows) {
+      const row = object(value);
+      if (row.removed === true) continue;
+      if ((row.userId != null && row.userId !== owner) || typeof row.movieId !== 'number' ||
+          !Number.isSafeInteger(row.movieId) || row.movieId < 1) throw invalid;
+      ids.add(row.movieId);
+    }
+    return ids;
+  }
+
   async save(owner: string, title: Film, enabled: boolean) {
     return this.request(
       `/users/${encodeURIComponent(owner)}/${title.kind}/watchlist/${title.id}`,
@@ -766,6 +825,7 @@ export class FlixieApi {
     this.assertIdentity(uid);
     if(ids.some(id=>!Number.isSafeInteger(id)||id<1))throw new ApiError('Choose valid streaming services.');
     const expected = [...new Set(ids)];
+    if (expected.length > maxSavedProviders) throw new ApiError(`Choose up to ${maxSavedProviders} services.`);
     const receipt = object(await this.request(`/users/${encodeURIComponent(ownerId)}/watch-providers`, {
       method: 'PUT', body: {watchProviderIds: expected},
     }));

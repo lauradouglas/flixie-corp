@@ -132,3 +132,18 @@ test('service choices consume the native named watchProviders collection',async(
  const api=new FlixieApi('https://example.invalid',()=>identity,async()=>Response.json({watchProviders:[{id:8,providerName:'Netflix'}]}));
  assert.deepEqual(await api.providerChoices(),[{id:8,name:'Netflix'}]);
 });
+
+test('service replacement checks the unique selection before writing and supports clearing it', async () => {
+  const writes: number[][] = [];
+  const api = new FlixieApi('https://fixture.invalid', () => identity, async (_, init) => {
+    const ids: number[] = JSON.parse(String(init?.body)).watchProviderIds;
+    writes.push(ids);
+    return response({watchProviders: ids.map(id => ({userId: 'alex', watchProvider: {id, providerName: 'Service ' + id}}))});
+  });
+  const fifty = Array.from({length: 50}, (_, i) => i + 1);
+  await assert.rejects(api.saveProviders(identity.uid, 'alex', [...fifty, 51]), /50 services/);
+  assert.deepEqual(writes, []);
+  await api.saveProviders(identity.uid, 'alex', [...fifty, 1]);
+  await api.saveProviders(identity.uid, 'alex', []);
+  assert.deepEqual(writes, [fifty, []]);
+});
