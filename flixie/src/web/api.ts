@@ -538,7 +538,7 @@ export class FlixieApi {
     const raw =
       kind === "movie"
         ? object(
-            await this.request(`/movies/${id}/friend-recommendation`, {
+            await this.request(`/movies/${id}/friend-recommendation?includeActivity=true`, {
               signal,
             }),
           )

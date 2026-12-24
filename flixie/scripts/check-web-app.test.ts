@@ -411,6 +411,27 @@ test("friend opinions retain their own badge borders and never carry unmarked sn
     /PRIVATE SPOILER|reviewSnippet/,
   );
 });
+test('movie activity counts people once, keeps unscored friends and groups diverse ratings without inferring votes', async () => {
+  const { friendOpinions } = await import('../src/web/titleDetails');
+  const { movieFriendGroups } = await import('../src/web/movieFriendGroups');
+  const opinions = friendOpinions({friends: [
+    ...[10, 9, 8, 7, 6, 1].map(rating => ({userId: String(rating), rating})),
+    {userId: '10', rating: 10},
+    {userId: 'repeat', watchCount: 2, onWatchlist: true, favorited: true},
+    {userId: 'saved', onWatchlist: true},
+    {userId: 'bad', watchCount: 2.5, favorited: 'yes', onWatchlist: 1},
+  ]});
+  assert.equal(opinions.friends.length, 8);
+  assert.equal(opinions.watchedCount, 1);
+  assert.equal(opinions.ratedCount, 6);
+  assert.equal(opinions.recommendedCount, 0);
+  const groups = movieFriendGroups(opinions.friends);
+  assert.deepEqual(groups.ratings.map(g => [g.label, g.friends.length]),
+    [['9–10/10', 2], ['7–8/10', 2], ['1–6/10', 2], ['Unrated', 2]]);
+  assert.deepEqual(groups.activity.map(g => [g.label, g.friends.length]),
+    [['Favourites', 1], ['Rewatched', 1], ['On watchlist', 2]]);
+});
+
 test("public movie credits and gallery requests do not send account credentials", async () => {
   const calls: RequestInit[] = [];
   const api = new FlixieApi(
@@ -474,7 +495,7 @@ test("movie and show friends use their authenticated title scope and reject a di
     },
   );
   await api.titleFriends(1339713, "movie");
-  assert.ok(calls[0].url.endsWith("/movies/1339713/friend-recommendation"));
+  assert.ok(calls[0].url.endsWith("/movies/1339713/friend-recommendation?includeActivity=true"));
   assert.equal(
     (calls[0].init?.headers as Record<string, string>).Authorization,
     "Bearer current",

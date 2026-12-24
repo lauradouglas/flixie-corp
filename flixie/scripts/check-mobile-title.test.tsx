@@ -8,6 +8,7 @@ import { JSDOM } from 'jsdom';
 import { act, createElement } from 'react';
 import { account, film } from '../src/web/models';
 import { FlixieApi } from '../src/web/api';
+import { friendOpinions } from '../src/web/titleDetails';
 import type { Session } from '../src/web/auth';
 import type { Action } from '../src/web/actions';
 
@@ -189,6 +190,89 @@ test('a failed personal-rating read can be retried without blocking the title or
     await t.click('.fx-detail-lower .fx-error button');
     assert.equal(t.dom.window.document.querySelector('.fx-title-rate')!.textContent, 'Your rating · 8/10');
     assert.equal(t.dom.window.document.querySelector('[role="alert"]'), null);
+  } finally { await t.close(); }
+});
+
+test('movie friends opens the matching activity, score group and searchable private directory', async () => {
+  const t = await setup('movie');
+  const doc = t.dom.window.document;
+  try {
+    const rows = [
+      { userId: 'a', username: 'Ada', rating: 10, watchCount: 3, recommends: true, favorited: true, profileBadges: ['OG_USER'] },
+      { userId: 'b', username: 'Bryn', rating: 9, reviewSnippet: 'hidden spoiler' },
+      { userId: 'c', username: 'Cal', rating: 10, onWatchlist: true },
+      { userId: 'd', username: 'Dee', onWatchlist: true },
+      { userId: 'e', username: 'Eve', rating: 8, watched: true },
+    ];
+    t.api.titleFriends = async () => friendOpinions({ friends: [...rows, rows[0]] });
+    t.changes.push('new activity');
+    await t.render();
+    const area = doc.querySelector('#title-friends')!;
+    const dialog = () => doc.querySelector('dialog[open]')!;
+    const close = () => t.click('dialog[open] [aria-label="Close"]');
+    assert.match(area.textContent!, /9.3\/10.*From 4 ratings/);
+    assert.match(area.textContent!, /See all 5 friends/);
+    assert.equal(area.querySelector('.fx-movie-people'), null);
+    assert.deepEqual([...area.querySelectorAll('.fx-movie-signals button > span:first-of-type')].map(e => e.textContent),
+      ['1 recommends it', '1 favourited it', '1 rewatched it', 'On 2 watchlists']);
+    await t.click('.fx-movie-signals li:nth-child(3) button');
+    assert.equal(dialog().querySelectorAll('li').length, 1);
+    assert.match(dialog().textContent!, /Watched 3 times/);
+    assert.equal(dialog().querySelector('a')?.getAttribute('href'), '/app/profiles/a');
+    assert.equal(dialog().querySelector('.fx-avatar')?.getAttribute('data-badges'), 'OG_USER');
+    await close();
+    await t.click('.fx-movie-signals li:nth-child(4) button');
+    assert.deepEqual([...dialog().querySelectorAll('li strong')].map(e => e.textContent), ['Cal', 'Dee']);
+    assert.match(dialog().querySelector('li:last-child')!.textContent!, /Unrated/);
+    await close();
+    await t.click('.fx-movie-average button');
+    assert.equal(area.querySelector('.fx-movie-signals'), null);
+    assert.deepEqual([...area.querySelectorAll('.fx-movie-grades li')].map(e =>
+      [e.querySelector('.fx-grade-link')?.textContent, e.querySelector('.fx-grade-count')?.textContent?.trim()]),
+      [['10/10','2 friends'], ['9/10','1 friend'], ['8/10','1 friend'], ['Unrated','1 friend']]);
+    assert.equal(area.querySelector('.fx-grade-link')?.getAttribute('aria-label'), '10/10, 2 friends');
+    assert.equal(area.querySelector('.fx-grade-faces a')?.getAttribute('href'), '/app/profiles/a');
+    await t.click('.fx-grade-link');
+    assert.equal(dialog().querySelectorAll('li').length, 2);
+    const search = dialog().querySelector('input')!;
+    async function find(value: string) {
+      Object.getOwnPropertyDescriptor(t.dom.window.HTMLInputElement.prototype, 'value')!.set!.call(search, value);
+      await act(async () => search.dispatchEvent(new t.dom.window.Event('input', { bubbles: true })));
+    }
+    await find('bRy');
+    assert.match(dialog().textContent!, /No matches/);
+    const select = dialog().querySelector('select')!;
+    select.value = 'All friends';
+    await act(async () => select.dispatchEvent(new t.dom.window.Event('change', { bubbles: true })));
+    assert.equal(dialog().querySelectorAll('li').length, 1);
+    assert.match(dialog().textContent!, /Bryn/);
+    assert.doesNotMatch(dialog().textContent!, /hidden spoiler/);
+    await close();
+    await t.click('.fx-movie-average button');
+    assert(area.querySelector('.fx-movie-signals'));
+    await t.click('.fx-movie-all');
+    assert.equal(dialog().querySelectorAll('li').length, 5);
+    t.session.user = null;
+    await t.render();
+    assert.equal(dialog(), null);
+    assert.equal(doc.querySelector('.fx-movie-friends'), null);
+    assert.equal(doc.body.style.overflow, '');
+  } finally { await t.close(); }
+});
+
+test('unrated activity and small groups stay readable without inventing a score', async () => {
+  const t = await setup('movie');
+  try {
+    t.api.titleFriends = async () => friendOpinions({ friends: [
+      {userId: 'a', username: 'Alex', watched: true}, {userId: 'b', username: 'Blair', favorited: true},
+    ] });
+    t.changes.push('saves');
+    await t.render();
+    const area = t.dom.window.document.querySelector('#title-friends')!;
+    assert.match(area.textContent!, /No ratings yet/);
+    assert.equal(area.querySelectorAll('li').length, 2);
+    assert.equal(area.querySelector('.fx-movie-average button'), null);
+    assert.equal(area.querySelector('.fx-friend-rating'), null);
   } finally { await t.close(); }
 });
 

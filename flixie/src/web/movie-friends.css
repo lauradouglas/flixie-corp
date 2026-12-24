@@ -1,0 +1,197 @@
+/* The movie preview, breakdown and directory share one private title read. */
+.flixie-web .fx-title-friends.fx-movie-friends { max-width: 48rem; }
+.flixie-web .fx-movie-friends .fx-friends-heading,
+.flixie-web .fx-movie-link,
+.flixie-web .fx-movie-average,
+.flixie-web .fx-movie-signals button,
+.flixie-web .fx-signal-faces,
+.flixie-web .fx-grade-link,
+.flixie-web .fx-grade-count,
+.flixie-web .fx-grade-faces {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.flixie-web .fx-movie-friends .fx-friends-heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.flixie-web .fx-movie-link,
+.flixie-web .fx-grade-link,
+.flixie-web .fx-movie-signals button {
+  min-height: 44px;
+  background: transparent;
+  color: var(--fx-purple);
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font-size: var(--fx-type-control);
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-movie-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.flixie-web .fx-movie-friends > .fx-movie-all { display: none; }
+.flixie-web .fx-movie-average {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 12px 14px;
+  background: var(--fx-surface);
+  border-radius: 12px;
+  margin-bottom: 8px;
+  color: var(--fx-muted);
+  font-size: var(--fx-type-label);
+}
+.flixie-web .fx-movie-average button { margin-left: auto; }
+.flixie-web .fx-movie-average strong {
+  display: block;
+  color: var(--fx-ink);
+  font-size: var(--fx-type-control);
+  font-weight: 750;
+}
+.flixie-web .fx-movie-average .fx-friend-average-score {
+  font-size: var(--fx-type-score);
+  letter-spacing: -.03em;
+  line-height: 1.2;
+}
+.flixie-web .fx-movie-average small { letter-spacing: 0; }
+@container (width > 38rem) {
+  .flixie-web .fx-movie-summary.is-split {
+    display: grid;
+    grid-template-columns: 30% minmax(0, 1fr);
+    gap: 2rem;
+  }
+  .flixie-web .is-split .fx-movie-average {
+    flex-flow: column nowrap;
+    align-items: start;
+    justify-content: center;
+    gap: 8px;
+    border-right: 1px solid var(--fx-line);
+    border-radius: 0;
+    background: transparent;
+    margin: 0;
+    padding: 8px 16px 8px 0;
+  }
+  .flixie-web .is-split .fx-friend-average-score { font-size: var(--fx-type-film-title); }
+  .flixie-web .is-split .fx-movie-average button { margin-left: 0; }
+}
+.flixie-web :is(.fx-movie-signals,.fx-movie-grades,.fx-movie-people) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.flixie-web :is(.fx-movie-signals,.fx-movie-grades,.fx-movie-people) > li + li {
+  border-top: 1px solid var(--fx-line);
+}
+.flixie-web .fx-movie-signals button {
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 0;
+  gap: 12px;
+  font-size: var(--fx-type-control);
+  color: var(--fx-ink);
+  font-weight: 700;
+}
+.flixie-web .fx-movie-signals button > span:first-of-type { flex: 1; }
+.flixie-web .fx-movie-signals svg,
+.flixie-web .fx-movie-link svg,
+.flixie-web .fx-grade-count svg { flex: none; }
+.flixie-web .fx-movie-signals button > svg:last-child,
+.flixie-web .fx-signal-watched { color: var(--fx-muted); }
+.flixie-web .fx-signal-recommend,
+.flixie-web .fx-grade-count svg,
+.flixie-web .fx-movie-signals button:hover,
+.flixie-web .fx-grade-link:hover ~ .fx-grade-count,
+.flixie-web .fx-movie-people a:hover strong { color: var(--fx-purple); }
+.flixie-web .fx-signal-favourite { color: var(--fx-danger); }
+.flixie-web .fx-signal-rewatch { color: var(--fx-mint); }
+.flixie-web .fx-signal-watchlist { color: var(--fx-gold); }
+.flixie-web .fx-signal-faces { gap: 6px; --size: 36px; }
+.flixie-web .fx-signal-faces > span {
+  min-width: var(--size);
+  height: var(--size);
+  flex: none;
+}
+.flixie-web .fx-signal-faces > .fx-avatar { width: var(--size); }
+.flixie-web .fx-signal-faces > span:not(.fx-avatar) {
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  padding-inline: 6px;
+  color: var(--fx-purple);
+  background: var(--fx-lift);
+  font-size: var(--fx-type-label);
+}
+.flixie-web .fx-movie-grades li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 12px;
+}
+/* Extend the score's hit area to the count. Avatar links stay independently focusable. */
+.flixie-web .fx-grade-link { flex: none; min-width: 5.25rem; }
+.flixie-web .fx-grade-link::after { content: ""; position: absolute; inset: 0; }
+.flixie-web .fx-grade-link:not(:disabled):hover { filter: none; }
+.flixie-web .fx-grade-link:active { transform: none; }
+.flixie-web .fx-grade-count {
+  margin-left: auto;
+  color: var(--fx-muted);
+  font-size: var(--fx-type-control);
+  font-weight: 600;
+  flex: none;
+}
+.flixie-web .fx-grade-faces { flex-wrap: wrap; }
+.flixie-web .fx-grade-faces > span { display: flex; position: relative; }
+.flixie-web .fx-grade-faces .fx-avatar,
+.flixie-web .fx-movie-people .fx-avatar { width: 44px; height: 44px; flex-basis: 44px; }
+.flixie-web .fx-movie-people li > a {
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 6px 14px;
+  padding-block: 12px;
+  font-size: var(--fx-type-control);
+  color: var(--fx-ink);
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-movie-unrated { color: var(--fx-muted); font-size: var(--fx-type-label); }
+.flixie-web .fx-movie-person .fx-friend-signals:empty { display: none; }
+.flixie-web .fx-movie-person .fx-friend-signals svg { flex: none; }
+.flixie-web .fx-movie-directory { container-type: inline-size; }
+.flixie-web .fx-movie-directory .fx-friend-privacy { margin: 6px 0 0; }
+.flixie-web .fx-movie-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.flixie-web .fx-movie-filter :is(input,select) { flex: 1 1 12rem; min-width: 0; }
+.flixie-web .fx-movie-directory .fx-movie-filter input[type=search],
+.flixie-web .fx-movie-directory .fx-movie-filter select { font-size: 1rem; margin: 0; }
+@media (max-height: 36rem), (max-width: 25rem) {
+  .flixie-web .fx-movie-directory .fx-sheet-top { position: static; }
+}
+
+@container (max-width: 38rem) {
+  .flixie-web .fx-movie-friends .fx-friends-heading { margin-bottom: 16px; }
+  .flixie-web .fx-friends-heading .fx-movie-all { display: none; }
+  .flixie-web .fx-movie-friends > .fx-movie-all { display: flex; margin-top: 8px; }
+  .flixie-web .fx-movie-link { font-size: var(--fx-type-label); gap: 5px; }
+  .flixie-web .fx-movie-signals button { gap: 8px; }
+  .flixie-web .fx-signal-faces { --size: 32px; gap: 5px; }
+  .flixie-web .fx-grade-faces { gap: 6px; }
+  .flixie-web .fx-grade-count { font-size: var(--fx-type-label); gap: 3px; }
+  .flixie-web .fx-grade-faces > span:nth-child(n+4) { display: none; }
+}
+@container (max-width: 21rem) {
+  .flixie-web .fx-signal-faces, .flixie-web .fx-grade-faces { display: none; }
+  .flixie-web .fx-movie-average button { margin-left: 0; }
+  .flixie-web .fx-movie-people li > a { grid-template-columns: 44px minmax(0, 1fr); }
+  .flixie-web .fx-movie-people li > a > :last-child { grid-column: 2; justify-self: start; }
+}
+@container (max-width: 15rem) {
+  .flixie-web .fx-movie-grades li { flex-wrap: wrap; }
+  .flixie-web .fx-movie-signals button { flex-wrap: wrap; }
+  .flixie-web .fx-movie-people .fx-friend-signals span { flex-wrap: wrap; }
+}

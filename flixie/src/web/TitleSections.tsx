@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { useSession } from "./auth";
+import { MovieFriends } from "./MovieFriends";
 import { AvatarLink, Empty, ErrorState, Link, Sheet, Loading } from "./components";
 import { personPath, profilePath } from "./routing";
 import { useLoad } from "./hooks";
@@ -137,6 +138,9 @@ export function FriendsSection({
         : Promise.resolve(null),
   );
   const opinions = result.data;
+  if (user && film.kind === "movie" && opinions?.friends.length) {
+    return <MovieFriends title={film.title} opinions={opinions} />;
+  }
   return (
     <section
       className="fx-title-section fx-title-friends"
