@@ -899,6 +899,32 @@ export class FlixieApi {
     if(!text(raw.id))throw new ApiError('We could not confirm your review. Check the show before submitting again.',0,'REVIEW_RECEIPT_MISSING');
     return raw;
   }
+  async signupCountries(signal: AbortSignal) {
+    const rows = await this.request('/utils/countries', {
+      public: true, signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    });
+    const countries = list(rows).map(object).flatMap(row => {
+      const id = number(row.id), name = text(row.name).trim();
+      const code = text(row.abbreviation).trim().toUpperCase();
+      if (!id || !Number.isSafeInteger(id) || id < 1 || !name || !/^[A-Z]{2}$/.test(code)) return [];
+      return [{ id, name, region: code === 'UK' ? 'GB' : code }];
+    });
+    if (!countries.length) throw new ApiError('Countries could not be loaded.');
+    return countries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+  }
+  async signupProviders(country: { id: number; region: string }, signal: AbortSignal) {
+    const response = object(await this.request(`/utils/streaming-providers/${country.id}`, {
+      public: true, signal: AbortSignal.any([signal, AbortSignal.timeout(16000)]),
+    }));
+    if (response.countryId !== country.id || response.region !== country.region)
+      throw new ApiError('Streaming services could not be verified for this country.');
+    // The API has already ranked these for this country.
+    const rows = list(response.watchProviders);
+    const choices = savedProviders(response);
+    return choices.map((provider, index) => ({
+      ...provider, logo: text(object(rows[index]).logoPath),
+    }));
+  }
   async providerChoices(signal?:AbortSignal) {
     const raw=await this.request('/utils/watch-providers',{signal});
     return savedProviders(raw);

@@ -39,6 +39,10 @@ async function setup(newMember = false, restoring = false) {
     HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement,
     Event: dom.window.Event, IS_REACT_ACT_ENVIRONMENT: true,
     fetch: async (url: string, options: RequestInit) => {
+      if (url.endsWith('/utils/countries')) {
+        assert.equal(new Headers(options.headers).has('Authorization'), false);
+        return Response.json([{ id: 2, name: 'Canada', abbreviation: 'CA' }]);
+      }
       profileCalls++;
       assert.match(String(url), /\/users\/external-id\/fictional-provider\?profileOnly=true$/);
       assert.equal(new Headers(options.headers).get("Authorization"), "Bearer fictional-token");
@@ -144,6 +148,7 @@ test("an Apple identity without a Flixie profile requires explicit setup and unc
     await act(async () => t.button("Sign in with Apple").click());
     await act(async () => t.control.pending[0].complete());
     assert.match(t.dom.window.document.body.textContent!, /Start your watchlist/);
+    assert.match(t.dom.window.document.querySelector('select')!.textContent!, /Canada/);
     const checks = t.dom.window.document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
     assert.equal(checks.length, 2); assert.equal(checks[1].checked, false);
     assert.equal(t.dom.window.document.querySelectorAll("form").length, 1);
