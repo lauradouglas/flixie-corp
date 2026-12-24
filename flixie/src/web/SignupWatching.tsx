@@ -31,7 +31,7 @@ export function useSignupWatching(api: FlixieApi, joining: boolean, busy: boolea
   // after closing if needed to validate selections when the country changes.
   const lookup = open || selected.length > 0 ? country : undefined;
   const services = useLoad(`signup-services:${lookup?.id}`, signal =>
-    lookup ? api.signupProviders(lookup, signal) : Promise.resolve([]));
+    lookup ? api.streamingProviders(lookup, signal) : Promise.resolve([]));
   const providers = services.data ?? [];
   const ids = providers.filter(p => selected.includes(p.id)).map(p => p.id);
   const atLimit = ids.length >= maxSavedProviders;
@@ -100,6 +100,7 @@ export function useSignupWatching(api: FlixieApi, joining: boolean, busy: boolea
               </div>
               {!search && !all && visible.length < providers.length &&
                 <button className="fx-text-button" type="button" disabled={busy} onClick={() => setAll(true)}>Show all services</button>}
+              <p className="fx-small fx-muted">Availability by JustWatch via TMDB</p>
             </>}
         </div>
       </>}

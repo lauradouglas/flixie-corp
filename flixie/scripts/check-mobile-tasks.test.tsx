@@ -132,12 +132,15 @@ test('provider picker displays saved names directly from the PUT response', asyn
     calls.push(init?.method + ' ' + new URL(String(url)).pathname);
     const service = {id:8,providerName:'Fixture streaming'};
     if (init?.method === 'PUT') return Response.json({watchProviders:[{userId:user.id,watchProvider:service}]});
-    return Response.json({watchProviders:String(url).includes('/utils/')?[service]:[]});
+    if (String(url).endsWith('/utils/countries')) return Response.json([{id:1,name:'United Kingdom',abbreviation:'UK'}]);
+    if (String(url).endsWith('/utils/streaming-providers/1')) return Response.json({countryId:1,region:'GB',watchProviders:[service]});
+    return Response.json({watchProviders:[]});
   });
   const t = await setup(api);
   try {
     await t.render(createElement(runtime.PickerServices,{onState() {}}));
     await act(async () => t.button('Change').click());
+    assert.deepEqual(calls, ['GET /users/fictional-owner/watch-providers','GET /utils/countries','GET /utils/streaming-providers/1']);
     await act(async () => document.querySelector<HTMLInputElement>('.fx-pick-services input[type=checkbox]')!.click());
     calls.length=0;
     await act(async () => t.button('Save services').click());
@@ -392,7 +395,9 @@ test('oversized service selections stay editable across search, the limit and a 
       if (writes.length === 1) return Response.json({}, {status: 503});
       return Response.json({watchProviders: ids.map(id => ({userId: user.id, watchProvider: choices[id - 1]}))});
     }
-    return Response.json({watchProviders: String(url).includes('/utils/') ? choices.slice(1) : choices.slice(0, 51)});
+    if (String(url).endsWith('/utils/countries')) return Response.json([{id:1,name:'United Kingdom',abbreviation:'GB'}]);
+    if (String(url).endsWith('/utils/streaming-providers/1')) return Response.json({countryId:1,region:'GB',watchProviders:choices.slice(1)});
+    return Response.json({watchProviders:choices.slice(0, 51)});
   });
   const t = await setup(api);
   try {
@@ -403,6 +408,8 @@ test('oversized service selections stay editable across search, the limit and a 
     const save = () => t.button('Save services');
     assert(save().disabled);
     assert.match(document.body.textContent!, /51 of 50.*Remove services/);
+    assert.match(document.body.textContent!, /Previously saved services/);
+    assert(box(1).checked);
     await act(async () => box(1).click());
     assert(!save().disabled);
     const search = document.querySelector<HTMLInputElement>('.fx-pick-services input[type=search]')!;

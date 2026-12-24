@@ -10,7 +10,9 @@ export default function PickerServices({onState}: {onState: (state: {editing: bo
   const saved = useLoad(`picker-services:${owner.current.uid}`, signal => api.savedProviders(owner.current.id, signal));
   const [editing, setEditing] = useState(false), [ids, setIds] = useState<Set<number>>(new Set());
   const [query, setQuery] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const all = useLoad(`picker-provider-choices:${editing}`, signal => editing ? api.providerChoices(signal) : Promise.resolve([]));
+  const region = user!.country;
+  const all = useLoad(`picker-provider-choices:${region}:${editing}`, signal =>
+    editing ? api.providerChoices(region, signal) : Promise.resolve([]));
   useEffect(() => {
     active.current = true;
     return () => { active.current = false; onState({editing: false, busy: false}); };
@@ -18,7 +20,11 @@ export default function PickerServices({onState}: {onState: (state: {editing: bo
   useEffect(() => { onState({editing, busy}); }, [editing, busy, onState]);
 
   // A previously saved service may be missing from today's catalogue. Keep it removable.
-  const choices = new Map([...(all.data ?? []), ...(saved.data ?? [])].map(p => [p.id, p]));
+  const choices = all.data ?? [];
+  const available = new Set(choices.map(p => p.id));
+  const matches = (p: {name: string}) => p.name.toLowerCase().includes(query.trim().toLowerCase());
+  const previous = (saved.data ?? []).filter(p => !available.has(p.id) && matches(p));
+  const visible = choices.filter(matches);
   const atLimit = ids.size >= maxSavedProviders;
   const overLimit = ids.size > maxSavedProviders;
   function toggle(id: number) {
@@ -30,7 +36,7 @@ export default function PickerServices({onState}: {onState: (state: {editing: bo
     });
   }
   async function save() {
-    if (lock.current || overLimit) return;
+    if (lock.current || overLimit || !all.data || all.error || all.loading) return;
     lock.current = true;
     setBusy(true); setError('');
     try {
@@ -45,6 +51,12 @@ export default function PickerServices({onState}: {onState: (state: {editing: bo
       lock.current = false;
       if (active.current) setBusy(false);
     }
+  }
+  function option(p: {id: number; name: string}) {
+    return <label className="fx-check" key={p.id}>
+      <input type="checkbox" disabled={busy || (atLimit && !ids.has(p.id))}
+        checked={ids.has(p.id)} onChange={() => toggle(p.id)}/>{p.name}
+    </label>;
   }
   return <section className="fx-pick-services">
     <div className="fx-section-head">
@@ -67,13 +79,16 @@ export default function PickerServices({onState}: {onState: (state: {editing: bo
       </label>
       {all.loading ? <Loading layout="providers" label="Loading streaming services…"/> :
         all.error ? <ErrorState message={all.error} retry={all.retry}/> :
-        <div className="fx-pick-language-options">
-          {[...choices.values()].filter(p => p.name.toLowerCase().includes(query.toLowerCase())).map(p =>
-            <label className="fx-check" key={p.id}>
-              <input type="checkbox" disabled={busy || (atLimit && !ids.has(p.id))}
-                checked={ids.has(p.id)} onChange={() => toggle(p.id)}/>{p.name}
-            </label>)}
-        </div>}
+        <>
+          {!visible.length && !previous.length && <p role="status">{query.trim()
+            ? 'No matching services.' : 'No streaming services listed for your country.'}</p>}
+          <div className="fx-pick-language-options">{visible.map(option)}</div>
+          {previous.length > 0 && <>
+            <p className="fx-small fx-muted">Previously saved services aren’t currently listed for your country. Untick any you want to remove.</p>
+            <div className="fx-pick-language-options">{previous.map(option)}</div>
+          </>}
+          <p className="fx-small fx-muted">Availability by JustWatch via TMDB</p>
+        </>}
       {error && <ErrorState message={error}/>}
       <div className="fx-pick-chips">
         <button type="button" className="fx-button" disabled={busy} onClick={() => { setEditing(false); setError(''); }}>Cancel changes</button>

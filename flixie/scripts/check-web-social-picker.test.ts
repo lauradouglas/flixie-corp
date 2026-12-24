@@ -128,9 +128,20 @@ test('streaming service saves deduplicate ids and verify saved membership before
  }
 });
 
-test('service choices consume the native named watchProviders collection',async()=>{
- const api=new FlixieApi('https://example.invalid',()=>identity,async()=>Response.json({watchProviders:[{id:8,providerName:'Netflix'}]}));
- assert.deepEqual(await api.providerChoices(),[{id:8,name:'Netflix'}]);
+test('service choices use the same ranked country collection as signup and reject a mismatched market',async()=>{
+ const paths:string[]=[];
+ const api=new FlixieApi('https://example.invalid',()=>identity,async url=>{
+   const path=new URL(String(url)).pathname;
+   paths.push(path);
+   if(path==='/utils/countries')return Response.json([{id:2,abbreviation:'CA',name:'Canada'},{id:1,abbreviation:'US',name:'United States'}]);
+   return Response.json({countryId:2,region:'CA',watchProviders:[{id:8,providerName:'Netflix'},{id:230,providerName:'Crave'},{id:8,providerName:'Netflix'}]});
+ });
+ const {signal}=new AbortController();
+ assert.deepEqual(await api.providerChoices('CA',signal),[{id:8,name:'Netflix'},{id:230,name:'Crave'}]);
+ assert.deepEqual(paths,['/utils/countries','/utils/streaming-providers/2']);
+ await assert.rejects(api.providerChoices('US',signal),/verified/);
+ await assert.rejects(api.providerChoices('NZ',signal),/verified/);
+ assert(!paths.includes('/utils/watch-providers'));
 });
 
 test('service replacement checks the unique selection before writing and supports clearing it', async () => {
