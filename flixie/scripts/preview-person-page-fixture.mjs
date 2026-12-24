@@ -1,8 +1,9 @@
 // Real person-page UI and API contracts with isolated, fictional account I/O.
-// Run after npm run build; no live API/authentication requests or real writes.
+// No live API/authentication requests or real writes.
 import { build } from 'esbuild';
+import { build as viteBuild } from 'vite';
 import { createServer } from 'node:http';
-import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 
 const directory = resolve('.impeccable/review/person-presentation/preview');
@@ -22,7 +23,8 @@ const person = snapshot.person;
 const source = params.has('sparse') ? {...person,biography:'',birthDate:'',birthplace:'',imdbId:'',portrait:'',photos:[]} : params.has('long') ? {...person,name:'Christopher Nolan with a deliberately long fictional preview name'} : person;
 const rawPerson = {...source,profileImgUrl:source.portrait,dateOfBirth:source.birthDate,dateOfDeath:source.deathDate,placeOfBirth:source.birthplace,images:source.photos.map(photo=>({personId:source.id,imageUrl:photo.path}))};
 const rawCredit = c => ({...c,type:c.kind==='movie'?'movie':'tv',characters:c.roles});
-const rawCredits = {allCredits:snapshot.credits.all.filter(c=>c.acting).map(rawCredit),crewCredits:snapshot.credits.all.flatMap(c=>c.jobs.map(job=>({...rawCredit(c),...job,characters:[]}))),knownForCredits:snapshot.credits.knownFor.map(rawCredit)};
+const highlights = params.has('noHighlights') ? [] : snapshot.credits.knownFor;
+const rawCredits = {allCredits:snapshot.credits.all.filter(c=>c.acting).map(rawCredit),crewCredits:snapshot.credits.all.flatMap(c=>c.jobs.map(job=>({...rawCredit(c),...job,characters:[]}))),knownForCredits:highlights.map(rawCredit)};
 const user = account({id:'fictional-person-preview',externalId:'fictional-person-preview-uid',username:'fictional_preview',firstName:'Alex',completedSetup:true,country:'GB',profileBadges:['OG_USER','FRAME:OG_USER']},'fictional-person-preview-uid');
 let saved=true,writes=0;
 window.personFixture={get saved(){return saved},get writes(){return writes},ready:true};
@@ -34,6 +36,7 @@ const api = new FlixieApi('http://fictional.invalid',()=>guest?null:{uid:user.ex
  else if(path.pathname.startsWith('/notifications/'))data={items:[],unreadCount:0,nextCursor:null};
  else if(path.pathname==='/people/525')data=rawPerson;
  else if(path.pathname==='/people/525/credits')data=rawCredits;
+ else if(path.pathname==='/profiles/me')data={id:user.id,relationship:'self',detailsVisible:true,favouritePeople:saved?[rawPerson]:[]};
  else if(path.pathname==='/users/'+user.id)data={id:user.id,externalId:user.externalId,favoritePeople:saved?[rawPerson]:[]};
  else if(path.pathname==='/people/525/favorite/'+user.id){writes++;saved=init.method==='POST';data={id:'fictional-favourite',userId:user.id,favourite:saved,personId:525};}
  else throw Error('No fixture for '+path.pathname);
@@ -43,9 +46,14 @@ const session={api,user:guest?null:user,identity:guest?null:{uid:user.externalId
 createRoot(document.getElementById('root')).render(<SessionContext.Provider value={session}><div className="flixie-web"><ConnectedApp/></div></SessionContext.Provider>);
 `;
 await build({stdin:{contents:entry,resolveDir:process.cwd(),loader:'tsx'},bundle:true,external:['/web/*'],format:'esm',platform:'browser',outfile:resolve(directory,'fixture.js'),jsx:'automatic',define:{'import.meta.env':'{}'}});
-const baseCss = (await readdir('dist/assets')).find(name=>/^index-.*\.css$/.test(name));
-if (!baseCss) throw Error('Run npm run build before this fixture.');
-await writeFile(resolve(directory,'base.css'),await readFile(resolve('dist/assets',baseCss)));
+// Compile only the base styles. A previous full build can contain stale member
+// grid rules that override the person page bundled from source above.
+const { output } = await viteBuild({ logLevel: 'warn', build: {
+  write: false, copyPublicDir: false, rollupOptions: { input: 'src/index.css' },
+}});
+const baseCss = output.find(file => file.type === 'asset' && file.fileName.endsWith('.css'));
+if (!baseCss) throw Error('Missing base styles for the person preview.');
+await writeFile(resolve(directory,'base.css'),baseCss.source);
 await writeFile(resolve(directory,'index.html'),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Flixie local person-page preview</title><link rel="stylesheet" href="/__person_fixture/base.css"><link rel="stylesheet" href="/__person_fixture/fixture.css"></head><body style="margin:0"><div id="root"></div><script type="module" src="/__person_fixture/fixture.js"></script></body></html>');
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2'};
 if(process.argv.includes('--build-only'))process.exit(0);

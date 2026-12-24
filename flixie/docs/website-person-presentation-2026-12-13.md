@@ -66,10 +66,29 @@ representative dimensions and root text enlargement.
 Worktree: /Users/lauradouglas/.codex/worktrees/website-person-page-20261213/flixie-corp
 Branch: codex/website-person-page-20261213
 
-After npm run build, run node scripts/preview-person-page-fixture.mjs from flixie/.
-Open http://127.0.0.1:4275/people/525. Add ?guest=1, ?sparse=1 or ?long=1 for
+Run `node scripts/preview-person-page-fixture.mjs` from `flixie/`. The fixture
+compiles the current styles directly. Open http://127.0.0.1:4275/people/525.
+Add `?guest=1`, `?sparse=1`, `?long=1` or `?noHighlights=1` for
 variants. It uses saved public person metadata and a fictional local account;
 all API/authentication I/O is local memory. No real user record is mutated.
 
 Status: implemented locally for review. No production publication, backend or
 native app change is part of this work.
+
+## Responsive layout for guests and members — 24 December 2026
+
+The public snapshot, guest page and member page now show Known for before
+Filmography. Guests can follow the same title links. Watchlist buttons remain
+specific to members. People without highlights get the entire profile row.
+
+At 68rem of content width and above, three posters sit beside the biography.
+Between 54rem and 68rem the page pairs each small poster with its title and
+roles in a right-hand column. On smaller screens the highlights follow the
+profile. Narrow phones also use compact rows to leave room for longer titles.
+Text enlargement can trigger the same reflow without changing the viewport.
+
+With the fixture open in Playwright, run
+`playwright-cli run-code --filename=scripts/check-person-layout.js` to check
+the layouts for both audiences, biography controls, section links and empty
+state. The focused person presentation tests also check public HTML before
+the connected page loads.

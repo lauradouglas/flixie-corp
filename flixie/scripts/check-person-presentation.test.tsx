@@ -6,13 +6,14 @@ import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { act, createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { catalogPeople } from '../src/peopleCatalog';
 import { personBiographyPreview } from '../src/web/personDetails';
 
 const snapshot = catalogPeople.find(row => row.person.id === 525)!;
 const output = resolve('.impeccable/review/person-presentation', 'test-' + process.pid + '.mjs');
 await mkdir(resolve('.impeccable/review/person-presentation'), { recursive: true });
-const compiled = await build({ stdin: { contents: "export {PersonContent} from './src/web/PersonPage';", resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, write: false, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' } });
+const compiled = await build({ stdin: { contents: "export {PersonContent, PublicPersonShell} from './src/web/PersonPage';", resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, write: false, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' } });
 await writeFile(output, compiled.outputFiles[0].contents);
 const runtime = await import(pathToFileURL(output).href);
 after(() => unlink(output));
@@ -77,9 +78,36 @@ test('read full biography and read less keep one accessible passage with the exa
   } finally { await t.close(); }
 });
 
-test('section navigation keeps real anchors and identifies the selected destination', async () => {
+test('public person HTML includes one linked Known for section before Filmography without account controls', () => {
+  const markup = renderToStaticMarkup(createElement(runtime.PublicPersonShell, { snapshot }));
+  const doc = new JSDOM(markup).window.document;
+  assert.equal(doc.querySelectorAll('#person-known-for').length, 1);
+  const highlights = doc.querySelector('.fx-public-main .fx-person-overview > #person-known-for')!;
+  assert.equal(highlights.parentElement!.nextElementSibling!.id, 'person-credits');
+  assert.deepEqual([...highlights.querySelectorAll('a')].map(a => a.getAttribute('href')),
+    snapshot.credits.knownFor.map(c => `/${c.kind === 'movie' ? 'movies' : 'shows'}/${c.id}`));
+  assert.equal(doc.querySelector('.fx-save-film, .fx-person-favourite'), null);
+  assert.ok(doc.querySelector('.fx-download-prompt'));
+});
+
+test('guests can jump from the full filmography back to Known for and open a title', async () => {
   const t = await setup();
   try {
+    const active = () => t.doc.querySelector('.fx-person-section-links [aria-current]')?.getAttribute('href');
+    assert.equal(active(), '#person-known-for');
+    await t.click('a[href="#person-credits"]');
+    assert.equal(active(), '#person-credits');
+    await t.click('a[href="#person-known-for"]');
+    assert.equal(active(), '#person-known-for');
+    assert.equal(t.doc.querySelector('#person-known-for a')?.getAttribute('href'), '/movies/157336');
+    assert.equal(t.doc.querySelector('#person-known-for .fx-save-film'), null);
+  } finally { await t.close(); }
+});
+
+test('without highlights section navigation starts at Filmography and identifies the selected destination', async () => {
+  const t = await setup({ ...snapshot, credits: { ...snapshot.credits, knownFor: [] } });
+  try {
+    assert.equal(t.doc.querySelector('#person-known-for, a[href="#person-known-for"]'), null);
     assert.equal(t.doc.querySelector('.fx-person-section-links [aria-current]')!.getAttribute('href'), '#person-credits');
     await t.click('.fx-person-section-links a[href="#person-photos"]');
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });

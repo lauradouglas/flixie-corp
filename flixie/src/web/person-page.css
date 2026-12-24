@@ -1,7 +1,11 @@
+/* Both the public snapshot and the connected guest page use the same space
+   as the member layout without widening the film and TV pages. */
+.flixie-web .fx-public-main:has(> .fx-person-page) {
+  max-width: 1920px;
+  padding: clamp(20px, 2vw, 36px) clamp(1rem, 4.4vw, 84px) 48px;
+}
 .flixie-web .fx-person-page {
   container-type: inline-size;
-  max-width: 80rem;
-  margin-inline: auto;
   min-width: 0;
 }
 .flixie-web .fx-person-hero {
@@ -32,12 +36,14 @@
 .flixie-web .fx-person-facts dt { color: var(--fx-muted); font-size: var(--fx-type-label, .875rem); margin-bottom: 4px; }
 .flixie-web .fx-person-facts dd { margin: 0; max-width: 45ch; overflow-wrap: anywhere; }
 .flixie-web .fx-person-details > .fx-text-button { min-height: 44px; margin-top: 4px; }
-.flixie-web .fx-person-biography { grid-area: biography; min-width: 0; font-size: var(--fx-type-body); line-height: 1.6; }
+.flixie-web .fx-person-biography { grid-area: biography; min-width: 0; font-size: 1rem; line-height: 1.6; }
 .flixie-web .fx-person-biography h2 { font-size: var(--fx-type-section); margin-bottom: 10px; }
 .flixie-web .fx-person-biography p { max-width: 75ch; white-space: pre-line; overflow-wrap: anywhere; }
 .flixie-web .fx-person-bio-toggle { margin-top: 8px; min-height: 44px; }
 .flixie-web .fx-person-bio-toggle[data-mobile-only=true] { display: none; }
-.flixie-web .fx-person-section-links { gap: 28px; margin-top: 28px; padding-block: 0; }
+.flixie-web .fx-person-overview:has(#person-known-for) .fx-person-bio-detail { display: none; }
+.flixie-web .fx-person-overview:has(#person-known-for) .fx-person-bio-toggle { display: inline-flex; }
+.flixie-web .fx-person-section-links { gap: 4px 28px; margin-top: 28px; padding-block: 0; }
 .flixie-web .fx-person-section-links a { position: relative; min-height: 54px; padding-block: 12px; color: var(--fx-muted); }
 .flixie-web .fx-person-section-links a:hover { color: var(--fx-purple); }
 .flixie-web .fx-person-section-links a[aria-current=location] { color: var(--fx-purple); }
@@ -47,10 +53,13 @@
 .flixie-web .fx-person-section .fx-section-head { gap: 12px; flex-wrap: wrap; }
 .flixie-web .fx-person-section .fx-section-head h2 { margin-bottom: 0; }
 .flixie-web .fx-person-section .fx-section-head > span { font-size: var(--fx-type-label, .875rem); font-variant-numeric: tabular-nums; }
-.flixie-web .fx-person-known-for { margin-block: 20px 32px; }
-.flixie-web .fx-person-known-for h3 { margin-bottom: 14px; }
-.flixie-web #person-credits > h3 { margin-top: 24px; }
-.flixie-web .fx-person-known-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 24px; max-width: 36rem; }
+.flixie-web .fx-person-known-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 16px;
+}
+.flixie-web .fx-person-known-grid > * { overflow-wrap: anywhere; }
+.flixie-web .fx-person-known-grid small { display: block; font-size: var(--fx-type-label); }
 .flixie-web .fx-person-credit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 28px 20px; }
 .flixie-web .fx-person-credit { display: flex; flex-direction: column; align-items: start; min-width: 0; color: var(--fx-ink); border-radius: 8px; }
 .flixie-web .fx-person-credit .fx-poster { width: 100%; height: auto; aspect-ratio: 2/3; object-fit: contain; margin-bottom: 10px; }
@@ -85,27 +94,94 @@
 .flixie-web .fx-person-favourite-error { max-width: 65ch; margin-top: 14px; font-size: var(--fx-type-label); overflow-wrap: anywhere; }
 .flixie-web .fx-person-favourite-error .fx-text-button { margin-top: 5px; }
 
+/* The section links stay with the profile, before the posters in keyboard
+   and mobile order. Let the profile fill the row when there are no highlights. */
+@container (min-width: 54rem) {
+  .flixie-web .fx-person-overview:has(#person-known-for) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 38%;
+    column-gap: 3cqi;
+    align-items: start;
+    border-bottom: 1px solid var(--fx-line);
+  }
+  .flixie-web .fx-person-overview:has(#person-known-for) .fx-person-hero {
+    grid-template-columns: min(15cqi, 15rem) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 2cqi;
+  }
+  .flixie-web .fx-person-favourite { margin-top: 4px; }
+  .flixie-web .fx-person-details { display: flex; flex-wrap: wrap; align-items: end; gap: 4px 28px; }
+  .flixie-web .fx-person-details > .fx-text-button { margin-top: 0; }
+  .flixie-web .fx-person-favourite-error { flex-basis: 100%; }
+  .flixie-web .fx-person-overview:has(#person-known-for) .fx-person-section-links {
+    align-self: end;
+    margin-top: 16px;
+    border: 0;
+  }
+  .flixie-web #person-known-for {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    margin-block: 0 24px;
+  }
+}
+@container (54rem <= width < 68rem) {
+  .flixie-web .fx-person-overview:has(#person-known-for) .fx-person-hero {
+    grid-template-areas: "portrait summary" "portrait details" "biography biography";
+  }
+}
+/* Use compact rows when three adjacent posters would squeeze the title and roles. */
+@container (54rem <= width < 68rem) or (17rem <= width <= 20rem) {
+  .flixie-web .fx-person-known-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .flixie-web .fx-person-known-grid > :is(.fx-film, .fx-person-credit) {
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    column-gap: 16px;
+  }
+  .flixie-web .fx-person-known-grid :is(.fx-artwork, .fx-person-credit > .fx-poster) {
+    grid-row: 1 / 4;
+    margin: 0;
+  }
+  .flixie-web .fx-person-known-grid .fx-film-title { padding-top: 0; }
+}
 @container (max-width: 53.125rem) {
   .flixie-web .fx-person-credit-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .flixie-web .fx-person-credit-filters label:first-child { grid-column: 1/-1; }
 }
 @container (max-width: 42.5rem) {
-  .flixie-web .fx-person-hero { grid-template-columns: 110px minmax(0, 1fr); grid-template-areas: "portrait summary" "details details" "biography biography"; gap: 18px 16px; }
+  .flixie-web .fx-person-page .fx-breadcrumb { margin-bottom: 16px; }
+  .flixie-web .fx-person-hero {
+    grid-template-columns: min(30cqi, 110px) minmax(0, 1fr);
+    grid-template-areas: "portrait summary" "details details" "biography biography";
+    gap: 12px 16px;
+  }
   .flixie-web .fx-person-summary h1 { font-size: var(--fx-type-page); }
   .flixie-web .fx-person-bio-detail { display: none; }
   .flixie-web .fx-person-bio-toggle[data-mobile-only=true] { display: inline-flex; }
   .flixie-web .fx-person-facts { gap: 12px 24px; }
-  .flixie-web .fx-person-known-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; max-width: none; }
+  .flixie-web .fx-person-section-links { margin-top: 16px; column-gap: 20px; }
+  .flixie-web .fx-person-section-links a { min-height: 48px; }
+  .flixie-web .fx-person-page .fx-person-section { margin-top: 20px; }
+  .flixie-web .fx-person-known-grid { column-gap: 12px; }
   .flixie-web .fx-person-credit-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .flixie-web .fx-person-credit-filters label:last-child { grid-column: 1/-1; }
   .flixie-web .fx-person-photo-rail { grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); }
+}
+@container (30rem <= width <= 42.5rem) {
+  .flixie-web .fx-person-hero {
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    grid-template-areas: "portrait summary" "portrait details" "biography biography";
+  }
 }
 @container (max-width: 26rem) {
   .flixie-web .fx-person-credit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; }
 }
 /* Reflow the name and controls when enlarged text cannot share the portrait row. */
-@container (max-width: 20rem) {
+@container (width < 17rem) {
   .flixie-web .fx-person-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "portrait" "summary" "details" "biography"; }
   .flixie-web .fx-person-portrait { width: min(50%, 180px); }
-  .flixie-web .fx-person-known-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flixie-web .fx-person-credit-filters,
+  .flixie-web .fx-person-credit-grid,
+  .flixie-web .fx-person-known-grid { grid-template-columns: minmax(0, 1fr); }
 }

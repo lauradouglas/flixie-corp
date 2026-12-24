@@ -43,7 +43,7 @@ function Biography({ person }: { person: Talent }) {
   </div>;
 }
 function PersonSectionLinks({ hasPhotos, hasKnownFor }: { hasPhotos: boolean; hasKnownFor: boolean }) {
-  const [active, setActive] = useState('#person-credits');
+  const [active, setActive] = useState(hasKnownFor ? '#person-known-for' : '#person-credits');
   useEffect(() => {
     const update = () => {
       const hash = window.location.hash;
@@ -74,9 +74,25 @@ function CreditCard({ credit }: { credit: TalentCredit }) {
     {roles && <small>{roles}</small>}
   </Link>;
 }
+function KnownFor({ credits, memberActions }: { credits: TalentCredit[]; memberActions?: PageActions }) {
+  return <section id="person-known-for" className="fx-person-section" aria-labelledby="person-known-for-heading">
+    <div className="fx-section-head"><h2 id="person-known-for-heading">Known for</h2></div>
+    <div className="fx-person-known-grid">
+      {credits.map(credit => {
+        const key = `${credit.kind}:${credit.id}`;
+        if (!memberActions) return <CreditCard key={key} credit={credit} />;
+        const item = film(credit, credit.kind);
+        const roles = creditRoles(credit);
+        return <FilmCard key={key} film={item} saved={memberActions.saved(item)} onSave={memberActions.save} busy={memberActions.busyIds.has(key)}>
+          {roles && <small className="fx-muted">{roles}</small>}
+        </FilmCard>;
+      })}
+    </div>
+  </section>;
+}
 const roles = [["all", "All roles"], ["acting", "Acting"], ["directing", "Directing"], ["writing", "Writing"], ["production", "Production"]] as const;
 
-function Filmography({ credits, separateHighlights }: { credits: TalentCredits; separateHighlights: boolean }) {
+function Filmography({ credits }: { credits: TalentCredits }) {
   const [role, setRole] = useState<CreditRole>("all"), [media, setMedia] = useState<"all" | MediaKind>("all");
   const [sort, setSort] = useState<CreditSort>("newest"), [query, setQuery] = useState(""), [year, setYear] = useState("");
   const [limit, setLimit] = useState(24);
@@ -94,8 +110,6 @@ function Filmography({ credits, separateHighlights }: { credits: TalentCredits; 
   function reset() { setRole("all"); setMedia("all"); setQuery(""); setYear(""); setLimit(24); }
   return <section className="fx-person-section" id="person-credits" aria-labelledby="person-credits-heading">
     <div className="fx-section-head"><h2 id="person-credits-heading">Filmography</h2><span className="fx-muted">{credits.all.length} titles</span></div>
-    {!separateHighlights && credits.knownFor.length > 0 && <section className="fx-person-known-for" aria-labelledby="person-known-for-heading"><h3 id="person-known-for-heading">Known for</h3><div className="fx-person-known-grid">{credits.knownFor.map(c => <CreditCard credit={c} key={`${c.kind}:${c.id}`} />)}</div></section>}
-    <h3>All credits</h3>
     <div className="fx-person-role-filters" aria-label="Credit role">
       {roles.filter(([key]) => key === "all" || counts[key] > 0).map(([key, label]) =>
         <button key={key} type="button" aria-pressed={role === key} onClick={() => { setRole(key); setLimit(24); }}>{label}<span>{counts[key]}</span></button>)}
@@ -128,44 +142,37 @@ function Photos({ person }: { person: Talent }) {
   </section>;
 }
 export function PersonContent({ person, credits, creditState, favouriteAction, favouriteFeedback, memberActions }: { memberActions?: PageActions; favouriteAction?: ReactNode; favouriteFeedback?: ReactNode; person: Talent; credits?: TalentCredits; creditState?: { loading: boolean; error: string; retry: () => void } }) {
+  const highlights = credits?.knownFor.length
+    ? <KnownFor credits={credits.knownFor} memberActions={memberActions} />
+    : null;
   return <>
     <nav className="fx-breadcrumb" aria-label="Breadcrumb"><a href="/films">Films &amp; TV</a><ArrowRight size={13} aria-hidden="true" /><span>{person.name}</span></nav>
-    <section className="fx-person-hero">
-      <div className="fx-person-portrait"><PersonImage key={person.portrait} path={person.portrait} alt={person.name} /></div>
-      <div className="fx-person-summary"><div className="fx-person-heading"><div><h1>{person.name}</h1>{person.department && <p className="fx-person-department">{person.department}</p>}</div>{favouriteAction}</div></div>
-      <div className="fx-person-details">
-        <dl className="fx-person-facts">
-          {person.birthDate && <div><dt>Born</dt><dd>{displayPersonDate(person.birthDate)}</dd></div>}
-          {person.deathDate && <div><dt>Died</dt><dd>{displayPersonDate(person.deathDate)}</dd></div>}
-          {person.birthplace && <div><dt>Birthplace</dt><dd>{person.birthplace}</dd></div>}
-        </dl>
-        {person.imdbId && <a className="fx-text-button" href={`https://www.imdb.com/name/${person.imdbId}/`} target="_blank" rel="noopener noreferrer">IMDb<ExternalLink size={14} aria-hidden="true" /></a>}
-        {favouriteFeedback}
-      </div>
-      <Biography person={person} />
-    </section>
-    <PersonSectionLinks hasPhotos={person.photos.length > 0} hasKnownFor={!!memberActions && !!credits?.knownFor.length} />
-    {memberActions && !!credits?.knownFor.length && <section id="person-known-for" className="fx-person-section">
-      <div className="fx-section-head"><h2>Known for</h2></div>
-      <div className="fx-person-known-grid">
-        {credits.knownFor.map(credit => {
-          const item = film(credit,credit.kind);
-          const key = `${credit.kind}:${credit.id}`;
-          return <div key={key}>
-            <FilmCard film={item} saved={memberActions.saved(item)} onSave={memberActions.save} busy={memberActions.busyIds.has(key)}/>
-            <small className="fx-muted">{creditRoles(credit)}</small>
-          </div>;
-        })}
-      </div>
-    </section>}
-    {creditState?.loading ? <div id="person-credits"><Loading layout="collection" label="Loading credits…" /></div> : creditState?.error ? <div id="person-credits"><ErrorState message={creditState.error} retry={creditState.retry} /></div> : credits ? <Filmography credits={credits} separateHighlights={!!memberActions}/> : null}
+    <div className="fx-person-overview">
+      <section className="fx-person-hero">
+        <div className="fx-person-portrait"><PersonImage key={person.portrait} path={person.portrait} alt={person.name} /></div>
+        <div className="fx-person-summary"><div className="fx-person-heading"><div><h1>{person.name}</h1>{person.department && <p className="fx-person-department">{person.department}</p>}</div>{favouriteAction}</div></div>
+        <div className="fx-person-details">
+          <dl className="fx-person-facts">
+            {person.birthDate && <div><dt>Born</dt><dd>{displayPersonDate(person.birthDate)}</dd></div>}
+            {person.deathDate && <div><dt>Died</dt><dd>{displayPersonDate(person.deathDate)}</dd></div>}
+            {person.birthplace && <div><dt>Birthplace</dt><dd>{person.birthplace}</dd></div>}
+          </dl>
+          {person.imdbId && <a className="fx-text-button" href={`https://www.imdb.com/name/${person.imdbId}/`} target="_blank" rel="noopener noreferrer">IMDb<ExternalLink size={14} aria-hidden="true" /></a>}
+          {favouriteFeedback}
+        </div>
+        <Biography person={person} />
+      </section>
+      <PersonSectionLinks hasPhotos={person.photos.length > 0} hasKnownFor={!!highlights} />
+      {highlights}
+    </div>
+    {creditState?.loading ? <div id="person-credits"><Loading layout="collection" label="Loading credits…" /></div> : creditState?.error ? <div id="person-credits"><ErrorState message={creditState.error} retry={creditState.retry} /></div> : credits ? <Filmography credits={credits} /> : null}
     <Photos person={person} />
     {!memberActions && <DownloadPrompt />}
     <p className="fx-small fx-muted">Person information, photos and credits supplied by TMDB.</p>
   </>;
 }
 export function PublicPersonShell({ snapshot }: { snapshot: PersonSnapshot }) {
-  return <><PublicBrowseHeader returnTo={`/people/${snapshot.person.id}`}/><main className="fx-public-main fx-person-page"><PersonContent person={snapshot.person} credits={snapshot.credits} /></main><Footer year={new Date().getFullYear()} compact /></>;
+  return <><PublicBrowseHeader returnTo={`/people/${snapshot.person.id}`}/><main className="fx-public-main"><div className="fx-person-page"><PersonContent person={snapshot.person} credits={snapshot.credits} /></div></main><Footer year={new Date().getFullYear()} compact /></>;
 }
 export default function PersonPage({ id, actions, revision = 0 }: { id: number; actions?: PageActions; revision?: number }) {
   const { api, user } = useSession();
