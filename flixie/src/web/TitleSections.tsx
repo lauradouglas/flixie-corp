@@ -15,7 +15,7 @@ import { AvatarLink, Empty, ErrorState, Link, Sheet, Loading } from "./component
 import { personPath, profilePath } from "./routing";
 import { useLoad } from "./hooks";
 import { imageUrl, type Film } from "./models";
-import type { CastMember, TitlePhoto } from "./titleDetails";
+import type { CastMember, FriendOpinions, TitlePhoto } from "./titleDetails";
 
 function Portrait({ member }: { member: CastMember }) {
   const [failed, setFailed] = useState(false), [loaded, setLoaded] = useState(false);
@@ -43,25 +43,29 @@ function Portrait({ member }: { member: CastMember }) {
 export function CastSection({
   members: preview,
   total,
-  showId,
+  film,
+  hasMoreCast,
   loading,
   error,
   retry,
 }: {
   members: CastMember[];
   total?: number;
-  showId?: number;
+  film: Film;
+  hasMoreCast?: boolean;
   loading: boolean;
   error: string;
   retry: () => void;
 }) {
   const { api } = useSession();
   const [limit, setLimit] = useState(10);
-  const needsFull = Boolean(showId && limit > preview.length && total && total > preview.length);
-  const full = useLoad(`full-cast:${showId}:${needsFull}`, signal =>
-    needsFull && showId ? api.credits(showId, 'show', signal) : Promise.resolve(null));
+  // A movie preview has only six people. The initial display limit isn't an expansion.
+  const needsFull = limit > 10 && (hasMoreCast ||
+    (film.kind === 'show' && limit > preview.length && total > preview.length));
+  const full = useLoad(`full-cast:${film.kind}:${film.id}:${needsFull}`, signal =>
+    needsFull ? api.credits(film.id, film.kind, signal) : Promise.resolve(null));
   const members = full.data?.cast ?? preview;
-  const count = full.data?.cast.length ?? total ?? preview.length;
+  const count = full.data?.cast.length ?? (hasMoreCast ? undefined : total ?? preview.length);
   return (
     <section
       className="fx-title-section"
@@ -70,7 +74,7 @@ export function CastSection({
     >
       <div className="fx-section-head">
         <h2 id="title-cast-heading">Cast</h2>
-        {members.length > 0 && (
+        {members.length > 0 && count != null && (
           <span className="fx-small fx-muted">
             {count} cast members
           </span>
@@ -102,7 +106,7 @@ export function CastSection({
           </div>
           {needsFull && full.loading ? <Loading layout="cast" label="Loading more cast…"/>
             : needsFull && full.error ? <ErrorState message={full.error} retry={full.retry}/>
-            : count > limit && (
+            : (count == null || count > limit) && (
             <button
               className="fx-text-button"
               onClick={() => setLimit((value) => value + 20)}
@@ -122,22 +126,15 @@ export function CastSection({
 }
 export function FriendsSection({
   film,
-  revision,
+  result,
   onSignIn,
 }: {
   film: Film;
-  revision: number;
+  result: { data?: {opinions: FriendOpinions} | null; loading: boolean; error: string; retry: () => void };
   onSignIn: () => void;
 }) {
-  const { user, api } = useSession();
-  const result = useLoad(
-    `title-friends:${user?.id ?? "guest"}:${film.kind}:${film.id}:${revision}`,
-    (signal) =>
-      user
-        ? api.titleFriends(film.id, film.kind, signal)
-        : Promise.resolve(null),
-  );
-  const opinions = result.data;
+  const { user } = useSession();
+  const opinions = result.data?.opinions;
   if (user && film.kind === "movie" && opinions?.friends.length) {
     return <MovieFriends title={film.title} opinions={opinions} />;
   }
@@ -282,32 +279,45 @@ function Photo({
 }
 export function PhotosSection({ film }: { film: Film }) {
   const { api } = useSession();
-  const result = useLoad(`images:${film.kind}:${film.id}`, (signal) =>
-    api.images(film.id, film.kind, signal),
-  );
-  const [filter, setFilter] = useState<"still" | "poster">("still"),
-    [limit, setLimit] = useState(6),
-    [selected, setSelected] = useState<number | null>(null);
-  const all = result.data ?? [],
-    stills = all.filter((image) => image.kind === "still"),
-    posters = all.filter((image) => image.kind === "poster");
-  const active =
-      filter === "still" && stills.length === 0 && posters.length
-        ? "poster"
-        : filter,
-    photos = active === "still" ? stills : posters;
-  const current = selected === null ? null : photos[selected];
-  const move = (direction: number) =>
-    setSelected((index) =>
-      index === null
-        ? null
-        : (index + direction + photos.length) % photos.length,
-    );
-  function choose(kind: "still" | "poster") {
+  const result = useLoad(`images:${film.kind}:${film.id}`, signal =>
+    api.images(film.id, film.kind, signal, 'detail'));
+  const [expanded, setExpanded] = useState(false);
+  const gallery = useLoad(`gallery:${film.id}:${expanded}`, signal =>
+    expanded ? api.images(film.id, 'movie', signal, 'gallery') : Promise.resolve(null));
+  const [filter, setFilter] = useState<TitlePhoto['kind']>('still');
+  const [limit, setLimit] = useState(6);
+  const [selection, select] = useState<{id: string; step?: number} | null>(null);
+  const data = gallery.data ?? result.data;
+  const incomplete = !Array.isArray(data) && data?.incomplete;
+  const all = Array.isArray(data) ? data : data?.photos ?? [];
+  const stills = all.filter(image => image.kind === 'still');
+  const posters = all.filter(image => image.kind === 'poster');
+  // Backdrops come first, so seeing a poster means all stills are present.
+  const moreStills = incomplete && !posters.length;
+  const active = !stills.length || (filter === 'poster' && posters.length) ? 'poster' : 'still';
+  const photos = active === 'still' ? stills : posters;
+  const partial = active === 'still' ? moreStills : incomplete;
+  // titlePhotos keys images by type and path, even when gallery order changes.
+  const anchor = photos.findIndex(photo => photo.id === selection?.id);
+  // Wait for the full set before wrapping at either edge of a preview.
+  const selected = anchor < 0 || partial ? anchor :
+    (anchor + (selection?.step ?? 0) + photos.length) % photos.length;
+  const current = photos[selected];
+  function move(direction: number) {
+    const next = selected + direction;
+    if (partial) setExpanded(true);
+    if (partial && !photos[next]) select({id: current.id, step: direction});
+    else select({id: photos[(next + photos.length) % photos.length].id});
+  }
+  function choose(kind: TitlePhoto['kind']) {
+    if (kind === 'poster' && incomplete && !posters.length) setExpanded(true);
     setFilter(kind);
     setLimit(6);
-    setSelected(null);
+    select(null);
   }
+  const progress = expanded && (gallery.loading
+    ? <Loading layout="photos" label="Loading more images…" />
+    : gallery.error && <ErrorState message={gallery.error} retry={gallery.retry} />);
   return (
     <section
       className="fx-title-section"
@@ -323,14 +333,14 @@ export function PhotosSection({ film }: { film: Film }) {
               disabled={!stills.length}
               onClick={() => choose("still")}
             >
-              Stills <span>{stills.length}</span>
+              Stills {!moreStills && <span>{stills.length}</span>}
             </button>
             <button
               aria-pressed={active === "poster"}
-              disabled={!posters.length}
+              disabled={!posters.length && !incomplete}
               onClick={() => choose("poster")}
             >
-              Posters <span>{posters.length}</span>
+              Posters {!incomplete && <span>{posters.length}</span>}
             </button>
           </div>
         )}
@@ -351,7 +361,7 @@ export function PhotosSection({ film }: { film: Film }) {
               <button
                 className="fx-photo-thumb"
                 key={photo.id}
-                onClick={() => setSelected(index)}
+                onClick={() => { setFilter(active); select({id: photo.id}); }}
                 aria-label={`Enlarge ${film.title} ${active === "poster" ? "poster" : "still"} ${index + 1}`}
               >
                 <Photo photo={photo} title={film.title} />
@@ -362,10 +372,14 @@ export function PhotosSection({ film }: { film: Film }) {
               </button>
             ))}
           </div>
-          {photos.length > limit && (
+          {!current && progress}
+          {!progress && (photos.length > limit || partial) && (
             <button
               className="fx-text-button"
-              onClick={() => setLimit((value) => value + 12)}
+              onClick={() => {
+                if (partial && limit + 12 > photos.length) setExpanded(true);
+                setLimit(value => value + 12);
+              }}
             >
               Show more {active === "poster" ? "posters" : "stills"}
               <ArrowRight size={16} />
@@ -381,8 +395,8 @@ export function PhotosSection({ film }: { film: Film }) {
         <Sheet
           presentation="lightbox"
           title={film.title}
-          description={`${active === "poster" ? "Poster" : "Still"} ${selected! + 1} of ${photos.length}`}
-          onClose={() => setSelected(null)}
+          description={`${active === "poster" ? "Poster" : "Still"} ${selected + 1}${partial ? '' : ' of ' + photos.length}`}
+          onClose={() => select(null)}
           onKeyDown={(event) => {
             if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
               event.preventDefault();
@@ -395,22 +409,23 @@ export function PhotosSection({ film }: { film: Film }) {
           >
             <Photo key={current.id} photo={current} title={film.title} large />
           </div>
+          {progress}
           <div className="fx-photo-navigation">
             <button
               className="fx-lightbox-button"
               onClick={() => move(-1)}
-              disabled={photos.length < 2}
+              disabled={!partial && photos.length < 2}
             >
               <ArrowLeft size={18} aria-hidden="true" />
               Previous
             </button>
             <p aria-live="polite" aria-atomic="true">
-              {selected! + 1} / {photos.length}
+              {selected + 1}{!partial && ' / ' + photos.length}
             </p>
             <button
               className="fx-lightbox-button"
               onClick={() => move(1)}
-              disabled={photos.length < 2}
+              disabled={!partial && photos.length < 2}
             >
               Next
               <ArrowRight size={18} aria-hidden="true" />

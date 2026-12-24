@@ -567,25 +567,36 @@ test('members see the title count before opening Reviews, then the live list tak
       assert.equal(init?.cache, 'no-store');
       if (pathname.endsWith('/reviews')) return Response.json([{id:'latest',user:{id:'reader'},body:'New review'}]);
       if (pathname.includes('/349/')) return Response.json({reviewCount: 0});
-      if (pathname.includes('/350/')) return Response.json({});
-      return Response.json({reviewCount: 3});
+      if (pathname.includes('/350/')) return Response.json({items:[]});
+      return Response.json({reviewCount: 3, items:[
+        {user:{id:'casey',username:'Casey'},watched:true,watchCount:3,rating:8,recommended:true},
+        {user:{id:'list-only',username:'Robin'},list:{id:'favourites'}},
+      ]});
     });
-    Object.assign(t.api, {titleReviewCount: client.titleReviewCount.bind(client), titleReviews: client.titleReviews.bind(client),
+    Object.assign(t.api, {movieFriendDetails: client.movieFriendDetails.bind(client),
+      titleReviewCount: client.titleReviewCount.bind(client), titleReviews: client.titleReviews.bind(client),
       title: async (id:number,kind:'movie'|'show') => film({id,title:'Fixture'},kind)});
     const tab = () => window.document.querySelector('a[href="#title-reviews"]')!.textContent;
     await t.render(1368337);
     assert.equal(tab(), 'Reviews (3)');
+    const friends = () => window.document.querySelector('#title-friends')!.textContent!;
+    assert.match(friends(), /Casey.*Recommends.*Watched 3 times/);
+    assert.doesNotMatch(friends(), /Robin/);
     await t.render(349, 'show');
     assert.equal(tab(), 'Reviews (0)');
     await t.render(350);
     assert.equal(tab(), 'Reviews');
-    assert.deepEqual(paths, ['/movies/1368337/friend-summary?includeReviewCount=true',
-      '/shows/349/friend-summary?includeReviewCount=true','/movies/350/friend-summary?includeReviewCount=true']);
+    assert.doesNotMatch(friends(), /Casey/);
+    assert.deepEqual(paths, ['/movies/id/1368337/friends-activity?userId=owner&view=detail',
+      '/shows/349/friend-summary?includeReviewCount=true','/movies/id/350/friends-activity?userId=owner&view=detail']);
+    await t.render(1368337);
+    assert.equal(tab(), 'Reviews (3)');
     await act(async () => {
       window.history.replaceState(null, '', '#title-reviews');
       window.dispatchEvent(new window.HashChangeEvent('hashchange'));
     });
-    assert.equal(paths.at(-1), '/users/MOVIE/350/reviews?page=true');
+    assert.equal(paths.length, 5);
+    assert.equal(paths.at(-1), '/users/MOVIE/1368337/reviews?page=true');
     assert.equal(tab(), 'Reviews (1)');
     assert.match(window.document.querySelector('#title-reviews')!.textContent!, /New review/);
   } finally {
@@ -819,3 +830,217 @@ for (const kind of ['movie', 'show'] as const) {
     } finally { await t.close(); }
   });
 }
+
+test('movie credits wait for expansion, keep the preview on failure and reuse the full cast', async () => {
+  const t = await setup('movie', true);
+  try {
+    const paths: string[] = [];
+    const cast = Array.from({length:32}, (_,i) => ({
+      id: i+1, name: 'Actor '+i, character: 'Character '+i, order: i, profileImage: i ? '/actor.jpg' : null,
+    }));
+    const crewMembers = [101,102].map(id => ({id, name:'Director '+id, job:'Director'}));
+    let finish: (response: Response) => void;
+    const client = new FlixieApi('https://example.invalid', () => null, async url => {
+      const path = String(url).slice('https://example.invalid'.length);
+      paths.push(path);
+      if (path.includes('/350/')) return Response.json({castMembers: [], hasMoreCast: false});
+      if (path.includes('/351/')) return Response.json({castMembers: cast.slice(0,6), hasMoreCast: false});
+      if (path.includes('/352/')) return Response.json({castMembers: cast.slice(0,12)});
+      if (path.endsWith('?view=detail'))
+        return Response.json({castMembers:cast.slice(0,6).reverse(), crewMembers, hasMoreCast:true});
+      if (path.includes('/353/')) return new Promise<Response>(resolve => { finish = resolve; });
+      if (paths.length === 2) return new Response(null, {status:503});
+      return Response.json({castMembers:[...cast,cast[0]]});
+    });
+    Object.assign(t.api, {credits:client.credits.bind(client), title:async (id:number) => film({id,title:'Alien'})});
+    const doc = t.dom.window.document;
+    const count = () => doc.querySelectorAll('#title-cast a').length;
+    const section = () => doc.querySelector('#title-cast')!.textContent!;
+    await t.render(349);
+    assert.deepEqual(paths, ['/movies/349/credits?view=detail']);
+    assert.equal(count(), 6);
+    assert.match(section(), /Actor 0Character 0.*Show more cast/);
+    assert.doesNotMatch(section(), /6 cast members/);
+    assert.ok(doc.querySelector('[aria-label="No portrait available for Actor 0"]'));
+    for (const id of [101,102]) assert.equal(doc.querySelector('.fx-director a[href="/people/'+id+'"]')?.textContent, 'Director '+id);
+    await t.click('#title-cast button');
+    assert.equal(count(), 6);
+    await t.click('#title-cast .fx-error button');
+    assert.equal(count(), 30);
+    await t.click('#title-cast button');
+    assert.equal(count(), 32);
+    assert.match(section(), /32 cast members/);
+    assert.deepEqual(paths.slice(1), ['/movies/349/credits','/movies/349/credits']);
+    await t.render(351);
+    assert.match(section(), /6 cast members/);
+    assert.equal(doc.querySelector('#title-cast button'), null);
+    await t.render(352);
+    await t.click('#title-cast button');
+    assert.equal(count(),12);
+    assert.equal(paths.filter(path => path.includes('/352/')).length, 1);
+    await t.render(353);
+    await t.click('#title-cast button');
+    assert.equal(paths.at(-1), '/movies/353/credits');
+    await t.render(350);
+    await act(async () => { finish(Response.json({castMembers:cast})); });
+    assert.equal(count(), 0);
+    assert.match(section(), /Cast details are not available/);
+  } finally { await t.close(); }
+});
+
+test('movie photos defer both reads, keep hidden posters accessible and share one gallery across the rail and viewer', async () => {
+  const t = await setup('movie', true);
+  const observer = Object.getOwnPropertyDescriptor(globalThis, 'IntersectionObserver');
+  const {window} = t.dom, doc = window.document;
+  try {
+    let reveal: () => void;
+    Object.assign(globalThis, {IntersectionObserver: class {
+      constructor(private notify: (entries:{isIntersecting:boolean}[]) => void) {}
+      observe(node: Element) { if (node.id === 'title-photos') reveal = () => this.notify([{isIntersecting:true}]); }
+      disconnect() {}
+    }});
+    const paths: string[] = [];
+    const stills = Array.from({length:14}, (_,i) => ({imageUrl:'/scene-'+i+'.jpg'}));
+    const posters = [{imageUrl:'/poster.jpg'}];
+    let finish: (response: Response) => void;
+    const client = new FlixieApi('https://example.invalid', () => null, async url => {
+      const {pathname,search} = new URL(String(url));
+      paths.push(pathname+search);
+      if (search === '?view=detail') return Response.json({backdrops:stills.slice(0,12),posters:[],galleryCount:15});
+      if (paths.length === 2) return new Response(null, {status:503});
+      return new Promise<Response>(resolve => { finish = resolve; });
+    });
+    Object.assign(t.api, {images:client.images.bind(client), title:async (id:number) => film({id,title:'Alien'})});
+    await t.render(349);
+    assert.deepEqual(paths, []);
+    await act(async () => reveal());
+    assert.deepEqual(paths, ['/movies/349/images?view=detail']);
+    const thumbs = () => doc.querySelectorAll('.fx-photo-thumb').length;
+    const posterTab = '.fx-photo-filters button:last-child';
+    assert.equal(thumbs(),6);
+    assert.equal(doc.querySelector('.fx-photo-filters span'),null);
+    assert.equal(doc.querySelector<HTMLButtonElement>(posterTab)!.disabled,false);
+    await t.click(posterTab);
+    assert.equal(thumbs(),6);
+    await t.click('#title-photos .fx-error button');
+    await t.click('.fx-photo-filters button:first-child');
+    await t.click('.fx-photo-thumb');
+    await act(async () => {
+      doc.querySelector('dialog')!.dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+    });
+    const src = () => doc.querySelector('.fx-photo-viewer img')!.getAttribute('src')!;
+    assert.match(src(), /scene-1\.jpg/);
+    await act(async () => {
+      finish(Response.json({backdrops:[...stills].reverse(), posters:[...posters,...posters], galleryCount:16}));
+    });
+    assert.match(src(), /scene-1\.jpg/);
+    assert.match(doc.querySelector('dialog')!.textContent!, /Still 13 of 14/);
+    await t.click('.fx-photo-navigation button:last-child');
+    assert.match(src(), /scene-0\.jpg/);
+    await t.click('dialog button[aria-label="Close"]');
+    await t.click('#title-photos .fx-text-button');
+    assert.equal(thumbs(),14);
+    await t.click(posterTab);
+    assert.equal(thumbs(),1);
+    assert.match(doc.querySelector(posterTab)!.textContent!, /Posters 1/);
+    assert.deepEqual(paths.slice(1), ['/movies/349/images?view=gallery','/movies/349/images?view=gallery']);
+  } finally {
+    if (observer) Object.defineProperty(globalThis, 'IntersectionObserver', observer);
+    else Reflect.deleteProperty(globalThis, 'IntersectionObserver');
+    await t.close();
+  }
+});
+
+test('complete and legacy image sets, including poster-only films and TV, need no second read', async () => {
+  const t = await setup('movie', true);
+  try {
+    const paths: string[] = [];
+    const image = {imageUrl:'/poster.jpg'};
+    const client = new FlixieApi('https://example.invalid', () => null, async url => {
+      const {pathname,search} = new URL(String(url));
+      paths.push(pathname+search);
+      if (pathname.includes('/350/')) return Response.json({backdrops:[],posters:[],galleryCount:0});
+      if (pathname.includes('/351/')) return Response.json({backdrops:[{file_path:'/still.jpg'}],posters:[image],galleryCount:2});
+      if (pathname.includes('/352/')) return Response.json({posters:[image,image],galleryCount:2});
+      return Response.json({backdrops:Array.from({length:13},(_,i) => ({imageUrl:'/still-'+i+'.jpg'}))});
+    });
+    Object.assign(t.api, {images:client.images.bind(client),
+      title:async (id:number, kind:'movie'|'show') => film({id,title:'Fixture'},kind)});
+    const section = () => t.dom.window.document.querySelector('#title-photos')!;
+    await t.render(350);
+    assert.match(section().textContent!, /No images available/);
+    await t.render(351);
+    assert.match(section().textContent!, /Stills 1Posters 1/);
+    await t.click('.fx-photo-filters button:last-child');
+    await t.render(352);
+    assert.ok(section().querySelector('.fx-poster-rail'));
+    assert.equal(section().querySelectorAll('.fx-photo-thumb').length,1);
+    await t.render(353);
+    await t.click('#title-photos .fx-text-button');
+    assert.equal(section().querySelectorAll('.fx-photo-thumb').length,13);
+    await t.render(354, 'show');
+    assert.deepEqual(paths, [...[350,351,352,353].map(id => '/movies/'+id+'/images?view=detail'),'/shows/354/images']);
+  } finally { await t.close(); }
+});
+
+test('a fresh movie gallery wraps from the first still to the real last still, then reuses the rail', async () => {
+  const t = await setup('movie', true);
+  try {
+    const paths: string[] = [];
+    const client = new FlixieApi('https://example.invalid', () => null, async url => {
+      const {search} = new URL(String(url));
+      paths.push(search);
+      return Response.json({galleryCount:13, backdrops:Array.from({length:search === '?view=detail' ? 12 : 13},
+        (_,i) => ({imageUrl:'/still-'+i+'.jpg'}))});
+    });
+    Object.assign(t.api, {images:client.images.bind(client),title:async (id:number) => film({id,title:'Alien'})});
+    await t.render(349);
+    await t.click('.fx-photo-thumb');
+    assert.deepEqual(paths,['?view=detail']);
+    await t.click('.fx-photo-navigation button:first-child');
+    assert.match(t.dom.window.document.querySelector('dialog')!.textContent!, /Still 13 of 13/);
+    await t.click('dialog button[aria-label="Close"]');
+    await t.click('#title-photos .fx-text-button');
+    assert.equal(t.dom.window.document.querySelectorAll('.fx-photo-thumb').length,13);
+    assert.deepEqual(paths,['?view=detail','?view=gallery']);
+  } finally { await t.close(); }
+});
+
+test('private movie details follow the viewer and revision and ignore late results after sign-out', async () => {
+  const t = await setup('movie', true);
+  const observer = Object.getOwnPropertyDescriptor(globalThis, 'IntersectionObserver');
+  try {
+    Object.assign(globalThis, {IntersectionObserver: class {observe() {} disconnect() {}}});
+    const paths: string[] = [];
+    let finish: (response:Response) => void;
+    const client = new FlixieApi('https://example.invalid', () =>
+      t.session.identity && {uid: t.session.identity.uid, token:async () => 'local'}, async url => {
+      paths.push(new URL(String(url)).search);
+      if (paths.length === 3) return new Promise<Response>(resolve => {finish = resolve;});
+      return Response.json({items:[],reviewCount:paths.length});
+    });
+    Object.assign(t.api, {movieFriendDetails:client.movieFriendDetails.bind(client)});
+    const login = (id:string) => Object.assign(t.session, {identity:{uid:id},
+      user:account({id,externalId:id},id)});
+    const tab = () => t.dom.window.document.querySelector('a[href="#title-reviews"]')!.textContent;
+    login('first');
+    await t.render();
+    assert.equal(tab(),'Reviews (1)');
+    t.changes.push('review');
+    await t.render();
+    assert.equal(tab(),'Reviews (2)');
+    login('second');
+    await t.render();
+    assert.equal(tab(),'Reviews');
+    Object.assign(t.session,{identity:null,user:null});
+    await t.render();
+    await act(async () => {finish(Response.json({items:[{user:{id:'private',username:'Casey'},rating:5}],reviewCount:9}));});
+    assert.equal(tab(),'Reviews');
+    assert.doesNotMatch(t.dom.window.document.querySelector('#title-friends')!.textContent!, /Casey/);
+    assert.deepEqual(paths,['?userId=first&view=detail','?userId=first&view=detail','?userId=second&view=detail']);
+  } finally {
+    if (observer) Object.defineProperty(globalThis, 'IntersectionObserver', observer);
+    else Reflect.deleteProperty(globalThis, 'IntersectionObserver');
+    await t.close();
+  }
+});

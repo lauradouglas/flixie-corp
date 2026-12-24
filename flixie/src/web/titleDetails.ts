@@ -85,6 +85,25 @@ export function titlePhotos(value: unknown): TitlePhoto[] {
     }),
   );
 }
+export function movieActivityOpinions(items: unknown[]): FriendOpinions | null {
+  const rows = items.map(object).filter(row => !row.list);
+  // Detail coalesces a null rating recommendation with the review's flag.
+  // Only the original endpoint can tell whether a positive review wins here.
+  if (rows.some(row => row.reviewed === true && row.recommended === true)) return null;
+  const friends = rows.map(row => {
+    const { id, username, avatar, profileBadges } = object(row.user);
+    return {
+      id, username, avatar, profileBadges, rating: row.rating, recommends: row.recommended,
+      watched: row.watched, watchCount: row.watchCount, onWatchlist: row.onWatchlist,
+      favorited: row.favorited,
+    };
+  });
+  const opinions = friendOpinions({friends});
+  opinions.friends.sort((a, b) => Number(b.recommends) - Number(a.recommends)
+    || (b.rating ?? 0) - (a.rating ?? 0));
+  return opinions;
+}
+
 export function friendOpinions(value: unknown): FriendOpinions {
   const seen = new Set<string>();
   const friends = list(object(value).friends).flatMap((value) => {

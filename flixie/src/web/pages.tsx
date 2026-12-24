@@ -629,7 +629,7 @@ export function TitlePage({
   const titleFriends = (<FriendsSection
         key={`friends:${user?.id ?? "guest"}:${kind}:${id}`}
         film={f}
-        revision={revision}
+        result={reviews.friends}
         onSignIn={() => actions.open({ type: "login" })}
       />);
   return (
@@ -702,7 +702,8 @@ export function TitlePage({
         key={`cast:${kind}:${id}`}
         members={credits.data?.cast ?? []}
         total={credits.data?.castCount}
-        showId={kind === 'show' ? id : undefined}
+        film={f}
+        hasMoreCast={credits.data?.hasMoreCast}
         loading={credits.loading}
         error={credits.error}
         retry={credits.retry}
@@ -769,8 +770,18 @@ function useTitleReviews(id: number, kind: Film['kind'], revision: number, enabl
   const tab = useRef<HTMLAnchorElement>(null);
   // Guests have only a bounded preview. Load it once as the link comes into view.
   const {placeholder, ready} = useTitleSection('title-reviews', scope, enabled && !waiting, viewerUid ? undefined : tab);
+  // Start the shared read alongside the title. Scrolling into Reviews must
+  // not refetch it, but a later revision with cards open only needs opinions.
+  const shareDetails = kind === 'movie' && viewerUid && typeof IntersectionObserver !== 'undefined';
+  const loadFriends = enabled || shareDetails;
+  const friends = useLoad(`title-friends:${scope}:${user?.id}:${revision}:${loadFriends}`, async signal => {
+    if (!loadFriends || !user || waiting) return null;
+    if (shareDetails && !ready)
+      return api.movieFriendDetails(id, viewerUid, user.id, signal);
+    return {opinions: await api.titleFriends(id, kind, signal), reviewCount: null};
+  });
   const summary = useLoad(`review-count:${scope}:${revision}`, signal =>
-    viewerUid && !ready && typeof IntersectionObserver !== 'undefined'
+    kind === 'show' && viewerUid && !ready && typeof IntersectionObserver !== 'undefined'
       ? api.titleReviewCount(id, kind, viewerUid, signal) : Promise.resolve(null));
   const key = `reviews:${scope}:${revision}:${ready}`;
   const reviews = useLoad(key, async signal => {
@@ -819,9 +830,9 @@ function useTitleReviews(id: number, kind: Film['kind'], revision: number, enabl
       }
     }
   }
-  const count = reviews.data?.total ?? summary.data;
+  const count = reviews.data?.total ?? (kind === 'movie' ? friends.data?.reviewCount : summary.data);
   const heading = viewerUid || waiting ? 'Reviews' : 'Public reviews';
-  return {...reviews, loading: !ready || reviews.loading, heading, count, tab, placeholder, viewerUid,
+  return {...reviews, friends, loading: !ready || reviews.loading, heading, count, tab, placeholder, viewerUid,
     loadMore, loadingMore, moreError};
 }
 
