@@ -18,7 +18,7 @@ import type { FlixiePick } from './flixiePicks';
 import { PickWatchDetails } from './PickWatchDetails';
 import type { PickReaderDetails } from '../web/api';
 import { useLoad, errorMessage } from '../web/hooks';
-import { film as makeFilm, type Film } from '../web/models';
+import { film as makeFilm, mediaKey, type Film } from '../web/models';
 import {
   pickPosterUrl,
   pickMediaId,
@@ -55,7 +55,6 @@ const asFilm = (film: PickFilm) =>
     },
     pickMediaKind(film)
   );
-const mediaKey = (film: Pick<Film,'kind'|'id'>) => `${film.kind}:${film.id}`;
 const ArticleCollectionDialog = lazy(() => import('./ArticleCollectionDialog').then(module => ({ default: module.ArticleCollectionDialog })));
 const ShowRating = lazy(() => import('../web/ShowRating'));
 
@@ -85,12 +84,15 @@ export function ConnectedPickActions({ children, slug, onRated, hasFilmActions =
   const { pending } = useSignupJourney();
   const needsLibrary = hasFilmActions || Boolean(pending);
   const library = useLoad(`pick-library:${owner}:${needsLibrary}`, signal =>
-    user && needsLibrary ? api.watchlist(user.id, AbortSignal.any([signal, AbortSignal.timeout(15000)])) : Promise.resolve([])
+    user && needsLibrary
+      ? api.watchlistMembership(user.externalId, user.id, signal)
+      : Promise.resolve(new Set<string>())
   );
   function addSaved(films: Film[]) {
     library.updateData(items => {
-      const existing = new Set(items.map(mediaKey));
-      return [...items, ...films.filter(item => !existing.has(mediaKey(item)))];
+      const next = new Set(items);
+      for (const film of films) next.add(mediaKey(film));
+      return next;
     });
   }
   usePendingSave(library, (film, alreadySaved) => {
@@ -106,7 +108,7 @@ export function ConnectedPickActions({ children, slug, onRated, hasFilmActions =
     personal.retry();
     onRated?.();
   }
-  const saved = (key: string) => library.data?.some(film => mediaKey(film) === key) ?? false;
+  const saved = (key: string) => library.data?.has(key) ?? false;
   const canRate = !loading;
   const canSave = canRate && (!user || (!library.loading && !library.error));
   useEffect(() => {
@@ -130,7 +132,11 @@ export function ConnectedPickActions({ children, slug, onRated, hasFilmActions =
       await api.save(user.id, film, enabled);
       if (current.current !== actor) return;
       if (enabled) addSaved([film]);
-      else library.updateData(items => items.filter(item => mediaKey(item) !== mediaKey(film)));
+      else library.updateData(items => {
+        const next = new Set(items);
+        next.delete(mediaKey(film));
+        return next;
+      });
       if (enabled) signupJourney().firstSaved(actor);
       setNotice(
         enabled
@@ -193,7 +199,7 @@ export function ConnectedPickActions({ children, slug, onRated, hasFilmActions =
       }}/>
       {children}
       {collection && <Suspense fallback={<p role="status">Opening your choices…</p>}><ArticleCollectionDialog key={collection.slug} slug={collection.slug} title={collection.title}
-        films={collection.films.filter(f => pickMediaId(f) > 0).map(asFilm)} library={library.data ?? []}
+        films={collection.films.filter(f => pickMediaId(f) > 0).map(asFilm)} library={library.data ?? new Set<string>()}
         personal={personal.data} ready={canSave && !personal.loading && !personal.error && Boolean(personal.data)}
         onClose={() => setCollection(null)} onSaved={(saved, logged) => {
           if (logged) { library.retry(); personal.retry(); }
@@ -270,7 +276,7 @@ export function PickFilmActions({
   returnTo: string;
 }) {
   const controls = useContext(PickActions);
-  const key = `${pickMediaKind(film)}:${pickMediaId(film)}`;
+  const key = mediaKey({kind: pickMediaKind(film), id: pickMediaId(film)});
   const saved = controls?.saved(key) ?? false;
   const score = controls?.details?.ratings[key];
   const watch = controls?.details?.watches[key];

@@ -171,6 +171,8 @@ export function film(value: unknown, kind: MediaKind = "movie"): Film {
     raw: row,
   };
 }
+export const mediaKey = (film: {kind: MediaKind; id: number}) => `${film.kind}:${film.id}`;
+
 export function watchlist(value: unknown): Film[] {
   const row = object(value);
   const movies = Array.isArray(value)

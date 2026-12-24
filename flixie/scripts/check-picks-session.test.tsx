@@ -86,7 +86,12 @@ async function fixture({ member = true, index = false, deferProfile = false, def
     }
     if (url.pathname === '/users/fixture-reader/watchlists') {
       libraryReads++;
-      return Response.json({ movieWatchlist: saved ? [{ movie: { id: 329865, title: 'Arrival' } }] : [] });
+      assert.equal(url.search, '?membershipOnly=true');
+      // Older servers still send the full title and watched state.
+      return Response.json({
+        movieWatchlistWithWatchedStatus: saved ? [{movie: {id: 329865, title: 'Arrival'}, watched: false}] : [],
+        showWatchlistWithWatchedStatus: [],
+      });
     }
     if (url.pathname === '/users/fixture-reader/movie/watchlist/329865') {
       assert.equal(options?.method, 'POST');

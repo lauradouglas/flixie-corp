@@ -2,6 +2,7 @@ import { number, object, text, type MediaKind } from "./models";
 
 export const noHomeOffers = "No streaming, rental or purchase options are listed for this country yet.";
 
+export const maxSavedProviders = 50;
 export interface SavedProvider { id: number; name: string }
 export interface ProviderOffer extends SavedProvider {
   logo: string;

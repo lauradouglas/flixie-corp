@@ -381,3 +381,46 @@ test("picker keeps chosen mood/time through resizing and opens the returned film
     await act(async () => t.button("View film").click()); assert.equal(chosen, 348);
   } finally { await t.close(); }
 });
+
+test('oversized service selections stay editable across search, the limit and a failed save', async () => {
+  const choices = Array.from({length: 52}, (_, i) => ({id: i + 1, providerName: 'Channel ' + (i + 1)}));
+  const writes: number[][] = [];
+  const api = new FlixieApi('https://fixture.invalid', () => identity, async (url, init) => {
+    if (init?.method === 'PUT') {
+      const ids: number[] = JSON.parse(String(init.body)).watchProviderIds;
+      writes.push(ids);
+      if (writes.length === 1) return Response.json({}, {status: 503});
+      return Response.json({watchProviders: ids.map(id => ({userId: user.id, watchProvider: choices[id - 1]}))});
+    }
+    return Response.json({watchProviders: String(url).includes('/utils/') ? choices.slice(1) : choices.slice(0, 51)});
+  });
+  const t = await setup(api);
+  try {
+    await t.render(createElement(runtime.PickerServices, {onState() {}}));
+    await act(async () => t.button('Change').click());
+    const box = (id: number) => [...document.querySelectorAll('.fx-pick-services .fx-check')]
+      .find(el => el.textContent === 'Channel ' + id)!.querySelector('input')!;
+    const save = () => t.button('Save services');
+    assert(save().disabled);
+    assert.match(document.body.textContent!, /51 of 50.*Remove services/);
+    await act(async () => box(1).click());
+    assert(!save().disabled);
+    const search = document.querySelector<HTMLInputElement>('.fx-pick-services input[type=search]')!;
+    search.id = 'service-search';
+    await t.type(search.id, 'Channel 52');
+    assert.equal(document.querySelectorAll('.fx-pick-services .fx-check').length, 1);
+    assert(box(52).disabled);
+    assert.match(document.body.textContent!, /50 of 50.*Remove a service/);
+    await t.type(search.id, 'Channel 51');
+    await act(async () => box(51).click());
+    await t.type(search.id, 'Channel 52');
+    await act(async () => box(52).click());
+    await act(async () => save().click());
+    assert(box(52).checked);
+    assert.match(document.body.textContent!, /Please try again/);
+    await act(async () => save().click());
+    const expected = [...choices.slice(1, 50).map(p => p.id), 52];
+    assert.deepEqual(writes, [expected, expected]);
+    assert.match(document.querySelector('.fx-pick-services p')!.textContent!, /Channel 50 · Channel 52$/);
+  } finally { await t.close(); }
+});

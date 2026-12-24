@@ -1,13 +1,12 @@
-import type { Film } from '../web/models';
-import type { FlixieApi } from '../web/api';
+import { mediaKey, type Film } from '../web/models';
+import { movieBatchSize, type FlixieApi } from '../web/api';
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export type ArticleChoice = 'skip' | 'watchlist' | 'watched';
 export interface ArticleRow { key: string; choice: ArticleChoice; rating: number | null; draftId: string; done: boolean; attempted: boolean }
 export interface ArticleDraft { rows: ArticleRow[]; owner: string | null; expiresAt: number }
-export const articleFilmKey = (film: Pick<Film, 'id' | 'kind'>) => `${film.kind}:${film.id}`;
 const twoHours = 2 * 60 * 60 * 1000;
-const saveBatchSize = 3;
+const maxConcurrentWrites = 3;
 const memory = new WeakMap<Window, Map<string, string>>();
 export function articleStorage(): Storage {
   if (typeof window === 'undefined') return { getItem: () => null, setItem() {}, removeItem() {} };
@@ -41,7 +40,7 @@ export class ArticleSelection {
   private saving = false;
   private storageKey: string;
   constructor(readonly films: Film[], slug: string, private storage: Storage = articleStorage(), private now = Date.now) {
-    this.films = [...new Map(films.map(f => [articleFilmKey(f), f])).values()];
+    this.films = [...new Map(films.map(f => [mediaKey(f), f])).values()];
     this.storageKey = `flixie_article_selection_v1:${slug}`;
     this.state = this.fresh();
     try {
@@ -53,7 +52,7 @@ export class ArticleSelection {
           const used = new Set<string>();
           this.state = { owner: value.owner, expiresAt: value.expiresAt, rows: this.state.rows.map(row => {
             const saved = value.rows.find((v: unknown) => v && typeof v === 'object' && 'key' in v && v.key === row.key);
-            const film = films.find(f => articleFilmKey(f) === row.key)!;
+            const film = films.find(f => mediaKey(f) === row.key)!;
             if (!saved || used.has(saved.key) || !['skip','watchlist','watched'].includes(saved.choice) ||
                 saved.choice === 'watched' && film.kind !== 'movie' ||
                 saved.rating !== null && (!Number.isInteger(saved.rating) || saved.rating < 1 || saved.rating > 10) ||
@@ -66,7 +65,7 @@ export class ArticleSelection {
     } catch { /* Invalid state never blocks public reading or signup. */ }
   }
   private fresh(): ArticleDraft { return { owner: null, expiresAt: this.now() + twoHours,
-    rows: this.films.map(film => ({ key: articleFilmKey(film), choice: 'skip', rating: null, draftId: crypto.randomUUID(), done: false, attempted: false })) }; }
+    rows: this.films.map(film => ({ key: mediaKey(film), choice: 'skip', rating: null, draftId: crypto.randomUUID(), done: false, attempted: false })) }; }
   getSnapshot = () => this.state;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   private update(state: ArticleDraft) {
@@ -78,7 +77,7 @@ export class ArticleSelection {
   expire() { if (!this.saving && this.state.expiresAt <= this.now()) this.update(this.fresh()); }
   choose(key: string, choice: ArticleChoice, rating: number | null = null) {
     if (this.saving) return;
-    const film = this.films.find(f => articleFilmKey(f) === key);
+    const film = this.films.find(f => mediaKey(f) === key);
     if (!film || choice === 'watched' && film.kind !== 'movie' || rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 10)) return;
     this.update({ ...this.state, rows: this.state.rows.map(row => row.key === key && !row.done && !row.attempted ?
       { ...row, choice, rating: choice === 'watched' ? rating : null } : row) });
@@ -86,7 +85,7 @@ export class ArticleSelection {
   selectAll() { if (!this.saving) this.update({ ...this.state, rows: this.state.rows.map(row => row.done || row.choice !== 'skip' ? row : { ...row, choice: 'watchlist' }) }); }
   clear() { if (!this.saving) this.update({ ...this.state, rows: this.state.rows.map(row => row.done || row.attempted ? row : { ...row, choice: 'skip', rating: null }) }); }
   async save({ api, uid, owner, isCurrent, saved, watched }: {
-    api: Pick<FlixieApi, 'assertIdentity' | 'save' | 'log'>; uid: string; owner: string;
+    api: Pick<FlixieApi, 'assertIdentity' | 'save' | 'log' | 'saveWatchlistMovies' | 'watchlistMembership'>; uid: string; owner: string;
     isCurrent: () => boolean; saved: ReadonlySet<string>; watched: ReadonlySet<string>;
   }) {
     if (this.saving) return;
@@ -97,13 +96,43 @@ export class ArticleSelection {
     this.saving = true;
     this.update({ ...this.state, owner: actor });
     try {
+      const byKey = new Map(this.films.map(film => [mediaKey(film), film]));
       const pending = this.state.rows.filter(row => !row.done && row.choice !== 'skip');
+      // An interrupted POST may already have committed. Reconcile on explicit retry,
+      // including a retry from a restored draft, before submitting any remaining titles.
+      check();
+      const uncertain = pending.some(row => row.choice === 'watchlist' && row.attempted);
+      const membership = uncertain ? await api.watchlistMembership(uid, owner) : saved;
+      check();
+      const existing = new Set<string>(), additions: ArticleRow[] = [], singles: ArticleRow[] = [];
+      for (const row of pending) {
+        if (row.choice === 'watchlist' && membership.has(row.key)) existing.add(row.key);
+        else if (row.choice === 'watchlist' && byKey.get(row.key)!.kind === 'movie') additions.push(row);
+        else singles.push(row);
+      }
+      if (existing.size) {
+        this.update({ ...this.state, rows: this.state.rows.map(row =>
+          existing.has(row.key) ? { ...row, done: true } : row) });
+      }
+      const saveMovies = async (batch: ArticleRow[]) => {
+        check();
+        const keys = new Set(batch.map(row => row.key));
+        this.update({ ...this.state, rows: this.state.rows.map(r => keys.has(r.key) ? { ...r, attempted: true } : r) });
+        const confirmed = await api.saveWatchlistMovies(uid, owner, batch.map(row => byKey.get(row.key)!.id));
+        check();
+        this.update({ ...this.state, rows: this.state.rows.map(row => {
+          if (!keys.has(row.key)) return row;
+          const done = confirmed.has(byKey.get(row.key)!.id);
+          return { ...row, done, attempted: done };
+        }) });
+        if (confirmed.size !== batch.length) throw Error('Some films could not be saved.');
+      };
       const saveRow = async (row: ArticleRow) => {
         check();
-        const film = this.films.find(f => articleFilmKey(f) === row.key)!;
+        const film = byKey.get(row.key)!;
         this.update({ ...this.state, rows: this.state.rows.map(r => r.key === row.key ? { ...r, attempted: true } : r) });
         if (row.choice === 'watchlist') {
-          if (!saved.has(row.key)) await api.save(owner, film, true);
+          await api.save(owner, film, true);
         } else if (!watched.has(row.key)) {
           const receipt = await api.log(owner, { movieId: film.id, watchedAt: null,
             rating: row.rating, recommended: null, notes: '', watchedAtCinema: false }, row.draftId);
@@ -112,10 +141,12 @@ export class ArticleSelection {
         check();
         this.update({ ...this.state, rows: this.state.rows.map(r => r.key === row.key ? { ...r, done: true } : r) });
       };
-      for (let start = 0; start < pending.length; start += saveBatchSize) {
-        // Keep the submission locked until every started write has recorded its outcome.
-        const batch = pending.slice(start, start + saveBatchSize);
-        const results = await Promise.allSettled(batch.map(saveRow));
+      // Keep movie pages sequential and let independent watch logs and TV saves share the remaining slots.
+      while (singles.length || additions.length) {
+        const batch = additions.splice(0, movieBatchSize);
+        const writes = singles.splice(0, maxConcurrentWrites - (batch.length ? 1 : 0)).map(saveRow);
+        if (batch.length) writes.push(saveMovies(batch));
+        const results = await Promise.allSettled(writes);
         const failure = results.find(result => result.status === 'rejected');
         if (failure) throw failure.reason;
       }

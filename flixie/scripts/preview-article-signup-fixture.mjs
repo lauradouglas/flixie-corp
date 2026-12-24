@@ -43,6 +43,19 @@ window.fetch=async(input,init={})=>{
     if(localStorage.getItem('flixie_fixture_fail')==='yes'){localStorage.removeItem('flixie_fixture_fail');return respond({error:'This fictional save could not be confirmed.'},503);}
     return respond(records[body.draftId]);
   }
+  if(path.endsWith('/watchlists') && url.searchParams.get('membershipOnly')==='true') {
+    return respond({
+      movieWatchlist:saved.filter(item=>item.kind==='movie').map(item=>({movieId:item.id})),
+      showWatchlist:saved.filter(item=>item.kind==='show').map(item=>({showId:item.id})),
+    });
+  }
+  if(path.endsWith('/movies/watchlist') && init.method==='POST' && url.searchParams.get('receipt')==='true') {
+    const {movieIds}=JSON.parse(init.body);
+    const next=saved.filter(item=>item.kind!=='movie'||!movieIds.includes(item.id));
+    localStorage.setItem('flixie_fixture_saved',JSON.stringify([...next,...movieIds.map(id=>({id,kind:'movie'}))]));
+    if(localStorage.getItem('flixie_fixture_fail')==='yes'){localStorage.removeItem('flixie_fixture_fail');return respond({error:'This fictional save could not be confirmed.'},503);}
+    return respond({saved:movieIds.map(movieId=>({movieId,id:'fixture-'+movieId,userId:profile.id,removed:false})),failedMovieIds:[]});
+  }
   if(path.includes('/watchlist/')){
     if(localStorage.getItem('flixie_fixture_fail')==='yes'){localStorage.removeItem('flixie_fixture_fail');return respond({error:'This fictional save failed. Please retry.'},503);}
     const parts=path.split('/'),kind=parts[3],id=Number(parts[5]);

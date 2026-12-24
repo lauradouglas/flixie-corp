@@ -6,6 +6,7 @@ import { InitialTitle } from "./PublicTitleShell";
 import { CastSection, FriendsSection, PhotosSection } from "./TitleSections";
 import { ProviderOverview } from "./ProviderOverview";
 import { DiaryRow, DiaryViews, PagedDiary } from "./Diary";
+import { ShowMore } from './ShowMore';
 import { useDiaryPage } from "./useDiaryPage";
 import { homeSavedFilms, homeWatchlistPreview } from "./homeSelection";
 import { useWatchlistItems, type WatchlistLibrary } from './useWatchlistLibrary';
@@ -771,12 +772,57 @@ function useTitleReviews(id: number, kind: Film['kind'], revision: number, enabl
   const summary = useLoad(`review-count:${scope}:${revision}`, signal =>
     viewerUid && !ready && typeof IntersectionObserver !== 'undefined'
       ? api.titleReviewCount(id, kind, viewerUid, signal) : Promise.resolve(null));
-  const reviews = useLoad(`reviews:${scope}:${revision}:${ready}`, signal =>
-    ready ? api.titleReviews(id, kind, viewerUid, signal) : Promise.resolve(undefined));
-  // Prefer the actual list if a review arrived after the initial count.
-  const count = reviews.data?.length ?? summary.data;
+  const key = `reviews:${scope}:${revision}:${ready}`;
+  const reviews = useLoad(key, async signal => {
+    if (!ready) return;
+    const first = await api.titleReviews(id, kind, viewerUid, signal);
+    if (Array.isArray(first)) return {items: first, total: first.length, nextCursor: null};
+    return {...first, items: [...new Map(first.items.map(item => [item.id, item])).values()]};
+  });
+  const pending = useRef<AbortController | null>(null);
+  const seen = useRef(new Set<string>());
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState('');
+  useEffect(() => {
+    setLoadingMore(false);
+    setMoreError('');
+    seen.current.clear();
+    return () => { pending.current?.abort(); pending.current = null; };
+  }, [key]);
+
+  async function loadMore() {
+    const page = reviews.data;
+    if (!viewerUid || !page?.nextCursor || pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setMoreError('');
+    setLoadingMore(true);
+    try {
+      const next = await api.titleReviews(id, kind, viewerUid, controller.signal, page.nextCursor);
+      if (controller.signal.aborted) return;
+      const nextCursor = Array.isArray(next) ? null : next.nextCursor;
+      if (nextCursor && (nextCursor === page.nextCursor || seen.current.has(nextCursor))) {
+        throw Error('Reviews could not be loaded. Please try again.');
+      }
+      const items = new Map(page.items.map(item => [item.id, item]));
+      for (const item of Array.isArray(next) ? next : next.items) {
+        if (!items.has(item.id)) items.set(item.id, item);
+      }
+      seen.current.add(page.nextCursor);
+      reviews.updateData(() => ({...page, items: [...items.values()], nextCursor}));
+    } catch (error) {
+      if (!controller.signal.aborted) setMoreError(errorMessage(error));
+    } finally {
+      if (pending.current === controller) {
+        pending.current = null;
+        setLoadingMore(false);
+      }
+    }
+  }
+  const count = reviews.data?.total ?? summary.data;
   const heading = viewerUid || waiting ? 'Reviews' : 'Public reviews';
-  return {...reviews, loading: !ready || reviews.loading, heading, count, tab, placeholder, viewerUid};
+  return {...reviews, loading: !ready || reviews.loading, heading, count, tab, placeholder, viewerUid,
+    loadMore, loadingMore, moreError};
 }
 
 function TitleReviews({film: f, actions, reviews}: {film: Film; actions: PageActions; reviews: ReturnType<typeof useTitleReviews>}) {
@@ -788,8 +834,14 @@ function TitleReviews({film: f, actions, reviews}: {film: Film; actions: PageAct
         <Loading layout="activity" label="Loading reviews…"/>
       ) : reviews.error ? (
         <ErrorState message={reviews.error} retry={reviews.retry} />
-      ) : reviews.data?.length ? (
-        reviews.data.map((r) => <ReviewCard key={r.id} review={r} />)
+      ) : reviews.data?.items.length ? (
+        <>
+          {reviews.data.items.map(r => <ReviewCard key={r.id} review={r} />)}
+          {reviews.moreError ? <ErrorState message={reviews.moreError} retry={reviews.loadMore}/> :
+            <ShowMore controls="title-reviews" label="Show more reviews" limit={reviews.data.items.length}
+              total={reviews.count ?? reviews.data.items.length} hasMore={!!reviews.data.nextCursor}
+              busy={reviews.loadingMore} onMore={reviews.loadMore}/>}
+        </>
       ) : (
         <>
           <p className="fx-muted fx-rail-copy">{reviews.viewerUid ? 'No reviews yet.' : 'No public reviews yet.'}</p>
