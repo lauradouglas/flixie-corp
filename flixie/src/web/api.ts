@@ -912,7 +912,7 @@ export class FlixieApi {
     if (!countries.length) throw new ApiError('Countries could not be loaded.');
     return countries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
   }
-  async signupProviders(country: { id: number; region: string }, signal: AbortSignal) {
+  async streamingProviders(country: { id: number; region: string }, signal: AbortSignal) {
     const response = object(await this.request(`/utils/streaming-providers/${country.id}`, {
       public: true, signal: AbortSignal.any([signal, AbortSignal.timeout(16000)]),
     }));
@@ -921,13 +921,21 @@ export class FlixieApi {
     // The API has already ranked these for this country.
     const rows = list(response.watchProviders);
     const choices = savedProviders(response);
+    const seen = new Set<number>();
     return choices.map((provider, index) => ({
       ...provider, logo: text(object(rows[index]).logoPath),
-    }));
+    })).filter(({id}) => {
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
   }
-  async providerChoices(signal?:AbortSignal) {
-    const raw=await this.request('/utils/watch-providers',{signal});
-    return savedProviders(raw);
+  async providerChoices(countryCode: string, signal: AbortSignal) {
+    const code = countryCode.trim().toUpperCase();
+    const countries = await this.signupCountries(signal);
+    const country = countries.find(c => c.region === (code === 'UK' ? 'GB' : code));
+    if (!country) throw new ApiError('Streaming services could not be verified for this country.');
+    return (await this.streamingProviders(country, signal)).map(({id, name}) => ({id, name}));
   }
   async saveProviders(uid:string,ownerId:string,ids:number[]) {
     this.assertIdentity(uid);
