@@ -14,6 +14,8 @@ function browserRegion() {
 }
 
 export function useSignupWatching(api: FlixieApi, joining: boolean, busy: boolean) {
+  // Keep production signup compatible until the regional catalogue API is live.
+  const enabled = joining && (!import.meta.env?.PROD || import.meta.env.VITE_REGIONAL_SIGNUP === 'true');
   const panel = useId();
   // Undefined uses the browser suggestion. Null is an explicit opt-out.
   const [choice, setChoice] = useState<number | null>();
@@ -21,8 +23,8 @@ export function useSignupWatching(api: FlixieApi, joining: boolean, busy: boolea
   const [selected, setSelected] = useState<number[]>([]);
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
-  const countries = useLoad(`signup-countries:${joining}`, signal =>
-    joining ? api.signupCountries(signal) : Promise.resolve([]));
+  const countries = useLoad(`signup-countries:${enabled}`, signal =>
+    enabled ? api.signupCountries(signal) : Promise.resolve([]));
   const region = browserRegion();
   const country = countries.data?.find(c => choice === undefined ? c.region === region : c.id === choice);
   // Leave the optional catalogue unloaded until requested. Keep it available
@@ -57,7 +59,7 @@ export function useSignupWatching(api: FlixieApi, joining: boolean, busy: boolea
     // Derive the payload from the current response even while switching
     // countries. A slow or unavailable catalogue never blocks registration.
     fields: country ? { countryId: country.id, ...(ids.length ? { watchProviderIds: ids } : {}) } : {},
-    controls: <div className="fx-signup-watching">
+    controls: enabled && <div className="fx-signup-watching">
       <label>Which country do you watch in?
         <select value={country?.id ?? ''} disabled={busy || !countries.data}
           onChange={event => changeCountry(Number(event.target.value) || null)}>
