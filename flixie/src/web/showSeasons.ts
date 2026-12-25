@@ -56,6 +56,40 @@ export function seasonWithProgress(season: ShowSeason, details: ShowEpisode[]) {
   return details.map(e => ({...e, watched: watched.has(e.id)}));
 }
 
+export function watchedCount(season: ShowSeason) {
+  return season.watchedIds ? new Set(season.watchedIds).size : season.episodes.filter(e => e.watched).length;
+}
+
+interface ViewingPosition {
+  season?: ShowSeason;
+  pending?: boolean;
+  next?: ShowEpisode;
+  scheduled?: ShowEpisode;
+}
+
+// Skip complete seasons using the viewer's index. Stop at the first missing
+// season so a later watch never conceals an earlier gap.
+export function viewingPosition(seasons: ShowSeason[],
+  detailsFor: (season: ShowSeason) => ShowEpisode[] | undefined = () => undefined): ViewingPosition | undefined {
+  const regular = seasons.filter(s => s.number > 0);
+  if (!regular.some(s => watchedCount(s) > 0)) return;
+  let upcoming: {season: ShowSeason; scheduled: ShowEpisode} | undefined;
+  const today = new Date();
+  for (const season of regular) {
+    if (watchedCount(season) >= (season.episodeCount ?? season.episodes.length)) continue;
+    const episodes = season.episodeCount === undefined ? season.episodes : detailsFor(season);
+    if (!episodes) return {season, pending: true};
+    for (const episode of episodes) {
+      if (episode.watched) continue;
+      if (episodeReleased(episode, today)) return {season, next: episode};
+      if (!upcoming || (!validEpisodeDate(upcoming.scheduled.date) && validEpisodeDate(episode.date))) {
+        upcoming = {season, scheduled: episode};
+      }
+    }
+  }
+  return upcoming ?? {};
+}
+
 export type SeasonProgressChange = {
   episodes: {id: number; season: number; number: number; previous: null}[];
   through?: Pick<ShowEpisode, 'id' | 'season' | 'number'>;

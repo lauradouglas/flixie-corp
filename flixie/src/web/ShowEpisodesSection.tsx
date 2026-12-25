@@ -4,9 +4,11 @@ import { useSession } from './auth';
 import { ApiError } from './api';
 import { Empty, ErrorState, Loading } from './components';
 import EpisodeCatchUpSheet from './EpisodeCatchUpSheet';
+import CurrentEpisode from './CurrentEpisode';
 import { errorMessage, useLoad } from './hooks';
 import { imageUrl, viewDate, type JsonObject } from './models';
-import { episodeReleased, remainingEpisodes, seasonWithProgress, showEpisodeSpoilers, type SeasonProgressChange, type EpisodeSpoilerChoice, type ShowEpisode, type ShowSeason } from './showSeasons';
+import { episodeReleased, remainingEpisodes, seasonWithProgress, showEpisodeSpoilers, viewingPosition, watchedCount,
+  type SeasonProgressChange, type EpisodeSpoilerChoice, type ShowEpisode, type ShowSeason } from './showSeasons';
 import './show-seasons.css';
 
 interface Props {
@@ -31,7 +33,9 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [extraDetails, setExtraDetails] = useState(() => new Map<number, ShowEpisode[]>());
   const [selected, setSelected] = useState<number | null>(null);
+  const [jump, setJump] = useState<number>();
   const [expanded, setExpanded] = useState(false);
   const [spoilerChoice, setSpoilerChoice] = useState<EpisodeSpoilerChoice>();
   const [busy, setBusy] = useState<number | 'season' | null>(null);
@@ -46,7 +50,7 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
   const cancelRead = useRef<() => void>(() => {});
   const viewer = user?.externalId ?? null;
   const reveal = showEpisodeSpoilers(viewer, spoilerChoice);
-  const retry = () => setAttempt(n => n + 1);
+  const retry = () => { setExtraDetails(new Map()); setAttempt(n => n + 1); };
 
   useEffect(() => {
     mounted.current = true;
@@ -71,7 +75,10 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
     const index = revision === initialRevision.current && attempt === 0 && progressRefresh === 0 ? initialIndex : undefined;
     void api.seasons(id, user ? { uid: user.externalId, id: user.id } : undefined, controller.signal, index)
       .then(data => {
-        if (active) { setSeasons(data); setLoading(false); }
+        if (!active) return;
+        setSeasons(data);
+        if (user) setSelected(value => value ?? viewingPosition(data)?.season?.number ?? data.find(s => s.number > 0)?.number ?? null);
+        setLoading(false);
       })
       .catch(reason => {
         if (active) { setLoadError(errorMessage(reason)); setLoading(false); }
@@ -157,6 +164,39 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
   const episodes = indexed
     ? seasonWithProgress(season, detail.data ?? [])
     : season?.episodes ?? [];
+  // Only load additional public details if the next watch is outside the
+  // season being browsed. Always reapply the latest private progress.
+  const position = user && seasons ? viewingPosition(seasons, candidate => {
+    if (candidate === season) return detail.data && episodes;
+    const rows = extraDetails.get(candidate.id);
+    return rows && rows.length === candidate.episodeCount ? seasonWithProgress(candidate, rows) : undefined;
+  }) : undefined;
+  const other = position?.pending && position.season !== season ? position.season : undefined;
+  const otherDetail = useLoad(`current:${id}:${other?.id}:${other?.number}:${other?.episodeCount}:${attempt}`,
+    signal => other ? api.seasonEpisodes(id, other, signal) : Promise.resolve([]));
+  useEffect(() => {
+    const rows = otherDetail.data;
+    if (other && rows) setExtraDetails(previous => new Map(previous).set(other.id, rows));
+  }, [other, otherDetail.data]);
+
+  function goToEpisode(episode: ShowEpisode) {
+    if (episode.season !== season?.number) {
+      setError('');
+      setStatus('');
+    }
+    setSelected(episode.season);
+    if (!visibleEpisodes.some(row => row.id === episode.id)) setExpanded(true);
+    setJump(episode.id);
+  }
+
+  useEffect(() => {
+    if (!jump || (indexed && detail.loading)) return;
+    const row = document.getElementById(`show-${id}-episode-${jump}`);
+    row?.focus({preventScroll: true});
+    row?.scrollIntoView?.({block: 'center'});
+    setJump(undefined);
+  }, [id, jump, indexed, detail.loading]);
+
   const remaining = season && user ? remainingEpisodes(episodes, season.number) : [];
   const undo = receipt && (receipt.through?.season ?? receipt.episodes[0].season) === season?.number ? receipt : null;
   const canCatchUp = user && season?.supportsCatchUp && season.number > 0;
@@ -170,46 +210,58 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
       : <>
         {loadError && <ErrorState message={`Episode progress could not be refreshed. ${loadError}`} retry={retry}/>}
         {!season ? <Empty title="Episodes aren’t available yet">Check back when season details are available.</Empty> : <>
-          <div className="fx-season-controls">
-            <label>Season<select disabled={busy === 'season'} value={season.number} onChange={event => { setSelected(Number(event.target.value)); setExpanded(false); setError(''); setStatus(''); }}>
-              {seasons?.map(item => <option key={item.id} value={item.number}>
-                {item.number === 0 ? 'Specials' : `Season ${item.number}`} · {item.episodeCount ?? item.episodes.length} episodes
-              </option>)}
-            </select></label>
-            <label className="fx-check"><input type="checkbox" checked={reveal}
-              onChange={event => setSpoilerChoice({ viewer, show: event.target.checked })}/>
-              Show unwatched episode details
-            </label>
-          </div>
-          {canCatchUp && <button type="button" className="fx-button fx-catch-up-open" aria-haspopup="dialog"
-            disabled={batchDisabled} onClick={() => setPicker({})}>
-            <CheckCheck size={24} aria-hidden="true"/>
-            <span>Mark watched up to…{seasons.some(s => s.number > 1)
-              ? <span className="fx-muted fx-small">Includes earlier seasons</span> : null}</span>
-            <ChevronRight size={19} aria-hidden="true"/>
-          </button>}
-          {canCatchUp && picker && <EpisodeCatchUpSheet id={id} seasons={seasons} current={season}
-            details={detail.data} initialEpisode={picker.episodeId} onClose={() => setPicker(undefined)}
-            onConfirm={change => { setPicker(undefined); void save(change); }}/>}
-          <p className="fx-small fx-muted">{user
-            ? `${season.watchedIds?.length ?? episodes.filter(episode => episode.watched).length} of ${season.episodeCount ?? episodes.length} watched`
-            : 'Sign in to track what you’ve watched.'}</p>
-          {error && <p role="alert" className="fx-form-error">{error}</p>}
-          <div className="fx-season-actions">
-            {remaining.length > 0 && remaining.length <= 1000 &&
-              <button type="button" className="fx-button fx-soft" disabled={batchDisabled}
-                onClick={() => void save({episodes:remaining})}>
-                <Check size={16} aria-hidden="true"/>
-                Mark {remaining.length} released {remaining.length === 1 ? 'episode' : 'episodes'} watched
+          <div className="fx-episode-overview">
+            {position && <div className="fx-current-place">
+              {other && otherDetail.error
+                ? <ErrorState message="Your next episode couldn’t be loaded." retry={otherDetail.retry}/>
+                : position.pending
+                  ? (other || !detail.error) && <p className="fx-muted fx-small">Finding your next episode…</p>
+                  : <CurrentEpisode next={position.next} scheduled={position.scheduled} reveal={reveal} busy={busy}
+                      onWatch={episode => void save(episode)} onJump={goToEpisode}/>}
+            </div>}
+            <div className="fx-season-tools">
+              <div className="fx-season-controls">
+                <label>Season<select disabled={busy === 'season'} value={season.number} onChange={event => { setJump(undefined); setSelected(Number(event.target.value)); setExpanded(false); setError(''); setStatus(''); }}>
+                  {seasons?.map(item => <option key={item.id} value={item.number}>
+                    {item.number === 0 ? 'Specials' : `Season ${item.number}`} · {item.episodeCount ?? item.episodes.length} episodes
+                  </option>)}
+                </select></label>
+                <label className="fx-check"><input type="checkbox" checked={reveal}
+                  onChange={event => setSpoilerChoice({ viewer, show: event.target.checked })}/>
+                  Show unwatched episode details
+                </label>
+              </div>
+              {canCatchUp && <button type="button" className="fx-button fx-catch-up-open" aria-haspopup="dialog"
+                disabled={batchDisabled} onClick={() => setPicker({})}>
+                <CheckCheck size={24} aria-hidden="true"/>
+                <span>Mark watched up to…{seasons.some(s => s.number > 1)
+                  ? <span className="fx-muted fx-small">Includes earlier seasons</span> : null}</span>
+                <ChevronRight size={19} aria-hidden="true"/>
               </button>}
-            <span ref={feedback} tabIndex={-1} className="fx-small" role="status">{busy === 'season' ? 'Saving progress…' : status}</span>
-            {undo && <button type="button" className="fx-text-button" disabled={batchDisabled}
-              onClick={() => void save(undo)} aria-label={undo.through
-                ? `Undo up to S${undo.through.season} E${undo.through.number}, restore previous episode progress`
-                : 'Undo marking released episodes watched'}>
-              <Undo2 size={16} aria-hidden="true"/>
-              {undo.through ? `Undo up to S${undo.through.season} E${undo.through.number}` : 'Undo'}
-            </button>}
+              {canCatchUp && picker && <EpisodeCatchUpSheet id={id} seasons={seasons} current={season}
+                details={detail.data} initialEpisode={picker.episodeId} onClose={() => setPicker(undefined)}
+                onConfirm={change => { setPicker(undefined); void save(change); }}/>}
+              <p className="fx-small fx-muted">{user
+                ? `${watchedCount(season)} of ${season.episodeCount ?? episodes.length} watched`
+                : 'Sign in to track what you’ve watched.'}</p>
+              {error && <p role="alert" className="fx-form-error">{error}</p>}
+              <div className="fx-season-actions">
+                {remaining.length > 0 && remaining.length <= 1000 &&
+                  <button type="button" className="fx-button fx-soft" disabled={batchDisabled}
+                    onClick={() => void save({episodes:remaining})}>
+                    <Check size={16} aria-hidden="true"/>
+                    Mark {remaining.length} released {remaining.length === 1 ? 'episode' : 'episodes'} watched
+                  </button>}
+                <span ref={feedback} tabIndex={-1} className="fx-small" role="status">{busy === 'season' ? 'Saving progress…' : status}</span>
+                {undo && <button type="button" className="fx-text-button" disabled={batchDisabled}
+                  onClick={() => void save(undo)} aria-label={undo.through
+                    ? `Undo up to S${undo.through.season} E${undo.through.number}, restore previous episode progress`
+                    : 'Undo marking released episodes watched'}>
+                  <Undo2 size={16} aria-hidden="true"/>
+                  {undo.through ? `Undo up to S${undo.through.season} E${undo.through.number}` : 'Undo'}
+                </button>}
+              </div>
+            </div>
           </div>
           {indexed && detail.loading ? <Loading layout="episodes" label="Loading episodes…"/>
             : indexed && detail.error ? <ErrorState message={detail.error} retry={retry}/>
@@ -218,7 +270,7 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
               const visible = reveal || episode.watched;
               const released = episodeReleased(episode);
               const src = visible ? imageUrl(episode.still, 'w500') : undefined;
-              return <li key={episode.id}>
+              return <li key={episode.id} tabIndex={-1} id={`show-${id}-episode-${episode.id}`}>
                 <div className="fx-episode-still">{src
                   ? <img src={src} alt="" loading="lazy"/>
                   : <span>Episode {episode.number}</span>}</div>
