@@ -461,6 +461,7 @@ test('the picker reviews earlier seasons, saves one exact range and undoes only 
     assert.equal(t.changes(), 1);
     assert.equal(t.doc.querySelector('select')!.value, '2');
     assert.match(t.doc.body.textContent!, /2 of 3 watched/);
+    assert.match(t.doc.querySelector('.fx-current-episode')!.textContent!, /season 2, episode 3/);
     assert.equal(t.doc.querySelector('input')!.checked, false);
     index[0].watchedIds = [101,102,103];
     index[1].watchedIds = [201,202];
@@ -471,6 +472,7 @@ test('the picker reviews earlier seasons, saves one exact range and undoes only 
     await t.click('button[aria-label^="Undo"]');
     assert.deepEqual(writes[1], {action:'undo', revision:stamp, episodeIds:[102,103,201]});
     assert.match(t.doc.body.textContent!, /Restored 2 episodes. Later edits were kept/);
+    assert.match(t.doc.querySelector('.fx-current-episode')!.textContent!, /season 1, episode 3/);
     assert.match(t.doc.body.textContent!, /1 of 3 watched/);
     await t.season(1);
     assert.match(t.doc.body.textContent!, /2 of 3 watched/);
@@ -575,4 +577,136 @@ test('only a confirmed full season can skip broadcast numbers, and missing dates
   }
   later.episodes[0].id = 102;
   assert.equal(previewThrough(episodeCatalogue([verified,later], new Map()), 202), undefined);
+});
+
+test('a member on episode ten can find it in the collapsed list, hide spoilers and complete the show', async () => {
+  const episodes = Array.from({length:10}, (_,i) => ({
+    ...fixture[1].episodes[1], id:101+i, number:1+i, watched:i<9, name:i===9 ? 'Finale' : 'Earlier episode',
+  }));
+  const t = await setup(false, 2, [{...fixture[1], episodes}]);
+  try {
+    const panel = () => t.doc.querySelector('.fx-current-episode')!;
+    assert.equal(t.doc.querySelectorAll('li').length, 2);
+    assert.match(panel().textContent!, /You’re on season 1, episode 10/);
+    assert.match(panel().textContent!, /Finale · 47 min/);
+    assert.match(panel().querySelector('img')!.src, /arrival.jpg/);
+    await t.click('input');
+    assert.doesNotMatch(panel().textContent!, /Finale/);
+    assert.equal(panel().querySelector('img'), null);
+    await t.click('.fx-current-actions .fx-text-button');
+    assert.equal(t.doc.querySelectorAll('li').length, 10);
+    assert.equal(t.doc.activeElement, t.doc.querySelector('li:nth-child(10)'));
+    assert.equal(t.doc.querySelector('li:nth-child(10) h3')!.textContent, 'Episode 10');
+    assert.equal(t.writes.length, 0);
+    await t.click('.fx-current-actions .fx-primary');
+    assert.deepEqual(t.writes.map(w => [w.episode,w.watched]), [[110,true]]);
+    assert.match(panel().textContent!, /all caught up/);
+    assert.equal(panel().querySelector('button'), null);
+    assert.match(t.doc.body.textContent!, /10 of 10 watched/);
+    await t.click('li:nth-child(7) button');
+    assert.match(panel().textContent!, /season 1, episode 7/);
+    assert.equal(panel().querySelector('img'), null);
+  } finally { await t.close(); }
+});
+
+test('opening a later season uses the actual first gap, respects combined broadcasts and keeps the position while browsing', async () => {
+  const index = catchUpIndex(23);
+  for (let i=0; i<21; i++) index[i].watchedIds = publicEpisodes(i+1).map(e => e.id);
+  index[21].watchedIds = [2201,2202];
+  const requests: number[] = [];
+  const t = await setup(false, 2, index, async (_, season) => {
+    requests.push(season.number);
+    const list = publicEpisodes(season.number);
+    list[2].number = 4;
+    return list;
+  });
+  try {
+    const position = () => t.doc.querySelector('.fx-current-episode h3')!.textContent!;
+    assert.deepEqual(requests,[22]);
+    assert.equal(t.doc.querySelector('select')!.value,'22');
+    assert.match(position(), /season 22, episode 4/);
+    await t.season(1);
+    assert.match(position(), /season 22, episode 4/);
+    await t.click('.fx-current-actions .fx-text-button');
+    assert.equal(t.doc.querySelector('select')!.value,'22');
+    assert.equal(t.doc.activeElement,t.doc.querySelector('li:nth-child(3)'));
+    assert.equal(t.writes.length,0);
+    assert.ok(requests.every(n=>n===22 || n===1));
+    saveIndexedWatches(t, index);
+    await t.click('.fx-current-actions .fx-primary');
+    assert.equal(t.writes[0].episode, 2203);
+    assert.match(position(), /season 23, episode 1/);
+    assert.equal(t.doc.querySelector('select')!.value,'22');
+    assert.equal(requests.at(-1),23);
+  } finally { await t.close(); }
+});
+
+test('current episode survives failed saves, follows confirmed season changes and never offers future watches', async () => {
+  const season = structuredClone(fixture[1]);
+  const t = await setup(false, 1, [season]);
+  try {
+    const panel = () => t.doc.querySelector('.fx-current-episode')!;
+    const write = t.io.write;
+    t.io.write = async () => { throw Error('Could not save.'); };
+    await t.click('.fx-current-actions .fx-primary');
+    assert.match(panel().textContent!,/season 1, episode 2/);
+    assert.match(t.doc.querySelector('[role="alert"]')!.textContent!, /Could not save/);
+    t.io.write = write;
+    attachBatch(t,async () => {
+      season.episodes[1].watched = true;
+      return Response.json({episodeIds:[102],revision:stamp});
+    });
+    t.io.read = async () => [structuredClone(season)];
+    await t.click('.fx-season-actions button');
+    assert.match(panel().textContent!, /all caught up/);
+    assert.match(panel().textContent!, /episode 3 · Airs .*2099/);
+    assert.equal(panel().querySelector('button'), null);
+    t.session.user = null;
+    await t.render();
+    assert.equal(t.doc.querySelector('.fx-current-episode'), null);
+  } finally { await t.close(); }
+});
+
+test('specials and unstarted shows do not create a personal position', async () => {
+  const data = structuredClone(fixture);
+  data[0].episodes[0].watched = true;
+  data[1].episodes[0].watched = false;
+  const t = await setup(false, 2, data);
+  try {
+    assert.equal(t.doc.querySelector('.fx-current-place'), null);
+    await t.click('li:nth-child(2) button');
+    assert.match(t.doc.querySelector('.fx-current-episode')!.textContent!, /season 1, episode 1/);
+  } finally { await t.close(); }
+});
+
+function saveIndexedWatches(t: Awaited<ReturnType<typeof setup>>, index: ShowSeason[]) {
+  t.io.write = async (_uid,_owner,_id,episode,watched) => {
+    const season = index.find(s => publicEpisodes(s.number).some(e => e.id === episode))!;
+    season.watchedIds = season.watchedIds!.filter(id => id !== episode);
+    if (watched) season.watchedIds.push(episode);
+    return {watched};
+  };
+  t.io.read = async () => structuredClone(index);
+}
+
+test('an earlier undated episode does not hide released episodes in a later season', async () => {
+  const index = catchUpIndex(3);
+  index[0].watchedIds = [101,102];
+  const requests: number[] = [];
+  const t = await setup(false, 2, index, async (_, season) => {
+    requests.push(season.number);
+    const episodes = publicEpisodes(season.number);
+    if (season.number === 1) episodes[2].date = '';
+    return episodes;
+  });
+  try {
+    const position = () => t.doc.querySelector('.fx-current-episode h3')!.textContent!;
+    assert.match(position(), /season 2, episode 1/);
+    assert.deepEqual(requests, [1,2]);
+    saveIndexedWatches(t, index);
+    await t.click('.fx-current-actions .fx-primary');
+    assert.deepEqual(t.writes.map(w => w.episode), [201]);
+    assert.match(position(), /season 2, episode 3/);
+    assert.deepEqual(requests, [1,2]);
+  } finally { await t.close(); }
 });

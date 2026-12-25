@@ -15,15 +15,16 @@ import './src/theme.css';
 import './src/web/styles.css';
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const long = new URLSearchParams(location.search).has('long');
+const finale = new URLSearchParams(location.search).has('finale');
 const names = ['The return','An unexpected visitor','The journey home','A new beginning','The discovery','One last chance'];
-const data = Array.from({length: long ? 23 : 2}, (_,i) => {
+const data = Array.from({length: finale ? 1 : long ? 23 : 2}, (_,i) => {
   const season = i + 1;
   return {id:season, number:season, name:'Season '+season, supportsCatchUp:true,
-    episodes:Array.from({length:long ? 22 : 6},(_,index)=>({
+    episodes:Array.from({length:finale ? 10 : long ? 22 : 6},(_,index)=>({
       id:season*100+index+1,season,number:index+1,name:names[index%names.length],
       overview:['The crew reunites after an unexpected journey.','An old friend arrives with a difficult decision.','The crew begins a journey with an unexpected destination.'][index%3],
       date:'2025-01-'+String(index+1).padStart(2,'0'),runtime:45+index,
-      still:location.origin+'/__episode_fixture/still.jpg',watched:season===1&&index<2,
+      still:location.origin+'/__episode_fixture/still.jpg',watched:season===1&&index<(finale ? 9 : 2),
     }))};
 });
 let reads=0,writes=0,failNext=false;

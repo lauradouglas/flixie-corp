@@ -85,3 +85,78 @@
   .flixie-web .fx-sheet.fx-catch-up .fx-catch-up-summary p { margin-block: .375rem; }
   .flixie-web .fx-catch-up-summary .fx-button { padding-inline: .5rem; }
 }
+
+.flixie-web .fx-current-place {
+  container: current-place / inline-size;
+  min-width: 0;
+  margin-bottom: 1.25rem;
+}
+.flixie-web .fx-current-episode {
+  display: grid;
+  gap: 1rem;
+  border: 1px solid var(--fx-line);
+  border-radius: 12px;
+  padding: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-current-info {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.flixie-web .fx-current-info img {
+  flex: none;
+  width: min(30%, 8rem);
+  aspect-ratio: 16/9;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.flixie-web .fx-current-episode h3 {
+  font-size: var(--fx-type-subheading);
+  font-weight: 750;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.flixie-web .fx-current-episode h3 svg { vertical-align: middle; margin-right: .5rem; color: var(--fx-mint); }
+.flixie-web .fx-current-info p { margin-top: .25rem; }
+.flixie-web .fx-current-info span { display: inline-block; }
+.flixie-web .fx-current-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1.25rem;
+}
+.flixie-web .fx-current-actions .fx-button.fx-primary {
+  padding: .625rem 1rem;
+  min-height: 44px;
+  font-size: var(--fx-type-label);
+}
+.flixie-web .fx-current-actions .fx-text-button { min-height: 44px; }
+.flixie-web .fx-current-actions svg { flex-shrink: 0; }
+.flixie-web .fx-episode-list > li:focus {
+  outline: 2px solid var(--fx-purple);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+@container cinematic-main (min-width: 50rem) {
+  .flixie-web .fx-episode-overview:has(.fx-current-place) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+  }
+  .flixie-web .fx-current-place { grid-area: 1 / 2; margin: 0; }
+  .flixie-web .fx-season-tools { grid-area: 1 / 1; }
+}
+@container current-place (min-width: 42rem) {
+  .flixie-web .fx-current-episode:has(.fx-current-actions) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+@container current-place (max-width: 21rem) {
+  .flixie-web .fx-current-info img { display: none; }
+  .flixie-web .fx-current-actions { display: grid; gap: .25rem; }
+  .flixie-web .fx-current-actions .fx-text-button { justify-content: center; }
+  .flixie-web .fx-current-episode { padding: .875rem; gap: .625rem; }
+}
