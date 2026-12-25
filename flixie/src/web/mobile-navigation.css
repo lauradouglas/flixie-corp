@@ -6,8 +6,28 @@
 .flixie-web[data-mobile-nav] .fx-mobile-app-prompt { bottom: calc(var(--fx-bottom-nav-height,0px) + 12px); }
 .flixie-web[data-mobile-nav] .fx-toast { bottom: calc(var(--fx-bottom-nav-height,0px) + var(--fx-app-prompt-clearance,12px)); }
 @media (max-width:680px), (max-width:960px) and (max-height:500px) {
-  .flixie-web .fx-mobile-nav { position: fixed; inset: auto 0 0; z-index: 45; display: flex; flex-wrap: wrap; gap: 2px; padding: 5px max(4px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left)); background: light-dark(var(--fx-surface), var(--fx-tab-dark)); border-top: 1px solid var(--fx-line); }
-  .flixie-web .fx-mobile-tab { display: flex; flex: 1 0 3.75rem; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 54px; padding: 5px 2px; border-radius: 8px; color: var(--fx-muted); text-align: center; font-size: .75rem; font-weight: 650; line-height: 1.5; white-space: nowrap; }
+  .flixie-web .fx-mobile-nav {
+    --nav-bottom: max(8px,env(safe-area-inset-bottom));
+    position: fixed; inset: auto 0 0; z-index: 45;
+    display: grid; grid-template-columns: repeat(5,minmax(max-content,1fr)); column-gap: 2px;
+    padding: 5px max(4px,env(safe-area-inset-right)) var(--nav-bottom) max(4px,env(safe-area-inset-left));
+    background: light-dark(var(--fx-surface), var(--fx-tab-dark)); border-top: 1px solid var(--fx-line);
+    font-size: .75rem; line-height: 1.5;
+  }
+  .flixie-web .fx-mobile-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 54px; padding: 5px 0; border-radius: 8px; color: var(--fx-muted); text-align: center; font-weight: 650; white-space: nowrap; }
+  .flixie-web .fx-mobile-tab > span { box-sizing: border-box; width: max-content; min-width: 48px; padding-inline: 4px; }
+  /* Leave the five links in place. Their names share one line below the icons. */
+  .flixie-web .fx-mobile-nav[data-selected-label] {
+    grid-template-columns: repeat(5,minmax(0,1fr));
+    padding-bottom: calc(var(--nav-bottom) + 1.5em);
+  }
+  .flixie-web .fx-mobile-nav[data-selected-label] .fx-mobile-tab { min-height: 48px; }
+  .flixie-web .fx-mobile-nav[data-selected-label] .fx-mobile-tab > span {
+    position: absolute; inset-inline: 0; margin-inline: auto; bottom: var(--nav-bottom);
+    visibility: hidden; pointer-events: none; color: var(--fx-ink);
+  }
+  .flixie-web .fx-mobile-nav[data-selected-label]:not(:has(a:is(:active,:focus-visible))) [aria-current=page] > span,
+  .flixie-web .fx-mobile-nav[data-selected-label] a:is(:active,:focus-visible) > span { visibility: visible; }
   .flixie-web .fx-mobile-tab svg { flex: none; }
   .flixie-web .fx-mobile-tab[aria-current=page] { color: var(--fx-ink); background: var(--fx-lift); }
   .flixie-web .fx-mobile-tab:focus-visible { outline-offset: -3px; }
