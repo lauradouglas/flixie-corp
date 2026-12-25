@@ -140,7 +140,8 @@
 .flixie-web .fx-cinematic-content .fx-season-controls > label:first-child { min-width: min(100%, 12rem); }
 .flixie-web .fx-cinematic-content .fx-season-controls .fx-check { min-width: 0; font-size: .875rem; }
 .flixie-web .fx-cinematic-content .fx-episode-list > li { grid-template-columns: clamp(6rem, 9vw, 8rem) minmax(0,1fr) auto; gap: .75rem; padding-block: 1.125rem; }
-.flixie-web .fx-cinematic-content .fx-episode-list > li > button { inline-size: auto; min-height: 2.75rem; padding: .625rem .75rem; font-size: .875rem; white-space: normal; }
+.flixie-web .fx-cinematic-content .fx-episode-list > li > .fx-episode-actions { inline-size: auto; }
+.flixie-web .fx-cinematic-content .fx-episode-actions .fx-button { min-height: 2.75rem; padding: .625rem .75rem; font-size: .875rem; white-space: normal; }
 .flixie-web .fx-cinematic-content .fx-episode-copy > p:not(.fx-small) { font-size: .875rem; line-height: 1.6; }
 .flixie-web .fx-cinematic-content .fx-all-episodes { min-height: 2.75rem; margin-top: .5rem; font-size: .875rem; }
 .flixie-web .fx-cinematic-content :is(.fx-title-section,#title-reviews) { scroll-margin-top: calc(var(--fx-header-height, 84px) + 1rem); }
@@ -228,7 +229,8 @@
   .flixie-web .fx-cinematic-content .fx-episode-copy > h3 { grid-area: title; align-self: end; }
   .flixie-web .fx-cinematic-content .fx-episode-copy > .fx-small { grid-area: metadata; margin-top: 0; }
   .flixie-web .fx-cinematic-content .fx-episode-copy > :is(p:not(.fx-small),details) { grid-area: description; }
-  .flixie-web .fx-cinematic-content .fx-episode-list > li > button { grid-area: action; width: 100%; justify-self: stretch; }
+  .flixie-web .fx-cinematic-content .fx-episode-list > li > .fx-episode-actions { grid-area: action; width: 100%; justify-self: stretch; display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+  .flixie-web .fx-cinematic-content .fx-episode-actions .fx-button { flex: 1 1 9rem; }
 }
 
 @container cinematic-main (max-width: 15rem) {

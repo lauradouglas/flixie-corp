@@ -12,6 +12,7 @@ import { directorPeople, talent, talentCredits } from "./personDetails";
 import { userProfile, profilePosts, profileFriends } from './userProfiles';
 import { rankedFavourites, sameFavouriteMembership, type RankedFavourite } from './favouriteRanking';
 import { showSeasons, type SeasonProgressChange, type ShowSeason } from './showSeasons';
+import { maxCatchUpEpisodes } from './episodeCatchUp';
 import { planReceiptMatches, type PlanCreateInput } from './watchPlanCreation';
 import { pickGroupMembers, pickGroups, pickRequest, pickResults, type PickPreferences } from './pickForUs';
 import {
@@ -1019,15 +1020,25 @@ export class FlixieApi {
   }
   async changeSeasonProgress(uid: string, owner: string, showId: number, change: SeasonProgressChange) {
     this.assertIdentity(uid);
-    const {episodes, revision} = change;
+    const {episodes, revision, through} = change;
     const ids = new Set(episodes.map(e => e.id));
-    if (!episodes.length || episodes.length > 1000 || ids.size !== episodes.length)
+    if (!episodes.length || episodes.length > (through ? maxCatchUpEpisodes : 1000) || ids.size !== episodes.length)
       throw new ApiError('This selection cannot be saved together. Update individual episodes instead.');
-    const body = revision
-      ? {action:'undo', episodes, revision, restoreWatched:false}
-      : {action:'mark', episodes, watchedAt:null};
-    const path = `/users/${encodeURIComponent(owner)}/shows/${showId}/episodes/progress`;
-    const result = object(await this.request(path, {method:'PATCH', body}));
+    const path = `/users/${encodeURIComponent(owner)}/shows/${showId}`;
+    let result: JsonObject;
+    if (through) {
+      // The server verifies the entire inclusive range against the reviewed changes.
+      const episodeIds = [...ids];
+      const body = revision
+        ? {action: 'undo', episodeIds, revision}
+        : {action: 'mark', episodeIds, seasonNumber: through.season, episodeNumber: through.number, episodeId: through.id};
+      result = object(await this.request(`${path}/episode-catch-up`, {method: 'POST', body, timeout: 45000}));
+    } else {
+      const body = revision
+        ? {action:'undo', episodes, revision, restoreWatched:false}
+        : {action:'mark', episodes, watchedAt:null};
+      result = object(await this.request(`${path}/episodes/progress`, {method:'PATCH', body}));
+    }
     this.assertIdentity(uid);
     const updated = result.episodeIds;
     const stamp = text(result.revision);

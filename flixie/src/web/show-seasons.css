@@ -1,13 +1,14 @@
 .flixie-web .fx-show-seasons { margin-block: 32px; scroll-margin-top: 100px; }
 .flixie-web .fx-show-seasons > h2 { margin-bottom: 20px; }
 .flixie-web .fx-season-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 20px 32px; margin-bottom: 14px; }
-.flixie-web .fx-season-controls > label:first-child { display: grid; gap: 6px; min-width: min(100%,240px); }
+.flixie-web .fx-season-controls > label:first-child { display: grid; gap: 6px; min-width: min(100%,240px); max-width: 100%; }
+.flixie-web .fx-season-controls select { min-width: 0; }
 .flixie-web .fx-season-controls select { width: 100%; min-height: 48px; border: 1px solid var(--fx-line); border-radius: 8px; padding: 11px 13px; background: var(--fx-surface); color: var(--fx-ink); font-family: inherit; font-size: var(--fx-type-control); }
 .flixie-web .fx-season-controls .fx-check { display: flex; align-items: center; gap: 10px; min-height: 44px; line-height: 1.5; }
 .flixie-web .fx-episode-list { list-style: none; padding: 0; margin-top: 20px; }
 .flixie-web .fx-episode-list > li { display: grid; grid-template-columns: 160px minmax(0,1fr) auto; align-items: start; gap: 20px; padding-block: 22px; }
 .flixie-web .fx-episode-list > li + li { border-top: 1px solid var(--fx-line); }
-.flixie-web .fx-episode-list > li > button { inline-size: 12rem; min-inline-size: 0; max-inline-size: 100%; }
+.flixie-web .fx-episode-list > li > .fx-episode-actions { display: grid; inline-size: 12rem; min-inline-size: 0; max-inline-size: 100%; }
 .flixie-web .fx-season-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
 .flixie-web .fx-season-actions button { min-height: 44px; white-space: normal; }
 .flixie-web .fx-season-actions:not(:has(button, span:not(:empty))) { display: none; }
@@ -17,5 +18,70 @@
 .flixie-web .fx-episode-copy h3,.flixie-web .fx-episode-copy h4 { font-size: var(--fx-type-control); line-height: 1.5; overflow-wrap: anywhere; }
 .flixie-web .fx-episode-copy p { margin-top: 8px; max-width: 65ch; }
 .flixie-web .fx-episode-copy summary { color: var(--fx-purple); padding-block: 10px; min-height: 44px; cursor: pointer; font-size: var(--fx-type-control); }
-@container (max-width:760px) { .flixie-web .fx-episode-list > li { grid-template-columns: 110px minmax(0,1fr); gap: 12px; } .flixie-web .fx-episode-list > li > button { grid-column: 2; justify-self: start; } }
-@container (max-width:420px) { .flixie-web .fx-episode-list > li { grid-template-columns: minmax(0,1fr); } .flixie-web .fx-episode-still { max-width: 240px; } .flixie-web .fx-episode-list > li > button { grid-column: 1; } }
+@container (max-width:760px) { .flixie-web .fx-episode-list > li { grid-template-columns: 110px minmax(0,1fr); gap: 12px; } .flixie-web .fx-episode-list > li > .fx-episode-actions { grid-column: 2; justify-self: start; } }
+@container (max-width:420px) { .flixie-web .fx-episode-list > li { grid-template-columns: minmax(0,1fr); } .flixie-web .fx-episode-still { max-width: 240px; } .flixie-web .fx-episode-list > li > .fx-episode-actions { grid-column: 1; } }
+
+.flixie-web .fx-episode-actions .fx-text-button {
+  min-height: 44px;
+  justify-content: center;
+  justify-self: center;
+}
+.flixie-web .fx-button.fx-catch-up-open {
+  width: min(100%, 26rem);
+  margin-bottom: 14px;
+  padding: .75rem 1rem;
+  gap: .875rem;
+  background: var(--fx-surface);
+  text-align: left;
+  font-size: var(--fx-type-control);
+  font-weight: 700;
+}
+.flixie-web .fx-catch-up-open > span { flex: 1; overflow-wrap: anywhere; }
+.flixie-web .fx-catch-up-open .fx-small { display: block; font-weight: 500; }
+.flixie-web .fx-catch-up-open svg, .flixie-web .fx-catch-up-summary svg { color: var(--fx-purple); flex: none; }
+.flixie-web .fx-sheet.fx-catch-up {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  container: episode-picker / inline-size;
+}
+.flixie-web .fx-catch-up :is(select, .fx-episode-numbers button) { scroll-margin-top: 5rem; }
+.flixie-web .fx-sheet.fx-catch-up p { font-size: var(--fx-type-control); margin: .75rem 0; }
+.flixie-web .fx-catch-up fieldset { min-width: 0; margin: 1.25rem 0 0; border: 0; padding: 0; }
+.flixie-web .fx-catch-up legend { padding: 0; font-size: var(--fx-type-label); font-weight: 650; }
+.flixie-web .fx-episode-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(46px, 3rem, 14%)), 1fr));
+  gap: .375rem;
+  margin-top: .5rem;
+}
+.flixie-web .fx-catch-up .fx-episode-numbers .fx-button {
+  font-size: var(--fx-type-control);
+  min-height: 48px;
+  padding: .5rem .125rem;
+  border-radius: 10px;
+}
+.flixie-web .fx-episode-numbers [aria-pressed="true"] { text-decoration: underline; text-underline-offset: .2em; }
+.flixie-web .fx-catch-up-summary { margin-top: 1.25rem; scroll-margin-block: 5rem 1rem; }
+.flixie-web .fx-sheet.fx-catch-up .fx-catch-up-summary p { font-size: var(--fx-type-label); line-height: 1.5; }
+.flixie-web .fx-catch-up-summary strong { text-wrap: balance; }
+.flixie-web .fx-catch-up-summary :is(strong, span) {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  font-size: var(--fx-type-control);
+  margin-top: .5rem;
+}
+.flixie-web .fx-catch-up-summary svg { align-self: start; margin-top: .125rem; }
+.flixie-web .fx-catch-up-summary span svg { color: var(--fx-mint); }
+.flixie-web .fx-catch-up-summary .fx-button { width: 100%; }
+@media (max-height: 30rem), (max-width: 19rem) {
+  .flixie-web .fx-catch-up .fx-sheet-top { position: static; }
+  .flixie-web .fx-catch-up .fx-catch-up-summary { scroll-margin-top: .5rem; }
+}
+@container episode-picker (max-width: 14rem) {
+  .flixie-web .fx-catch-up .fx-sheet-top { position: static; }
+  .flixie-web .fx-catch-up-summary { scroll-margin-top: .5rem; }
+  .flixie-web .fx-catch-up-summary :is(strong, span) { font-size: var(--fx-type-label); gap: .25rem; }
+  .flixie-web .fx-sheet.fx-catch-up .fx-catch-up-summary p { margin-block: .375rem; }
+  .flixie-web .fx-catch-up-summary .fx-button { padding-inline: .5rem; }
+}
