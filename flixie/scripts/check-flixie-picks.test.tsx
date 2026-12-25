@@ -7,11 +7,29 @@ import {JSDOM} from 'jsdom';
 import PicksPage, {PicksHomeCarousel, PicksHomeSection, PickArticle, PickCard} from '../src/editorial/PicksPage';
 import PublicBrowseHeader from '../src/web/PublicBrowseHeader';
 import {flixiePicks,pickPath,pickPosterPath,pickCoverFilms} from '../src/editorial/flixiePicks';
+import {guideLinksFor} from '../src/editorial/guideLinks';
 import {pageFromPath} from '../src/site';
 import {safeNext} from '../src/web/routing';
 import {renderHead} from '../src/seo';
 
 const pick=flixiePicks[0];
+test('published guides link from their featured titles and related reading only while published', () => {
+  const january = {...pick, slug: 'january-2027-movie-release-dates-uk-us',
+    films: [{...pick.films[0], mediaId: 621304, mediaKind: 'movie' as const}]};
+  const avengers = {...pick, slug: 'what-to-watch-before-avengers-doomsday',
+    films: [{...pick.films[0], mediaId: 84958, mediaKind: 'show' as const}]};
+  const [dates, watchOrder] = guideLinksFor([january, avengers]);
+  assert.equal(dates.href, pickPath(january));
+  assert.ok(dates.from.includes('/movies/621304'));
+  assert.ok(dates.from.includes('/picks/december-2026-uk-cinema-picks'));
+  assert.ok(!dates.from.includes(dates.href));
+  assert.ok(watchOrder.from.includes('/movies/1003596'));
+  assert.ok(watchOrder.from.includes('/shows/84958'));
+  assert.ok(!watchOrder.from.includes('/movies/84958'));
+  assert.deepEqual(guideLinksFor([avengers]), [watchOrder]);
+  assert.deepEqual(guideLinksFor([]), []);
+});
+
 test('Home uses the Picks list summary for counts and cover posters without needing article content', () => {
   const summary = {...pick, intro:[], closing:'', closingTitle:'', mediaCount:12, hasShows:true,
     films:pickCoverFilms(pick).slice(0,4).map(film => ({...film, paragraphs:[], cue:''}))};

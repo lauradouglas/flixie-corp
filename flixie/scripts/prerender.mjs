@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { render, snapshotForPage, renderHead, flixiePicks, pages, isIndexable, site, picksForPage } from '../.ssr/entry-server.js';
 import { assertHostingBudget } from './lib/hosting-budget.mjs';
+import { embeddedData } from './lib/artwork-data.mjs';
 
 const template = await readFile('dist/index.html', 'utf8');
 const year = new Date().getFullYear();
@@ -22,13 +23,13 @@ for (const [key, page] of Object.entries(pages)) {
   const snapshot = snapshotForPage(key);
   let embedded = '';
   if (snapshot) {
-    const data = JSON.stringify(snapshot).replace(/</g, '\\u003c');
+    const data = embeddedData(snapshot);
     await writeFile('dist/snapshots/' + key + '.json', data);
     embedded = '<script type="application/json" id="flixie-snapshot">' + data + '</script>';
   }
   const picks = picksForPage(key);
   if (picks.length) {
-    const data = JSON.stringify(picks).replace(/</g, '\\u003c');
+    const data = embeddedData(picks);
     embedded += '<script type="application/json" id="flixie-picks">' + data + '</script>';
   }
   const html = template.replace('<!--page-head-->', () => renderHead(key) + embedded).replace('<div id="root"></div>', `<div id="root" data-prerendered="true" data-page="${key}" data-year="${year}">${await render(key, year)}</div>`);

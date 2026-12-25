@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {publishedIndex, publishedSnapshot, deployedIndex} from './sync-picks.mjs';
+import {embeddedData, escapeArtworkPaths} from './lib/artwork-data.mjs';
+
+test('TMDB keys round-trip without advertising site-root artwork or closing the data script', () => {
+  const posterPath = '/kohUtEueIVyDXC30MaOdi36aAwn.jpg';
+  const cdn = 'https://image.tmdb.org/t/p/w500' + posterPath;
+  const post = {films: [{posterPath, cdn}], title: '</script>', local: '/picks/posters/arrival.jpg'};
+  const data = embeddedData(post);
+  assert.ok(!data.includes('"' + posterPath) && !data.includes('</script>'));
+  assert.ok(data.includes(cdn) && data.includes(post.local));
+  assert.deepEqual(JSON.parse(data), post);
+  assert.equal(escapeArtworkPaths("posterPath:'" + posterPath + "'"),
+    "posterPath:'\\u002f" + posterPath.slice(1) + "'");
+});
 
 const updatedAt = '2026-11-30T22:06:15.748Z';
 const items = Array.from({length: 24}, (_,i) => ({slug: 'film-guide-' + i, updatedAt}));

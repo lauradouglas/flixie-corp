@@ -1,6 +1,7 @@
 import { initial } from '../catalogData';
 import { createContext } from "react";
 import { relatedTitles } from '../relatedTitles';
+import { GuideNavigation } from '../editorial/GuideNavigation';
 import { ChevronLeft } from 'lucide-react';
 import { catalogTitles, catalogPath, type CatalogTitle } from "../catalog";
 import { film } from "./models";
@@ -47,6 +48,7 @@ export function PublicTitleShell({ title }: { title: CatalogTitle }) {
         <DownloadPrompt />
         <section className="fx-related">
           <h2>Keep exploring</h2>
+          <GuideNavigation path={catalogPath(title)} />
           <div className="fx-film-shelf">
             {(initial.related ?? relatedTitles(title, catalogTitles))
               .map((t) => (

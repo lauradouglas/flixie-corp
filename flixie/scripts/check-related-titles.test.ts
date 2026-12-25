@@ -6,6 +6,16 @@ import { relatedTitles } from '../src/relatedTitles';
 import { catalogTitles } from '../src/catalog';
 import { PublicTitleShell } from '../src/web/PublicTitleShell';
 
+test('Dune pages link to Part Three while it is in the public catalogue', () => {
+  for (const id of [438631, 693134, 841]) {
+    const title = catalogTitles.find(t => t.kind === 'movie' && t.id === id)!;
+    const html = renderToStaticMarkup(createElement(PublicTitleShell, {title}));
+    assert.ok(html.includes('href="/movies/1170608"'));
+    const withoutPartThree = catalogTitles.filter(t => t.id !== 1170608);
+    assert.ok(!relatedTitles(title, withoutPartThree).some(t => t.id === 1170608));
+  }
+});
+
 test('published Nolan and space films link to Interstellar with four distinct relevant choices', () => {
   for (const id of [62, 686, 286217, 577922, 374720]) {
     const source = catalogTitles.find(t => t.kind === 'movie' && t.id === id)!;
