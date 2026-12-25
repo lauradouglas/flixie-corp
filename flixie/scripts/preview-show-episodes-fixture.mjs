@@ -14,13 +14,40 @@ import {Wordmark} from './src/web/components';
 import './src/theme.css';
 import './src/web/styles.css';
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-let data=[1,2].map(season=>({id:season,number:season,name:'Season '+season,episodes:Array.from({length:6},(_,index)=>({id:season*100+index+1,season,number:index+1,name:['The return','An unexpected visitor','The journey home','A new beginning','The discovery','One last chance'][index],overview:['The crew reunites after an unexpected journey.','An old friend arrives with a difficult decision.','The crew begins a journey with an unexpected destination.'][index%3],date:'2025-01-0'+(index+1),runtime:45+index,still:location.origin+'/__episode_fixture/still.jpg',watched:season===1&&index<2}))}));
+const long = new URLSearchParams(location.search).has('long');
+const names = ['The return','An unexpected visitor','The journey home','A new beginning','The discovery','One last chance'];
+const data = Array.from({length: long ? 23 : 2}, (_,i) => {
+  const season = i + 1;
+  return {id:season, number:season, name:'Season '+season, supportsCatchUp:true,
+    episodes:Array.from({length:long ? 22 : 6},(_,index)=>({
+      id:season*100+index+1,season,number:index+1,name:names[index%names.length],
+      overview:['The crew reunites after an unexpected journey.','An old friend arrives with a difficult decision.','The crew begins a journey with an unexpected destination.'][index%3],
+      date:'2025-01-'+String(index+1).padStart(2,'0'),runtime:45+index,
+      still:location.origin+'/__episode_fixture/still.jpg',watched:season===1&&index<2,
+    }))};
+});
 let reads=0,writes=0,failNext=false;
 window.episodeFixture={get reads(){return reads},get writes(){return writes},failNextSave(){failNext=true}};
 window.fetch=async()=>{throw Error('Network I/O is disabled in this fictional fixture.')};
-const api={seasons:async()=>{reads++;if(reads>1)await pause(1800);return structuredClone(data)},setEpisodeProgress:async(uid,owner,show,id,watched)=>{writes++;await pause(700);if(failNext){failNext=false;throw Error('This fictional save failed. Please try again.')}data=data.map(season=>({...season,episodes:season.episodes.map(episode=>episode.id===id?{...episode,watched}:episode)}));return {watched}}};
+async function save(ids, watched, undo) {
+  writes++;
+  await pause(700);
+  if(failNext){failNext=false;throw Error('This fictional save failed. Please try again.')}
+  const revision = new Date().toISOString(), episodeIds = [];
+  for (const episode of data.flatMap(s=>s.episodes)) {
+    if (!ids.includes(episode.id) || (undo && episode.revision !== undo)) continue;
+    Object.assign(episode, {watched, revision});
+    episodeIds.push(episode.id);
+  }
+  return {episodeIds,revision};
+}
+const api={
+  seasons:async()=>{reads++;if(reads>1)await pause(1800);return structuredClone(data)},
+  setEpisodeProgress:async(uid,owner,show,id,watched)=>save([id], watched),
+  changeSeasonProgress:async(uid,owner,show,change)=>save(change.episodes.map(e=>e.id), !change.revision, change.revision),
+};
 const session={user:{id:'fictional-alex',externalId:'fictional-alex-uid'},api};
-function Preview(){const [revision,setRevision]=useState(0);return <SessionContext.Provider value={session}><div className="flixie-web"><div className="fx-guest-layout"><main className="fx-main"><div className="fx-title-view"><Wordmark/><p className="fx-small fx-muted">Fictional local episode preview · delayed saves and refreshes</p></div><ShowSeasons id={76331} revision={revision} onChange={()=>setRevision(n=>n+1)} onSignIn={()=>{}}/></main></div></div></SessionContext.Provider>}
+function Preview(){const [revision,setRevision]=useState(0);return <SessionContext.Provider value={session}><div className="flixie-web"><div className="fx-guest-layout"><main className="fx-main"><div className="fx-title-view"><Wordmark/><p className="fx-small fx-muted">Fictional local episode preview · delayed saves and refreshes</p></div><div className="fx-cinematic-content"><div className="fx-cinematic-main"><ShowSeasons id={76331} revision={revision} previewCount={2} onChange={()=>setRevision(n=>n+1)} onSignIn={()=>{}}/></div></div></main></div></div></SessionContext.Provider>}
 createRoot(document.getElementById('root')).render(<Preview/>);
 `;
 await build({stdin:{contents:entry,resolveDir:process.cwd(),loader:'tsx'},bundle:true,external:['/web/*'],format:'esm',platform:'browser',outfile:resolve(directory,'fixture.js'),jsx:'automatic',define:{'import.meta.env':'{}'},plugins:[{name:'fictional-session',setup(plugin){plugin.onResolve({filter:/^(\.\/auth|\.\/src\/web\/auth)$/},()=>({path:'session',namespace:'fixture'}));plugin.onLoad({filter:/.*/,namespace:'fixture'},()=>({loader:'js',resolveDir:process.cwd(),contents:`import {createContext,useContext} from 'react';export const SessionContext=createContext(null);export const useSession=()=>useContext(SessionContext);`}));}}]});

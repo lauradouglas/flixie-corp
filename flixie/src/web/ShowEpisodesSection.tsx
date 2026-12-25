@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Undo2 } from 'lucide-react';
+import { ArrowRight, Check, CheckCheck, ChevronRight, Undo2 } from 'lucide-react';
 import { useSession } from './auth';
 import { ApiError } from './api';
 import { Empty, ErrorState, Loading } from './components';
+import EpisodeCatchUpSheet from './EpisodeCatchUpSheet';
 import { errorMessage, useLoad } from './hooks';
 import { imageUrl, viewDate, type JsonObject } from './models';
-import { episodeReleased, remainingEpisodes, showEpisodeSpoilers, type SeasonProgressChange, type EpisodeSpoilerChoice, type ShowEpisode, type ShowSeason } from './showSeasons';
+import { episodeReleased, remainingEpisodes, seasonWithProgress, showEpisodeSpoilers, type SeasonProgressChange, type EpisodeSpoilerChoice, type ShowEpisode, type ShowSeason } from './showSeasons';
 import './show-seasons.css';
 
 interface Props {
@@ -35,9 +36,11 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
   const [spoilerChoice, setSpoilerChoice] = useState<EpisodeSpoilerChoice>();
   const [busy, setBusy] = useState<number | 'season' | null>(null);
   const [receipt, setReceipt] = useState<SeasonProgressChange>();
+  const [picker, setPicker] = useState<{episodeId?: number}>();
   const [progressRefresh, setProgressRefresh] = useState(0);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const feedback = useRef<HTMLSpanElement>(null);
   const lock = useRef(false);
   const mounted = useRef(false);
   const cancelRead = useRef<() => void>(() => {});
@@ -50,11 +53,18 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
     return () => { mounted.current = false; };
   }, []);
 
+  // A row shortcut may be far down an expanded season. Bring the result
+  // and its Undo back into reach when the picker closes to save.
+  useEffect(() => {
+    if (busy === 'season') feedback.current?.focus();
+  }, [busy]);
+
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
     const cancel = () => { active = false; controller.abort(); };
     cancelRead.current = cancel;
+    setPicker(undefined);
     setLoading(true);
     setLoadError('');
     // Progress refreshes retain the existing rows, selection, focus and artwork.
@@ -69,19 +79,28 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
     return cancel;
   }, [api, id, user?.externalId, user?.id, revision, attempt, progressRefresh, initialIndex]);
 
-  function applyProgress(seasonNumber: number, episodeIds: number[], watched: boolean) {
+  function applyProgress(episodes: Pick<ShowEpisode, 'id' | 'season'>[], watched: boolean) {
     // A read started before the save must not overwrite its acknowledgement.
     cancelRead.current();
     setLoading(false);
     setLoadError('');
-    const changed = new Set(episodeIds);
-    setSeasons(previous => previous?.map(season => season.number !== seasonNumber ? season : ({
-      ...season,
-      watchedIds: season.watchedIds && [
-        ...season.watchedIds.filter(id => !changed.has(id)), ...(watched ? episodeIds : []),
-      ],
-      episodes: season.episodes.map(item => changed.has(item.id) ? {...item, watched} : item),
-    })));
+    const bySeason = new Map<number, Set<number>>();
+    for (const episode of episodes) {
+      const ids = bySeason.get(episode.season) ?? new Set<number>();
+      ids.add(episode.id);
+      bySeason.set(episode.season, ids);
+    }
+    setSeasons(previous => previous?.map(season => {
+      const changed = bySeason.get(season.number);
+      if (!changed) return season;
+      return {
+        ...season,
+        watchedIds: season.watchedIds && [
+          ...season.watchedIds.filter(id => !changed.has(id)), ...(watched ? changed : []),
+        ],
+        episodes: season.episodes.map(item => changed.has(item.id) ? {...item, watched} : item),
+      };
+    }));
     onChange();
   }
 
@@ -97,8 +116,13 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
         const result = await api.changeSeasonProgress(user.externalId, user.id, id, change);
         if (!mounted.current) return;
         const undo = !!change.revision;
-        applyProgress(change.episodes[0].season, result.episodeIds, !undo);
-        setReceipt(undo ? undefined : {episodes: change.episodes, revision:result.revision});
+        const confirmed = new Set(result.episodeIds);
+        applyProgress(change.episodes.filter(e => confirmed.has(e.id)), !undo);
+        if (change.through && !undo && change.through.season !== season?.number) {
+          setSelected(change.through.season);
+          setExpanded(false);
+        }
+        setReceipt(undo ? undefined : {...change, revision:result.revision});
         setProgressRefresh(n => n + 1);
         const count = result.episodeIds.length;
         const label = count === 1 ? '1 episode' : count + ' episodes';
@@ -109,7 +133,7 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
         const watched = !change.watched;
         await api.setEpisodeProgress(user.externalId, user.id, id, change.id, watched);
         if (!mounted.current) return;
-        applyProgress(change.season, [change.id], watched);
+        applyProgress([change], watched);
         setStatus(`Episode ${change.number} marked ${watched ? 'watched' : 'unwatched'}.`);
       }
     } catch (reason) {
@@ -130,12 +154,13 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
   const indexed = season?.episodeCount !== undefined;
   const detail = useLoad(`season:${id}:${season?.id}:${season?.number}:${season?.episodeCount}:${attempt}`,
     signal => indexed && season.episodeCount ? api.seasonEpisodes(id, season, signal) : Promise.resolve([]));
-  const watched = new Set(season?.watchedIds);
   const episodes = indexed
-    ? (detail.data ?? []).map(e => ({...e, watched: watched.has(e.id)}))
+    ? seasonWithProgress(season, detail.data ?? [])
     : season?.episodes ?? [];
   const remaining = season && user ? remainingEpisodes(episodes, season.number) : [];
-  const undo = receipt && receipt.episodes[0].season === season?.number ? receipt : null;
+  const undo = receipt && (receipt.through?.season ?? receipt.episodes[0].season) === season?.number ? receipt : null;
+  const canCatchUp = user && season?.supportsCatchUp && season.number > 0;
+  const batchDisabled = busy !== null || loading || !!loadError;
   const canExpand = Boolean(previewCount && episodes.length > previewCount);
   const visibleEpisodes = !canExpand || expanded ? episodes : episodes.slice(0, previewCount);
   return <section id="title-episodes" className="fx-show-seasons">
@@ -156,21 +181,34 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
               Show unwatched episode details
             </label>
           </div>
+          {canCatchUp && <button type="button" className="fx-button fx-catch-up-open" aria-haspopup="dialog"
+            disabled={batchDisabled} onClick={() => setPicker({})}>
+            <CheckCheck size={24} aria-hidden="true"/>
+            <span>Mark watched up to…{seasons.some(s => s.number > 1)
+              ? <span className="fx-muted fx-small">Includes earlier seasons</span> : null}</span>
+            <ChevronRight size={19} aria-hidden="true"/>
+          </button>}
+          {canCatchUp && picker && <EpisodeCatchUpSheet id={id} seasons={seasons} current={season}
+            details={detail.data} initialEpisode={picker.episodeId} onClose={() => setPicker(undefined)}
+            onConfirm={change => { setPicker(undefined); void save(change); }}/>}
           <p className="fx-small fx-muted">{user
             ? `${season.watchedIds?.length ?? episodes.filter(episode => episode.watched).length} of ${season.episodeCount ?? episodes.length} watched`
             : 'Sign in to track what you’ve watched.'}</p>
           {error && <p role="alert" className="fx-form-error">{error}</p>}
           <div className="fx-season-actions">
             {remaining.length > 0 && remaining.length <= 1000 &&
-              <button type="button" className="fx-button fx-soft" disabled={busy !== null || loading || !!loadError}
+              <button type="button" className="fx-button fx-soft" disabled={batchDisabled}
                 onClick={() => void save({episodes:remaining})}>
                 <Check size={16} aria-hidden="true"/>
                 Mark {remaining.length} released {remaining.length === 1 ? 'episode' : 'episodes'} watched
               </button>}
-            <span className="fx-small" role="status">{busy === 'season' ? 'Saving progress…' : status}</span>
-            {undo && <button type="button" className="fx-text-button" disabled={busy !== null || loading || !!loadError}
-              onClick={() => void save(undo)} aria-label="Undo marking released episodes watched">
-              <Undo2 size={16} aria-hidden="true"/> Undo
+            <span ref={feedback} tabIndex={-1} className="fx-small" role="status">{busy === 'season' ? 'Saving progress…' : status}</span>
+            {undo && <button type="button" className="fx-text-button" disabled={batchDisabled}
+              onClick={() => void save(undo)} aria-label={undo.through
+                ? `Undo up to S${undo.through.season} E${undo.through.number}, restore previous episode progress`
+                : 'Undo marking released episodes watched'}>
+              <Undo2 size={16} aria-hidden="true"/>
+              {undo.through ? `Undo up to S${undo.through.season} E${undo.through.number}` : 'Undo'}
             </button>}
           </div>
           {indexed && detail.loading ? <Loading layout="episodes" label="Loading episodes…"/>
@@ -196,15 +234,21 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
                       <h4>{episode.name}</h4><p>{episode.overview || 'No episode description is available.'}</p>
                     </details>}
                 </div>
-                <button type="button" className={`fx-button ${episode.watched ? 'fx-soft' : ''}`}
-                  aria-pressed={episode.watched}
-                  aria-label={`Mark season ${episode.season} episode ${episode.number} ${episode.watched ? 'unwatched' : 'watched'}`}
-                  disabled={busy !== null || episode.season < 1 || (!episode.watched && !released)}
-                  onClick={() => void save(episode)}>
-                  {episode.watched && <Check size={17} aria-hidden="true"/>}
-                  {busy === episode.id ? 'Saving…' : episode.season < 1 ? 'Special · details only'
-                    : episode.watched ? 'Watched' : released ? 'Mark watched' : 'Not aired yet'}
-                </button>
+                <div className="fx-episode-actions">
+                  <button type="button" className={`fx-button ${episode.watched ? 'fx-soft' : ''}`}
+                    aria-pressed={episode.watched}
+                    aria-label={`Mark season ${episode.season} episode ${episode.number} ${episode.watched ? 'unwatched' : 'watched'}`}
+                    disabled={busy !== null || episode.season < 1 || (!episode.watched && !released)}
+                    onClick={() => void save(episode)}>
+                    {episode.watched && <Check size={17} aria-hidden="true"/>}
+                    {busy === episode.id ? 'Saving…' : episode.season < 1 ? 'Special · details only'
+                      : episode.watched ? 'Watched' : released ? 'Mark watched' : 'Not aired yet'}
+                  </button>
+                  {canCatchUp && released && (episode.season > 1 || episode.number > 1) &&
+                    <button type="button" className="fx-text-button" aria-haspopup="dialog" disabled={batchDisabled}
+                      aria-label={`Mark watched up to here, season ${episode.season} episode ${episode.number}`}
+                      onClick={() => setPicker({episodeId: episode.id})}>Up to here</button>}
+                </div>
               </li>;
             })}</ol>}
           {canExpand && <button type="button" className="fx-text-button fx-all-episodes"

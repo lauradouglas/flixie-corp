@@ -8,7 +8,8 @@ import { JSDOM } from 'jsdom';
 import { act, createElement, useState } from 'react';
 import { account } from '../src/web/models';
 import { FlixieApi } from '../src/web/api';
-import type { ShowSeason } from '../src/web/showSeasons';
+import { showSeasons, type ShowSeason } from '../src/web/showSeasons';
+import { episodeCatalogue, previewThrough } from '../src/web/episodeCatchUp';
 
 const output = resolve(`.impeccable/review/show-episodes/test-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review/show-episodes'), { recursive: true });
@@ -36,8 +37,12 @@ const fixture: ShowSeason[] = [
   ] },
 ];
 async function setup(guest = false, previewCount?: number, initial: ShowSeason[] = fixture,
-  seasonEpisodes?: () => Promise<ShowSeason['episodes']>) {
+  seasonEpisodes?: (id: number, season: ShowSeason, signal: AbortSignal) => Promise<ShowSeason['episodes']>) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1/tv/76331' });
+  Object.assign(dom.window.HTMLDialogElement.prototype, {
+    showModal() { this.open = true; },
+    close() { this.open = false; },
+  });
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
   const { createRoot } = await import('react-dom/client');
   const root = createRoot(document.getElementById('root')!);
@@ -66,7 +71,7 @@ async function setup(guest = false, previewCount?: number, initial: ShowSeason[]
   return { dom, doc: dom.window.document, session, io, reads, writes, render, data: () => structuredClone(data), changes: () => changes, signIns: () => signIns,
     title: (value: number) => { id = value; },
     click: async (selector: string) => act(async () => { (document.querySelector(selector) as HTMLElement).click(); }),
-    season: async (value: number) => act(async () => { const select = document.querySelector('select')!; select.value = String(value); select.dispatchEvent(new dom.window.Event('change', { bubbles: true })); }),
+    season: async (value: number, selector = 'select') => act(async () => { const select = document.querySelector<HTMLSelectElement>(selector)!; select.value = String(value); select.dispatchEvent(new dom.window.Event('change', { bubbles: true })); }),
     close: async () => { await act(async () => root.unmount()); dom.window.close(); },
   };
 }
@@ -275,13 +280,13 @@ test('expanded episode previews survive save failures and guest gates without fa
 });
 
 const stamp = '2026-10-01T14:30:00.000Z';
-function attachBatch(t: Awaited<ReturnType<typeof setup>>, respond: (index:number) => Promise<Response>) {
+function attachBatch(t: Awaited<ReturnType<typeof setup>>, respond: (index:number) => Promise<Response>, catchUp = false) {
   const writes: unknown[] = [];
   const client = new FlixieApi('https://example.invalid', () => t.session.user && ({
     uid:t.session.user.externalId, token:async () => 'local',
   }), async (url,init) => {
-    assert.equal(String(url),'https://example.invalid/users/alex/shows/76331/episodes/progress');
-    assert.equal(init.method,'PATCH');
+    assert.equal(String(url),'https://example.invalid/users/alex/shows/76331/' + (catchUp ? 'episode-catch-up' : 'episodes/progress'));
+    assert.equal(init.method,catchUp ? 'POST' : 'PATCH');
     assert.equal(new Headers(init.headers).get('authorization'),'Bearer local');
     writes.push(JSON.parse(String(init.body)));
     return respond(writes.length);
@@ -394,4 +399,180 @@ test('indexed seasons use private progress with the complete public season and r
     assert.equal(details,detailReads);
     assert.match(t.doc.body.textContent!,/2 of 4 watched/);
   } finally {await t.close();}
+});
+
+const openPicker = '.fx-catch-up-open';
+const confirmRange = 'dialog .fx-catch-up-summary button';
+const episodeButton = (number: number) => `dialog button[aria-label="Episode ${number}"]`;
+
+function catchUpIndex(count = 2) {
+  return showSeasons({
+    id: 76331, episodeProgressCapabilities: {catchUp: true},
+    seasons: Array.from({length: count}, (_, i) => ({
+      id: 10 + i, seasonNumber: i + 1, episodesPending: true, catalogueEpisodeCount: 3, episodeCount: 3,
+      progress: i === 0 ? [{episodeId:101,watched:true}] : i === 1 ? [{episodeId:202,watched:true}] : [],
+    })),
+  }, 76331);
+}
+function publicEpisodes(season: number) {
+  return [1,2,3].map(number => ({
+    ...fixture[1].episodes[0], season, number, id:season*100+number,
+    watched:true, // The private index must win even if public data includes a stray flag.
+  }));
+}
+
+test('the picker reviews earlier seasons, saves one exact range and undoes only new watches still at that revision', async () => {
+  const index = catchUpIndex();
+  const requests: number[] = [];
+  const t = await setup(false, 1, index, async (_, s) => {
+    requests.push(s.number);
+    return publicEpisodes(s.number);
+  });
+  try {
+    const mark = deferred<Response>();
+    const writes = attachBatch(t, async n => n === 1 ? mark.promise : Response.json({episodeIds:[201, 103]}), true);
+    assert.deepEqual(requests, [1]);
+    await t.click('input');
+    await t.click(openPicker);
+    assert.equal(t.doc.querySelector<HTMLSelectElement>('dialog select')!.value, '1');
+    assert.ok(t.doc.querySelector<HTMLButtonElement>(confirmRange)!.disabled);
+    await t.click(episodeButton(1));
+    assert.match(t.doc.querySelector(confirmRange)!.textContent!, /Already watched/);
+    await t.season(2, 'dialog select');
+    assert.deepEqual(requests, [1,2]);
+    assert.ok(t.doc.querySelector<HTMLButtonElement>(confirmRange)!.disabled);
+    await t.click(episodeButton(2));
+    const copy = t.doc.querySelector('dialog')!.textContent!;
+    assert.match(copy, /Season 1 and episodes 1–2 of season 2/);
+    assert.match(copy, /Up next · S2 E3/);
+    assert.match(copy, /2 episodes are already marked/);
+    assert.match(copy, /New watches will be undated/);
+    assert.match(copy, /Mark 3 episodes watched/);
+    assert.doesNotMatch(copy, /Pilot|crew returns/);
+    assert.equal(writes.length, 0);
+    const button = t.doc.querySelector<HTMLButtonElement>(confirmRange)!;
+    await act(async () => {button.click(); button.click();});
+    assert.deepEqual(writes, [{action:'mark', seasonNumber:2, episodeNumber:2, episodeId:202, episodeIds:[102,103,201]}]);
+    assert.equal(t.doc.querySelector('dialog'), null);
+    assert.ok(t.doc.querySelector<HTMLButtonElement>(openPicker)!.disabled);
+    const refresh = deferred<ShowSeason[]>();
+    t.io.read = () => refresh.promise;
+    await act(async () => mark.resolve(Response.json({episodeIds:[201,102,103], revision:stamp})));
+    assert.equal(t.changes(), 1);
+    assert.equal(t.doc.querySelector('select')!.value, '2');
+    assert.match(t.doc.body.textContent!, /2 of 3 watched/);
+    assert.equal(t.doc.querySelector('input')!.checked, false);
+    index[0].watchedIds = [101,102,103];
+    index[1].watchedIds = [201,202];
+    await act(async () => refresh.resolve(structuredClone(index)));
+    index[0].watchedIds = [101,102]; // A later edit to 102 must survive Undo.
+    index[1].watchedIds = [202];
+    t.io.read = async () => structuredClone(index);
+    await t.click('button[aria-label^="Undo"]');
+    assert.deepEqual(writes[1], {action:'undo', revision:stamp, episodeIds:[102,103,201]});
+    assert.match(t.doc.body.textContent!, /Restored 2 episodes. Later edits were kept/);
+    assert.match(t.doc.body.textContent!, /1 of 3 watched/);
+    await t.season(1);
+    assert.match(t.doc.body.textContent!, /2 of 3 watched/);
+    assert.equal(t.changes(), 2);
+    assert.equal(t.writes.length, 0);
+  } finally { await t.close(); }
+});
+
+test('the episode shortcut preselects even a watched episode and cancel leaves the one-tap action unchanged', async () => {
+  const data = structuredClone(fixture);
+  data[1].episodes.splice(2);
+  data[2].episodes[0].watched = true;
+  data.forEach(s => s.supportsCatchUp = true);
+  const t = await setup(false, 2, data);
+  try {
+    await t.season(0);
+    assert.equal(t.doc.querySelector(openPicker), null);
+    await t.season(2);
+    await t.click('li button[aria-haspopup="dialog"]');
+    assert.equal(t.doc.querySelector<HTMLSelectElement>('dialog select')!.value, '2');
+    assert.equal(t.doc.querySelectorAll('dialog option').length, 2);
+    assert.equal(t.doc.querySelector(episodeButton(1))!.getAttribute('aria-pressed'), 'true');
+    assert.match(t.doc.querySelector(confirmRange)!.textContent!, /Mark 1 episode watched/);
+    await t.click('dialog button[aria-label="Close"]');
+    assert.equal(t.changes(), 0);
+    await t.click('li:nth-child(2) button');
+    assert.equal(t.writes.length, 1);
+    assert.equal(t.writes[0].episode, 202);
+    assert.equal(t.doc.querySelector('dialog'), null);
+  } finally { await t.close(); }
+  const guest = await setup(true, 1, data);
+  try { assert.equal(guest.doc.querySelector('[aria-haspopup="dialog"]'), null); }
+  finally { await guest.close(); }
+  const legacy = await setup();
+  try { assert.equal(legacy.doc.querySelector('[aria-haspopup="dialog"]'), null); }
+  finally { await legacy.close(); }
+});
+
+test('a long show checks only requested seasons, retries just the missing one and drops the picker on account change', async () => {
+  const requests: number[] = [];
+  let fail = true;
+  const t = await setup(false, 1, catchUpIndex(23), async (_, s) => {
+    requests.push(s.number);
+    if (s.number === 22 && fail) throw Error('Season offline');
+    return publicEpisodes(s.number);
+  });
+  try {
+    await t.click(openPicker);
+    assert.equal(t.doc.querySelectorAll('dialog option').length, 23);
+    await t.season(22, 'dialog select');
+    assert.equal(t.doc.querySelector(confirmRange), null);
+    assert.ok(t.doc.querySelector('dialog [role="alert"]'));
+    assert.equal(requests.length, 22);
+    fail = false;
+    await t.click('dialog .fx-error button');
+    assert.equal(requests.length, 23);
+    assert.equal(requests.at(-1), 22);
+    assert.ok(!requests.includes(23));
+    await t.click(episodeButton(1));
+    assert.match(t.doc.querySelector('dialog')!.textContent!, /Seasons 1–21 and episode 1 of season 22/);
+    assert.match(t.doc.querySelector(confirmRange)!.textContent!, /Mark 62 episodes watched/);
+    t.session.user = account({id:'other',externalId:'other-uid'},'other-uid');
+    await t.render();
+    assert.equal(t.doc.querySelector('dialog'), null);
+    assert.equal(t.changes(), 0);
+  } finally { await t.close(); }
+});
+
+test('cross-season conflicts and mismatched receipts refresh once without replaying the write', async () => {
+  for (const response of [Response.json({message:'Selection changed'},{status:409}),
+    Response.json({episodeIds:[101],revision:stamp}), Response.json({episodeIds:[102],revision:'bad'})]) {
+    const t = await setup(false, 1, catchUpIndex(), async (_, s) => publicEpisodes(s.number));
+    try {
+      const writes = attachBatch(t, async () => response, true);
+      await t.click(openPicker);
+      await t.click(episodeButton(2));
+      await t.click(confirmRange);
+      assert.equal(writes.length, 1);
+      assert.equal(t.reads.length, 2);
+      assert.equal(t.changes(), 0);
+      assert.ok(t.doc.querySelector('[role="alert"]'));
+      assert.equal(t.doc.querySelector('button[aria-label^="Undo"]'), null);
+      assert.match(t.doc.body.textContent!, /1 of 3 watched/);
+    } finally { await t.close(); }
+  }
+});
+
+test('only a confirmed full season can skip broadcast numbers, and missing dates, seasons or future releases stop catch-up', () => {
+  const first = {...fixture[1], episodes:publicEpisodes(1)};
+  first.episodes[2].number = 4;
+  const later = {...fixture[2],episodes:publicEpisodes(2)};
+  const ids = (seasons: ShowSeason[]) => episodeCatalogue(seasons, new Map()).ordered.map(e => e.id);
+  assert.deepEqual(ids([first,later]), [101,102]);
+  const verified = {...first, catalogueEpisodeCount:3};
+  assert.deepEqual(ids([fixture[0],verified,later]), [101,102,103,201,202,203]);
+  assert.deepEqual(ids([{...verified, catalogueEpisodeCount:4},later]), []);
+  assert.deepEqual(ids([later]), []);
+  for (const date of ['', '2025-02-30', '2099-01-01']) {
+    const episodes = publicEpisodes(1);
+    episodes[1].date = date;
+    assert.deepEqual(ids([{...first,episodes},later]), [101]);
+  }
+  later.episodes[0].id = 102;
+  assert.equal(previewThrough(episodeCatalogue([verified,later], new Map()), 202), undefined);
 });
