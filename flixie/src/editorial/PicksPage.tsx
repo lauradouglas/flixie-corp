@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { SessionContext } from '../web/auth';
 import { posterGrid } from './posterGrid';
+import { GuideNavigation } from './GuideNavigation';
 import { usePublishedPicks } from './publishedPicks';
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Star } from 'lucide-react';
 import { Poster as PosterFallback } from '../web/components';
@@ -308,6 +309,7 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
         <section className="fx-pick-close">
           <h2>{pick.closingTitle}</h2>
           <p>{pick.closing}</p>
+          <GuideNavigation path={pickPath(pick)} />
           <a href={picksPath} className="fx-picks-film-link">
             All Flixie Picks
             <ArrowRight size={17} aria-hidden="true" />

@@ -2,6 +2,7 @@ import { usePublicPageMetadata } from './publicPageMetadata';
 import {PicksHomeSection} from '../editorial/PicksPage';
 import { titleMetadata } from '../titleMetadata';
 import { relatedTitles } from '../relatedTitles';
+import { GuideNavigation } from '../editorial/GuideNavigation';
 import { InitialTitle } from "./PublicTitleShell";
 import { CastSection, FriendsSection, PhotosSection } from "./TitleSections";
 import { ProviderOverview } from "./ProviderOverview";
@@ -748,6 +749,7 @@ export function TitlePage({
             <ArrowRight size={16} />
           </a>
         </div>
+        <GuideNavigation path={path} />
         <div className="fx-film-shelf">
           {(related ?? saved?.related ?? (snapshot && snapshot === initial ? initialSnapshot.related : undefined) ?? [])
             .map((title) => (

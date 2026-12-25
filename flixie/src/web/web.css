@@ -264,6 +264,18 @@
   text-align: left;
   min-height: 28px;
 }
+.flixie-web .fx-guide-navigation {
+  display: grid;
+  justify-items: start;
+  margin-top: 12px;
+}
+.flixie-web .fx-guide-navigation .fx-text-button {
+  min-height: 44px;
+  line-height: 1.5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.flixie-web .fx-guide-navigation svg { flex-shrink: 0; }
 .flixie-web .fx-list-more {
   display: flex;
   flex-wrap: wrap;

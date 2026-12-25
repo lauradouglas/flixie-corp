@@ -27,11 +27,19 @@ const documents = new Map();
 const entry = (await readFile('dist/index.html', 'utf8')).match(/<script[^>]+src="(\/assets\/index-[^"]+\.js)"/)?.[1];
 assert.ok(entry, 'Missing shared browser entry');
 const sharedCode = await readFile('dist' + entry, 'utf8');
+const rootArtwork = /["']\/[A-Za-z0-9_-]{20,}\.(?:jpe?g|png|webp)["']/i;
+for (const asset of await readdir('dist/assets')) {
+  if (asset.endsWith('.js')) {
+    const code = await readFile('dist/assets/' + asset, 'utf8');
+    assert.ok(!rootArtwork.test(code), asset + ': bare artwork path in browser bundle');
+  }
+}
 for (const [key, page] of Object.entries(pages)) {
   const directory = key.startsWith('pick-') || key.startsWith('title-');
   const file = key === 'home' ? 'index.html' : page.path.slice(1) + (directory ? '/index.html' : '.html');
   const html = await readFile(`dist/${file}`, 'utf8');
   documents.set(page.path, html);
+  assert.ok(!rootArtwork.test(html), key + ': bare artwork path in HTML');
   const picks = JSON.parse(html.match(/<script type="application\/json" id="flixie-picks">(.*?)<\/script>/s)?.[1] ?? '[]');
   if (key.startsWith('pick-')) {
     assert.deepEqual(picks, flixiePicks.filter(pick => 'pick-' + pick.slug === key), key + ': full article for hydration');
@@ -47,7 +55,9 @@ for (const [key, page] of Object.entries(pages)) {
   if (key.startsWith('person-') || key.startsWith('title-')) {
     assert.ok(embedded, key + ': missing initial detail');
     const snapshot = JSON.parse(embedded[1]);
-    assert.deepEqual(snapshot, JSON.parse(await readFile('dist/snapshots/' + key + '.json','utf8')));
+    const fileData = await readFile('dist/snapshots/' + key + '.json','utf8');
+    assert.ok(!rootArtwork.test(fileData), key + ': bare artwork path in saved snapshot');
+    assert.deepEqual(snapshot, JSON.parse(fileData));
     if (key.startsWith('person-')) {
       assert.deepEqual(Object.keys(snapshot), ['person']);
       assert.equal('person-' + snapshot.person.person.id, key);
@@ -143,6 +153,23 @@ for (const pick of flixiePicks) {
   assert.equal(article.datePublished, pick.publishedAt);
   assert.ok(documents.get('/picks').includes('href="' + path + '"'), 'Hub must link to ' + path);
   assert.ok(sitemap.includes('<loc>' + site.origin + path + '</loc><lastmod>' + new Date(pick.updatedAt ?? pick.publishedAt).toISOString() + '</lastmod>'));
+}
+// These links must exist before hydration, and disappear if a guide is withdrawn.
+const decemberGuide = '/picks/december-2026-uk-cinema-picks';
+for (const [destination, sources] of [
+  ['/picks/january-2027-movie-release-dates-uk-us', [
+    decemberGuide, '/picks/2027-movie-release-dates-uk-us', '/picks/films-to-start-the-new-year-right',
+  ]],
+  ['/picks/what-to-watch-before-avengers-doomsday', [decemberGuide, '/movies/1003596']],
+]) {
+  const guide = flixiePicks.find(post => '/picks/' + post.slug === destination);
+  for (const film of guide?.films ?? []) {
+    sources.push((film.mediaKind === 'show' ? '/shows/' : '/movies/') + (film.mediaId ?? film.movieId ?? film.showId));
+  }
+  for (const path of sources) {
+    const html = documents.get(path);
+    if (html) assert.equal(html.includes('href="' + destination + '"'), Boolean(guide), path + ' → ' + destination);
+  }
 }
 // Every indexed title is reachable from real server-rendered browse links.
 const catalogHtml=documents.get('/films');
