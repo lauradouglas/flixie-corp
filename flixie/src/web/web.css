@@ -495,10 +495,11 @@
 }
 .flixie-web .fx-show-row {
   display: grid;
-  grid-template-columns: 62px minmax(0, 1fr);
+  grid-template-columns: min(25%, 5rem) minmax(0, 1fr);
   gap: 12px;
   margin-top: 14px;
   align-items: start;
+  overflow-wrap: anywhere;
 }
 .flixie-web .fx-show-row h3 {
   font-size: var(--fx-type-control, 1rem);
@@ -508,6 +509,15 @@
   font-size: var(--fx-type-label, .875rem);
   color: var(--fx-muted);
 }
+.flixie-web .fx-show-row .fx-show-position {
+  color: var(--fx-ink);
+  font-weight: 650;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.flixie-web .fx-show-position span { display: inline-block; }
+.flixie-web .fx-show-row .fx-text-button { min-height: 44px; }
+.flixie-web .fx-show-row .fx-text-button svg { flex: none; }
 .flixie-web .fx-progress {
   height: 4px;
   background: var(--fx-lift);

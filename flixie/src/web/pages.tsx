@@ -19,6 +19,7 @@ import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './
 import './community-rating.css';
 import { DeferredTitleSection, useTitleSection } from './DeferredTitleSection';
 import ShowSeasons from './ShowEpisodesSection';
+import { EpisodePosition } from './CurrentEpisode';
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -159,8 +160,8 @@ export function ContinueCard({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [marked, setMarked] = useState<number>();
-  const now = new Date();
-  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  // Use the same UTC release day as the show page and the Home summary.
+  const today = new Date().toISOString().slice(0, 10);
   const next = show.next && show.next.airDate <= today && show.next.id !== marked ? show.next : null;
   async function mark() {
     if (!next || busy) return;
@@ -188,20 +189,22 @@ export function ContinueCard({
           <h3>
             <Link to={titlePath(show.showId, "show")}>{show.title}</Link>
           </h3>
-          <p>
-            {next
-              ? `Next: S${next.seasonNumber} · E${next.episodeNumber}`
-              : `${show.watched} of ${show.total} episodes watched`}
-          </p>
+          <div aria-live="polite" aria-atomic="true">
+            {next && <p className="fx-show-position">
+              <EpisodePosition season={next.seasonNumber} episode={next.episodeNumber}/>
+            </p>}
+            <p>{show.watched} of {show.total} episodes watched</p>
+          </div>
           <progress
             value={show.watched}
             max={show.total || 1}
             aria-label={`${show.title} progress`}
           />
           {next && (
-            <button className="fx-text-button" disabled={busy} onClick={mark}>
-              <Check size={14} />
+            <button type="button" className="fx-text-button" disabled={busy} onClick={mark}>
+              <Check size={16} aria-hidden="true"/>
               {busy ? "Saving…" : "Mark watched"}
+              <span className="fx-visually-hidden"> (Next: S{next.seasonNumber} · E{next.episodeNumber})</span>
             </button>
           )}
         </div>

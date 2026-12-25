@@ -51,12 +51,32 @@ const stackedDiary=[1,2,3,4,9].flatMap((count,index)=>Array.from({length:count},
 const plans=movies.slice(0,4).map((movie,index)=>plan({id:'fictional-plan-'+index,status:index===3?'cancelled':'active',confirmed:index===0,selectedMovieId:movie.id,films:[movie.raw],people:[{user:me,response:'joined'},...people.map((user,i)=>({user,response:i?'pending':'joined'}))],schedule:{at:dates(index===2?-5:index+1),dateOnly:false},where:{kind:'cinema',venue:long?'The Independent Picturehouse with a long venue name and a separate dinner booking':'Fictional Picturehouse'}}));
 const profile=id=>userProfile({...me,...(id==='me'?{}:people[0]),relationship:id==='me'?'self':'friend',detailsVisible:true,activityVisible:true,sharing:true,createdAt:'2025-01-01',bio:'Film nights, thoughtful reviews and finding the next good watch with friends. This account exists only in the local responsive fixture.',stats:{films:124,shows:18,watchlist:titles.length,ratings:117,reviews:12},favouriteMovies:movies.slice(0,6).map(f=>f.raw),favouriteShows:shows.map(f=>f.raw),favouritePeople:catalogPeople.map(({person:p})=>({id:p.id,name:p.name,department:p.department,profileImgUrl:p.portrait})),genres:[{name:'Science Fiction'},{name:'Drama'},{name:'Mystery'}]});
 const activities=movies.slice(0,6).map((f,index)=>({id:'fictional-activity-'+index,kind:'watched_movie',person:people[index%people.length],film:f,rating:8,createdAt:dates(-index)}));
-const season=id=>[1,2].map(number=>({id:number,number,name:'Season '+number,episodes:Array.from({length:4},(_,i)=>({id:number*100+i+1,season:number,number:i+1,name:i?'A very unexpected visitor':'Pilot',overview:'An old friend returns with news that will change everything for the team.',still:'',date:'2025-01-01',runtime:52,watched:i===0}))}));
+// Home and the first show share fictional progress for this page visit.
+const finale=params.has('finale');
+const watched=new Set(Array.from({length:finale?9:3},(_,index)=>101+index));
+const season=id=>{
+ const tracked=id===shows[0]?.id;
+ const length=tracked?(finale?10:12):4;
+ return (tracked?[1]:[1,2]).map(number=>({
+   id:number,number,name:'Season '+number,
+   episodes:Array.from({length},(_,i)=>({
+     id:number*100+i+1,season:number,number:i+1,name:i?'A very unexpected visitor':'Pilot',
+     overview:'An old friend returns with news that will change everything for the team.',
+     still:'',date:'2025-01-01',runtime:52,watched:tracked?watched.has(101+i):i===0,
+   })),
+ }));
+};
+const setEpisodeProgress=(uid,owner,id,episode,value)=>{
+ if(guest||uid!==me.externalId||owner!==me.id||id!==shows[0].id||!season(id)[0].episodes.some(e=>e.id===episode))
+   throw Error('Unknown fictional episode');
+ if(value)watched.add(episode);else watched.delete(episode);
+ window.responsiveFixture.mutations++;
+ return {watched:value};
+};
 const providers=[{id:8,providerName:'Netflix',logoPath:'/t2yyOv40HZeVlLjYsCsPHnWLk4W.jpg'},{id:9,providerName:'Amazon Prime Video',logoPath:'/emthp39XA2YScoYL1p0sdbAH2WA.jpg'}];
 const paidProviders=[{id:2,providerName:'Apple TV Store',logoPath:'/qdEGArH3lKfFnAtYXMkSYk5wxuG.png'},{id:10,providerName:'Amazon Video',logoPath:'/jn6TLbtaTZntTRX9UYucHJvpQx1.png'}];
 const notices=people.map((sender,index)=>({id:'private-invite:fictional-inbox-'+index,userId:me.id,type:index?'MOVIE_WATCH_REQUEST':'FRIEND_REQUEST',data:index?{simplePlanId:'fictional-plan-0'}:{},title:index?'Your next film night is ready':'Friend request',message:'A fictional update with a longer message to check wrapping, actions and complete user borders.',read:index===1,notificationReceived:dates(-1),senderUser:sender}));
 let favouritePeople=[];
-let watchedEpisodes=3;
 const diaryRows=()=>empty?[]:params.has('stacked')?stackedDiary:largeLibrary?movies.map((movie,index)=>({
   ...diary[index%diary.length], id:'fictional-large-'+index, movie, watchedAt:index<44?dates(-Math.floor(index/3)):null,
   review:index===0?diary[0].review:null,
@@ -94,9 +114,13 @@ const apiData={
    const collection=empty?[]:filters.kind==='show'?shows:movies;
    return {items:collection.map(film=>({film,date:null,rating:null,watchCount:null,reviewed:false})),nextCursor:null,total:collection.length,paged:false};
  },
- continued:()=>watchedEpisodes>=12?[]:shows.slice(0,1).map(f=>({showId:f.id,title:f.title,posterPath:f.posterPath,watched:watchedEpisodes,total:12,
-   next:{id:101+watchedEpisodes,seasonNumber:1,episodeNumber:watchedEpisodes+1,airDate:'2025-01-01'}})),
- markEpisode:(owner,id,episode)=>{if(owner!==me.id||id!==shows[0].id||episode!==101+watchedEpisodes)throw Error('Unknown fictional episode');watchedEpisodes++;window.responsiveFixture.mutations++;},
+ continued:()=>{
+   const show=shows[0],episodes=season(show.id)[0].episodes,next=episodes.find(e=>!e.watched);
+   return next&&watched.size?[{showId:show.id,title:show.title,posterPath:show.posterPath,watched:watched.size,total:episodes.length,
+     next:{id:next.id,seasonNumber:next.season,episodeNumber:next.number,airDate:next.date}}]:[];
+ },
+ setEpisodeProgress,
+ markEpisode:(owner,id,episode)=>setEpisodeProgress(me.externalId,owner,id,episode,true),
  friends:(_,limit=20)=>activities.slice(0,limit),plans:()=>empty||params.has('noPlan')?[]:plans,watchPlan:(_,id)=>plans.find(p=>p.id===id),
  profileFriends:()=>people,friendRequests:()=>[{id:'fictional-request',from:people[1],to:me,status:'PENDING',createdAt:dates(-1)}],searchPeople:()=>people,
  pickerGroups:()=>[{id:'fictional-film-club',name:'The Friday Night Film Club',members:[me,...people]}],
