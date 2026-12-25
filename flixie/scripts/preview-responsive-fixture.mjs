@@ -51,6 +51,13 @@ const stackedDiary=[1,2,3,4,9].flatMap((count,index)=>Array.from({length:count},
 const plans=movies.slice(0,4).map((movie,index)=>plan({id:'fictional-plan-'+index,status:index===3?'cancelled':'active',confirmed:index===0,selectedMovieId:movie.id,films:[movie.raw],people:[{user:me,response:'joined'},...people.map((user,i)=>({user,response:i?'pending':'joined'}))],schedule:{at:dates(index===2?-5:index+1),dateOnly:false},where:{kind:'cinema',venue:long?'The Independent Picturehouse with a long venue name and a separate dinner booking':'Fictional Picturehouse'}}));
 const profile=id=>userProfile({...me,...(id==='me'?{}:people[0]),relationship:id==='me'?'self':'friend',detailsVisible:true,activityVisible:true,sharing:true,createdAt:'2025-01-01',bio:'Film nights, thoughtful reviews and finding the next good watch with friends. This account exists only in the local responsive fixture.',stats:{films:124,shows:18,watchlist:titles.length,ratings:117,reviews:12},favouriteMovies:movies.slice(0,6).map(f=>f.raw),favouriteShows:shows.map(f=>f.raw),favouritePeople:catalogPeople.map(({person:p})=>({id:p.id,name:p.name,department:p.department,profileImgUrl:p.portrait})),genres:[{name:'Science Fiction'},{name:'Drama'},{name:'Mystery'}]});
 const activities=movies.slice(0,6).map((f,index)=>({id:'fictional-activity-'+index,kind:'watched_movie',person:people[index%people.length],film:f,rating:8,createdAt:dates(-index)}));
+const shared={...activities[0],kind:'movie-rating',id:'fictional-shared'};
+const community=[shared,{...activities[1],kind:'show-review',film:shows[0],review:{body:'The newsroom finally hears the truth.',spoiler:true}}];
+const votes=new Map();
+let shareOpinions=false;
+const summary=id=>({mine:votes.get(id)??null,counts:{'❤️':2,...(votes.has(id)?{[votes.get(id)]:votes.get(id)==='❤️'?3:1}:{})}});
+activities.unshift({...shared,kind:'show_progress',film:shows[0],rating:null,id:'fictional-catch-up',progress:{season:2,episode:4}},
+  {...shared,kind:'show_progress',film:shows[0],person:people[1],rating:null,id:'fictional-start',progress:{season:1,episode:1}},shared);
 // Home and the first show share fictional progress for this page visit.
 const finale=params.has('finale');
 const watched=new Set(Array.from({length:finale?9:3},(_,index)=>101+index));
@@ -121,6 +128,14 @@ const apiData={
  },
  setEpisodeProgress,
  markEpisode:(owner,id,episode)=>setEpisodeProgress(me.externalId,owner,id,episode,true),
+ communitySharing:()=>shareOpinions,setCommunitySharing:value=>{if(guest)throw Error('Unknown fictional member');shareOpinions=value;return value;},
+ aroundFlixie:()=>empty?[]:community,
+ activityReactions:targets=>new Map(targets.map(t=>[JSON.stringify([t.ownerId,t.activityType,t.activityId,t.community]),summary(t.activityId)])),
+ reactToActivity:(t,emoji)=>{
+   if(guest||!(t.community?community:activities).some(i=>i.person.id===t.ownerId&&i.id===t.activityId))throw Error('Unknown fictional post');
+   if(emoji)votes.set(t.activityId,emoji);else votes.delete(t.activityId);
+   return summary(t.activityId);
+ },
  friends:(_,limit=20)=>activities.slice(0,limit),plans:()=>empty||params.has('noPlan')?[]:plans,watchPlan:(_,id)=>plans.find(p=>p.id===id),
  profileFriends:()=>people,friendRequests:()=>[{id:'fictional-request',from:people[1],to:me,status:'PENDING',createdAt:dates(-1)}],searchPeople:()=>people,
  pickerGroups:()=>[{id:'fictional-film-club',name:'The Friday Night Film Club',members:[me,...people]}],
@@ -136,7 +151,7 @@ const apiData={
  favouritePeople:()=>{if(params.has('favouriteError'))throw Error('Your favourite people could not be loaded. Please try again.');return favouritePeople;},setPersonFavourite:(_,__,id,enabled)=>{favouritePeople=enabled?[...favouritePeople,{id}]:favouritePeople.filter(p=>p.id!==id);window.responsiveFixture.mutations++;return favouritePeople;},avatars:()=>Array.from({length:9},(_,i)=>({id:i+1,displayName:'Fictional avatar '+(i+1)})),
  title:(id,kind)=>title(id,kind),titleReviewCount:()=>people.length,titleReviews:()=>people.map((person,index)=>({id:'fictional-public-review-'+index,person,title:'An excellent film to discuss',body:'A fictional public review with enough detail to check the layout at narrow widths and larger text.',containsSpoilers:index===1,rating:8,createdAt:dates(-1)})),
  credits:()=>({cast:catalogPeople.map(({person:p},i)=>({id:p.id,name:p.name,portrait:p.portrait,character:'Example character',order:i})),directors:catalogPeople.slice(0,1).map(p=>({id:p.person.id,name:p.person.name}))}),
- titleFriends:()=>empty?{friends:[],average:null,watchedCount:0,recommendedCount:0,ratedCount:0}:params.has('noRatings')?{friends:people.map(person=>({person,rating:null,watched:true,recommends:false})),average:null,watchedCount:2,recommendedCount:0,ratedCount:0}:{friends:people.map((person,index)=>({person,rating:index?null:9,watched:!!index,recommends:!index})),average:9,watchedCount:1,recommendedCount:1,ratedCount:1},
+ titleFriends:(_,kind)=>kind==='show'&&!empty?{friends:activities.slice(0,2).map(({person,progress})=>({person,progress,rating:null,watched:false,recommends:false})),average:null,watchedCount:0,recommendedCount:0,ratedCount:0}:empty?{friends:[],average:null,watchedCount:0,recommendedCount:0,ratedCount:0}:params.has('noRatings')?{friends:people.map(person=>({person,rating:null,watched:true,recommends:false})),average:null,watchedCount:2,recommendedCount:0,ratedCount:0}:{friends:people.map((person,index)=>({person,rating:index?null:9,watched:!!index,recommends:!index})),average:9,watchedCount:1,recommendedCount:1,ratedCount:1},
  images:()=>movies.slice(0,4).map(f=>({id:String(f.id),path:f.posterPath,kind:'poster',width:1000,height:1500})),
  options:(film,country)=>{if(params.has('optionError'))throw Error('Viewing options could not be loaded. Please try again.');const link=provider=>({...provider,watchUrl:'https://www.themoviedb.org/'+(film.kind==='show'?'tv':'movie')+'/'+film.id+'/watch?locale='+country});return empty?{stream:[],rent:[],buy:[]}:{stream:providers.map(link),rent:paidProviders.map(link),buy:paidProviders.map(link)};},cinemaStatus:()=>null,movieRating:()=>8,showRating:()=>({rating:8,recommendation:'recommend'}),
  seasons:id=>season(id),person:id=>catalogPeople.find(p=>p.person.id===id)?.person??catalogPeople[0].person,personCredits:id=>catalogPeople.find(p=>p.person.id===id)?.credits??catalogPeople[0].credits,

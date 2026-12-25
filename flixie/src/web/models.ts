@@ -52,7 +52,22 @@ export interface DiaryEntry {
   watchedAtCinema: boolean;
   review: { id: string; title: string; body: string; containsSpoilers: boolean } | null;
 }
+export type EpisodeProgress = {season: number; episode: number};
+export function episodeProgress(value: unknown): EpisodeProgress | undefined {
+  const row = object(value);
+  const season = number(row.seasonNumber), episode = number(row.episodeNumber);
+  if (!season || !episode || season < 1 || episode < 1 ||
+      !Number.isSafeInteger(season) || !Number.isSafeInteger(episode)) return;
+  return {season, episode};
+}
+
+export function progressLabel({season, episode}: EpisodeProgress) {
+  return season === 1 && episode === 1 ? 'Started watching' : `Got to season ${season}, episode ${episode}`;
+}
+
 export interface Activity {
+  progress?: EpisodeProgress;
+  review?: {body: string; spoiler: boolean};
   id: string;
   kind: string;
   person: Person;
@@ -220,9 +235,18 @@ export function diaryEntry(value: unknown): DiaryEntry {
 export function activity(value: unknown): Activity {
   const row = object(value);
   const media = row.movie ?? row.show;
+  const kind = text(row.type).replaceAll('_', '-');
+  const nested = object(row.review);
+  const linked = kind === 'watched-movie' && text(row.id) && nested.watchEntryId === row.id &&
+    nested.userId === row.userId && nested.movieId === object(row.movie).id;
+  const opinion = linked ? nested : row;
   return {
     id: text(row.id),
     kind: text(row.type),
+    ...(kind === 'show-progress' && {progress: episodeProgress(row)}),
+    ...((linked || kind.endsWith('-review')) && text(opinion.body) && {
+      review: {body: text(opinion.body), spoiler: opinion.containsSpoilers !== false},
+    }),
     person: person(row.user ?? { ...row, id: row.userId }),
     film: media ? film(media, row.show ? "show" : "movie") : null,
     rating: number(row.rating),

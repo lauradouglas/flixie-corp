@@ -1,4 +1,6 @@
 import {
+  episodeProgress,
+  type EpisodeProgress,
   imageUrl,
   list,
   number,
@@ -25,6 +27,7 @@ export interface TitlePhoto {
   height: number | null;
 }
 export interface FriendOpinion {
+  progress?: EpisodeProgress;
   person: Person;
   rating: number | null;
   watched: boolean;
@@ -121,7 +124,8 @@ export function friendOpinions(value: unknown): FriendOpinions {
       recommends = row.recommends === true,
       onWatchlist = row.onWatchlist === true,
       favourite = row.favorited === true;
-    if (rating === null && !watched && !recommends && !onWatchlist && !favourite) return [];
+    const progress = episodeProgress(row.episodeProgress);
+    if (rating === null && !watched && !recommends && !onWatchlist && !favourite && !progress) return [];
     seen.add(id);
     // Review snippets have no spoiler flag in this contract. Deliberately omit them.
     return [
@@ -133,6 +137,7 @@ export function friendOpinions(value: unknown): FriendOpinions {
         }),
         rating,
         watched,
+        ...(progress && {progress}),
         recommends,
         watchCount,
         onWatchlist,

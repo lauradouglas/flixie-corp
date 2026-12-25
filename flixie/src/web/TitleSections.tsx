@@ -14,7 +14,7 @@ import { MovieFriends } from "./MovieFriends";
 import { AvatarLink, Empty, ErrorState, Link, Sheet, Loading } from "./components";
 import { personPath, profilePath } from "./routing";
 import { useLoad } from "./hooks";
-import { imageUrl, type Film } from "./models";
+import { imageUrl, progressLabel, type Film } from "./models";
 import type { CastMember, FriendOpinions, TitlePhoto } from "./titleDetails";
 
 function Portrait({ member }: { member: CastMember }) {
@@ -165,6 +165,7 @@ export function FriendsSection({
         <ErrorState message={result.error} retry={result.retry} />
       ) : opinions?.friends.length ? (
         <>
+          {(opinions.average !== null || opinions.watchedCount > 0 || opinions.recommendedCount > 0) &&
           <div className="fx-friend-summary">
             {opinions.average !== null && (
               <div className="fx-friend-average">
@@ -192,7 +193,7 @@ export function FriendsSection({
                 </p>
               )}
             </div>
-          </div>
+          </div>}
           <ul className="fx-friend-opinions">
             {opinions.friends.map((opinion) => (
               <li key={opinion.person.id}>
@@ -200,6 +201,7 @@ export function FriendsSection({
                 <div>
                   <Link to={profilePath(opinion.person.id)} className="fx-profile-name-link"><strong>{opinion.person.username}</strong></Link>
                   <div className="fx-friend-signals">
+                    {!opinion.watched && opinion.progress && <span>{progressLabel(opinion.progress)}</span>}
                     {opinion.watched && (
                       <span>
                         <Check size={13} aria-hidden="true" />
@@ -232,8 +234,8 @@ export function FriendsSection({
         </>
       ) : (
         <Empty title="Be the first in your circle">
-          Your friends’ watches, ratings and recommendations for this title will
-          appear here.
+          {film.kind === 'show' ? 'When friends start this show, you’ll see their progress here.'
+            : 'Your friends’ watches, ratings and recommendations for this title will appear here.'}
         </Empty>
       )}
     </section>

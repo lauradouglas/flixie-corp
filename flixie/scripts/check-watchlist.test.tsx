@@ -1277,3 +1277,48 @@ test('an abandoned Watchlist read stops before the next cursor, even if the tran
   await assert.rejects(client.api.watchlistDetails('fixture-uid','fixture-owner',controller.signal),{name:'AbortError'});
   assert.deepEqual(client.requests,[savedPath]);
 });
+
+test('switching feeds shares a reaction and keeps episode progress and spoilers private', async () => {
+  const t = await setupConnectedWatchlist('/app/watchlist');
+  const {reactionKey} = await import('../src/web/reactionState');
+  const author = {id:'maya', username:'Maya', firstName:'Maya', avatar:{}, profileBadges:[]};
+  const review = {id:'review', person:author, film:titles[2], kind:'movie-review', rating:9, createdAt:'2026-11-21',
+    review:{body:'Secret ending',spoiler:true}};
+  const started = {id:'episode', person:author, film:film({id:15621,title:'The Newsroom'},'show'),kind:'show_progress',
+    progress:{season:1,episode:1},rating:null,createdAt:'2026-11-21'};
+  let mine: string | null = null;
+  const writes: boolean[] = [];
+  let sharing = false;
+  const summary = () => ({mine, counts:mine ? {[mine]:1} : {}});
+  type Target = Parameters<typeof reactionKey>[0];
+  Object.assign(t.session.api, {
+    friends: async () => [started,review], profileFriends: async()=>[author], friendRequests:async()=>[],
+    communitySharing: async () => sharing,
+    setCommunitySharing: async (value:boolean) => sharing = value,
+    aroundFlixie: async () => [review],
+    activityReactions: async (targets:Target[]) => new Map(targets.map(target=>[reactionKey(target),summary()])),
+    reactToActivity: async (target:Target, value:string|null) => {
+      writes.push(target.community);
+      mine=value;
+      return summary();
+    },
+  });
+  try {
+    await t.navigate('/app/friends');
+    const feed = t.doc.querySelector('.fx-friends-feed')!;
+    assert.match(feed.textContent!,/started watching The Newsroom/);
+    await t.click('.fx-activity:last-child .fx-feed-reactions button');
+    await t.click('.fx-feed-reactions button[aria-label="Fire"]');
+    await t.click('.fx-feed-tabs button:last-child');
+    assert.doesNotMatch(feed.textContent!,/started watching/);
+    assert.equal(feed.querySelector<HTMLDetailsElement>('details.fx-feed-review')?.open,false);
+    await act(async () => feed.querySelector<HTMLElement>('.fx-feed-sharing summary')!.click());
+    assert.equal(feed.querySelector<HTMLInputElement>('.fx-feed-sharing input')!.checked,false);
+    await t.click('.fx-feed-sharing input');
+    assert.equal(sharing,true);
+    await t.click('.fx-feed-reactions button[aria-label="Fire, 1"][aria-pressed="true"]');
+    await t.click('.fx-feed-tabs button:first-child');
+    assert.equal(feed.querySelector('.fx-feed-reactions [aria-pressed=true]'),null);
+    assert.deepEqual(writes,[false,true]);
+  } finally { await t.close(); }
+});

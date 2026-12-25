@@ -1,3 +1,4 @@
+import { reactionSummary, reactionKey, opinionTypes, type ReactionTarget } from './reactionState';
 import { savedTitlePages } from './savedTitlePages';
 import { freshness, PublicReads, reusableCataloguePath } from './publicReads';
 import { catalogueSearchPage, type SearchScope } from './catalogueSearch';
@@ -760,6 +761,47 @@ export class FlixieApi {
       ),
     ).map(continued);
   }
+  async communitySharing(signal?: AbortSignal) {
+    const data = object(await this.request('/community/settings', {signal}));
+    if (typeof data.communitySharing !== 'boolean') throw new ApiError('Sharing preference unavailable.');
+    return data.communitySharing;
+  }
+
+  async setCommunitySharing(communitySharing: boolean) {
+    const data = object(await this.request('/community/settings', {method: 'PUT', body: {communitySharing}}));
+    if (data.communitySharing !== communitySharing) throw new ApiError('Sharing change could not be confirmed.');
+    return communitySharing;
+  }
+
+  async aroundFlixie(signal?: AbortSignal) {
+    const data = object(await this.request('/community/activity?audience=discover&limit=20', {signal}));
+    return list(data.items).map(activity).filter(item =>
+      item.person.id && item.film && opinionTypes.has(item.kind.replaceAll('_', '-')));
+  }
+
+  async activityReactions(targets: ReactionTarget[], signal?: AbortSignal) {
+    const result = new Map<string, ReturnType<typeof reactionSummary>>();
+    if (!targets.length) return result;
+    const data = object(await this.request('/community/activity-state', {method: 'POST', body: {targets}, signal}));
+    for (const raw of list(data.items)) {
+      const row = object(raw);
+      const target = targets.find(t => t.community === row.community && t.ownerId === row.ownerId &&
+        t.activityType === row.activityType && t.activityId === row.activityId);
+      if (target) result.set(reactionKey(target), reactionSummary(row.reactions));
+    }
+    return result;
+  }
+
+  async reactToActivity(target: ReactionTarget, reaction: string | null) {
+    const {ownerId, activityType, activityId, community} = target;
+    const owner = encodeURIComponent(ownerId);
+    const path = community
+      ? `/community/reactions/${owner}/${encodeURIComponent(activityType)}/${encodeURIComponent(activityId)}`
+      : `/friends/activity-reactions/${owner}`;
+    const result = await this.request(path, {method: 'PUT', body: {activityType, activityId, reaction}});
+    return reactionSummary(result);
+  }
+
   async friends(owner: string, limit: 3 | 20 = 20, signal?: AbortSignal) {
     return list(
       await this.request(
