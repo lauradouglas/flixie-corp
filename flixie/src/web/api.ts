@@ -1,4 +1,5 @@
 import { reactionSummary, reactionKey, opinionTypes, type ReactionTarget } from './reactionState';
+import { collectionPages, watchlistFields, type CollectionSpec } from './collectionPages';
 import { savedTitlePages } from './savedTitlePages';
 import { freshness, PublicReads, reusableCataloguePath } from './publicReads';
 import { catalogueSearchPage, type SearchScope } from './catalogueSearch';
@@ -168,6 +169,20 @@ export class FlixieApi {
     return this.sendRequest(path, options);
   }
 
+  private collection(path: string, options: RequestOptions, spec: CollectionSpec) {
+    const uid = options.public ? undefined : this.identity()?.uid;
+    return collectionPages(path, async url => {
+      if (uid) this.assertIdentity(uid);
+      options.signal?.throwIfAborted();
+      const signal = options.signal && options.timeout
+        ? AbortSignal.any([options.signal, AbortSignal.timeout(options.timeout)]) : options.signal;
+      const raw = await this.request(url, {...options, signal});
+      signal?.throwIfAborted();
+      if (uid) this.assertIdentity(uid);
+      return raw;
+    }, spec);
+  }
+
   private async sendRequest(path: string, options: RequestOptions, ttl?: (ms: number) => void): Promise<unknown> {
     const session = options.public ? null : this.identity(),
       method = options.method ?? "GET";
@@ -262,7 +277,7 @@ export class FlixieApi {
     return peopleSearch(await this.request(`/users/search?q=${encodeURIComponent(q)}`,{signal}),ownerId);
   }
   async friendRequests(uid:string,ownerId:string,signal?:AbortSignal){
-    this.assertIdentity(uid);return friendRequests(await this.request('/profiles/me/friend-requests',{signal}),ownerId);
+    this.assertIdentity(uid);return friendRequests(await this.collection('/profiles/me/friend-requests', {signal}, {pageSize: 100}),ownerId);
   }
   async sendFriendRequest(uid: string, ownerId: string, target: {id: string; username: string}) {
     this.assertIdentity(uid);
@@ -332,11 +347,11 @@ export class FlixieApi {
     if(value.id!==id)throw new ApiError('This Watch Plan could not be loaded.');return value;
   }
   async profileFriends(signal?:AbortSignal) {
-    return profileFriends(await this.request('/profiles/me/friends',{signal}));
+    return profileFriends(await this.collection('/profiles/me/friends', {signal}, {fields: ['items'], allowEmpty: true}));
   }
   async favouriteRanking(ownerUid: string, ownerId: string, kind: MediaKind, signal?: AbortSignal) {
     this.assertIdentity(ownerUid);
-    return rankedFavourites(await this.request(`/users/${encodeURIComponent(ownerId)}/${kind}/favorites`, { signal }), ownerId, kind);
+    return rankedFavourites(await this.collection(`/users/${encodeURIComponent(ownerId)}/${kind}/favorites`, {signal}, {pageSize: 500}), ownerId, kind);
   }
   private async writeFavourites(ownerId: string, kind: MediaKind, change: {mediaId: number; enabled: boolean} | {ids: string[]; expected: string[]}) {
     const receipt = object(await this.request(`/profiles/me/favourites/${kind}`, {
@@ -420,7 +435,8 @@ export class FlixieApi {
   async credits(id: number, kind: MediaKind, signal?: AbortSignal, preview = false) {
     const path = `/${kind === "movie" ? "movies" : "shows"}/${id}/credits`;
     const query = preview ? (kind === 'show' ? '?preview=true' : '?view=detail') : '';
-    const raw = object(await this.request(path + query, { public: true, signal }));
+    const raw = object(await this.collection(path + query, {public: true, signal},
+      {fields: ['cast', 'crew', 'castMembers', 'crewMembers']}));
     const cast = castMembers(raw);
     const hasMoreCast = preview && kind === 'movie' && raw.hasMoreCast === true;
     const castCount = hasMoreCast ? undefined : number(raw.castCount) ?? cast.length;
@@ -452,7 +468,7 @@ export class FlixieApi {
   }
   async watchCompanionChoices(uid: string, owner: string, signal: AbortSignal) {
     this.assertIdentity(uid);
-    const raw = object(await this.request(`/friends/${encodeURIComponent(owner)}`, { signal }));
+    const raw = object(await this.collection(`/friends/${encodeURIComponent(owner)}`, {signal}, {fields: ['friendships'], pageSize: 500}));
     this.assertIdentity(uid);
     return list(raw.friendships).map(row => person(object(row).friend)).filter(friend => friend.id && friend.id !== owner);
   }
@@ -510,7 +526,7 @@ export class FlixieApi {
       }
     }
     // Older servers and requests for the complete set use the native contract.
-    const raw = object(await this.request(`/users/${encodeURIComponent(ownerId)}`, { signal }));
+    const raw = object(await this.collection(`/users/${encodeURIComponent(ownerId)}`, {signal}, {fields: ['favoritePeople'], library: true}));
     if (raw.id !== ownerId || raw.externalId !== ownerUid || !Array.isArray(raw.favoritePeople))
       throw new ApiError('Your favourite people could not be loaded. Please try again.');
     const people = raw.favoritePeople.map(value => {
@@ -546,7 +562,8 @@ export class FlixieApi {
   async images(id: number, kind: MediaKind, signal?: AbortSignal, view?: 'detail' | 'gallery') {
     const path = `/${kind === 'movie' ? 'movies' : 'shows'}/${id}/images`;
     const query = kind === 'movie' && view ? '?view=' + view : '';
-    const raw = object(await this.request(path + query, { public: true, signal }));
+    const raw = object(await this.collection(path + query, {public: true, signal},
+      {fields: ['backdrops', 'posters', 'logos']}));
     const photos = titlePhotos(raw);
     // The API counts source entries, before duplicate or invalid paths are removed.
     const received = list(raw.backdrops).length + list(raw.posters).length;
@@ -559,7 +576,7 @@ export class FlixieApi {
     const path = `/movies/id/${id}/friends-activity?userId=${encodeURIComponent(ownerId)}&view=detail`;
     let raw: unknown;
     try {
-      raw = await this.request(path, {signal});
+      raw = await this.collection(path, {signal}, {fields: ['items'], activity: true});
     } catch (error) {
       if (!(error instanceof ApiError && [404, 405].includes(error.status))) throw error;
     }
@@ -657,7 +674,7 @@ export class FlixieApi {
   }
   async watchlist(owner: string, signal?: AbortSignal) {
     return watchlist(
-      await this.request(`/users/${encodeURIComponent(owner)}/watchlists`, { signal }),
+      await this.collection(`/users/${encodeURIComponent(owner)}/watchlists`, {signal, timeout: 15000}, {fields: watchlistFields}),
     );
   }
   async watchlistDetails(uid: string, owner: string, signal?: AbortSignal) {
@@ -702,7 +719,7 @@ export class FlixieApi {
     return matches;
   }
   async watchSoon() {
-    const raw = object(await this.request("/users/me/watch-soon"));
+    const raw = object(await this.collection('/users/me/watch-soon', {}, {fields: ['items'], pageSize: 500}));
     return list(raw.items).map((row) => film(object(row).movie));
   }
   diary(owner: string, latest: true, signal: AbortSignal): Promise<DiaryEntry[]>;
@@ -748,7 +765,7 @@ export class FlixieApi {
   async movieWatchHistory(uid: string, owner: string, movieId: number, signal: AbortSignal) {
     this.assertIdentity(uid);
     const [data, {filmHistory}] = await Promise.all([
-      this.request(`/users/${encodeURIComponent(owner)}/movie/${movieId}/watches`, {signal}),
+      this.collection(`/users/${encodeURIComponent(owner)}/movie/${movieId}/watches`, {signal}, {pageSize: 200}),
       loadWatchedLibrary(),
     ]);
     this.assertIdentity(uid);
@@ -881,9 +898,8 @@ export class FlixieApi {
 
   async watchlistMembership(uid: string, owner: string, signal?: AbortSignal) {
     this.assertIdentity(uid);
-    const raw = object(await this.request(`/users/${encodeURIComponent(owner)}/watchlists?membershipOnly=true`, {
-      signal: signal && AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-    }));
+    const raw = object(await this.collection(`/users/${encodeURIComponent(owner)}/watchlists?membershipOnly=true`,
+      {signal, timeout: 15000}, {fields: watchlistFields, pageSize: 5000}));
     this.assertIdentity(uid);
     const invalid = new ApiError('Your Watchlist could not be checked. Please try again.');
     if (raw.ownerId != null && raw.ownerId !== owner) throw invalid;
@@ -1028,11 +1044,12 @@ export class FlixieApi {
   }
   async pickerGroups(uid:string,ownerId:string,signal?:AbortSignal){
     this.assertIdentity(uid);
-    return pickGroups(await this.request(`/groups/user/${encodeURIComponent(ownerId)}?view=social`,{signal}),ownerId);
+    return pickGroups(await this.collection(`/groups/user/${encodeURIComponent(ownerId)}?view=social`, {signal},
+      {fields: ['groups','invites'], pageSize: 100, count: page => list(page.groups).length + list(page.invites).length}),ownerId);
   }
   async pickerGroupMembers(uid: string, ownerId: string, groupId: string, signal: AbortSignal) {
     this.assertIdentity(uid);
-    const rows = await this.request(`/groups/${encodeURIComponent(groupId)}/members`, {signal});
+    const rows = await this.collection(`/groups/${encodeURIComponent(groupId)}/members`, {signal}, {pageSize: 500});
     this.assertIdentity(uid);
     return pickGroupMembers(rows, groupId, ownerId);
   }
