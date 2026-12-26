@@ -54,6 +54,8 @@ export function ArticleCollectionDialog({ slug, title, films, library, personal,
           // A later failure does not undo earlier confirmed saves in this batch.
           const completed = new Set(selection.getSnapshot().rows.filter(row => row.done).map(row => row.key));
           const added = new Set(remaining.filter(row => row.choice === 'watchlist' && completed.has(row.key)).map(row => row.key));
+          if (actor && remaining.some(row => row.choice === 'watched' && completed.has(row.key) && !Object.hasOwn(movieWatches, row.key)))
+            signupJourney().recordLog(actor);
           onSaved(films.filter(film => added.has(mediaKey(film))), remaining.some(row => row.choice === 'watched'));
         }
         setBusy(false);

@@ -14,7 +14,7 @@ import type { Action } from '../src/web/actions';
 
 const output = resolve(`.impeccable/review/mobile-title-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review'), { recursive: true });
-const compiled = await build({ stdin: { contents: `export {default as PersonPage} from './src/web/PersonPage';export {TitlePage} from './src/web/pages';export {SessionContext} from './src/web/auth';export {default as ShowRating} from './src/web/ShowRating';`, resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, write: false, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' } });
+const compiled = await build({ stdin: { contents: `export {default as PersonPage} from './src/web/PersonPage';export {TitlePage} from './src/web/pages';export {SessionContext} from './src/web/auth';export {websiteAnalytics} from './src/websiteAnalytics';export {default as ShowRating} from './src/web/ShowRating';`, resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, write: false, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' } });
 await writeFile(output, compiled.outputFiles[0].contents);
 const runtime = await import(pathToFileURL(output).href);
 after(() => unlink(output));
@@ -282,6 +282,10 @@ test('unrated activity and small groups stay readable without inventing a score'
 test('mobile film actions stay independent and put country-specific viewing options directly below', async () => {
   const t = await setup('movie', false, 9, false, true);
   try {
+    const events:string[]=[];
+    const analytics=runtime.websiteAnalytics();
+    await analytics.choose('accepted');
+    analytics.capture=(name:string)=>events.push(name);
     const doc = t.dom.window.document;
     const detail = doc.querySelector('.fx-film-detail')!;
     assert.match(detail.querySelector(':scope > .fx-title-artwork img')!.getAttribute('src')!, /actual-landscape/);
@@ -302,6 +306,7 @@ test('mobile film actions stay independent and put country-specific viewing opti
     assert.equal(pair.lastElementChild!.textContent, 'Saved');
     await t.click('.fx-title-watchlist');
     assert.equal(pair.lastElementChild!.getAttribute('aria-pressed'), 'false');
+    assert.equal(events.filter(name=>name==='website_watchlist_clicked').length,1,'removal is not a save attempt');
     await t.click('.fx-title-favourite');
     assert.deepEqual(t.changes, ['watchlist','watchlist','favourite']);
     const rental = {id:2,providerName:'Apple TV'};

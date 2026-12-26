@@ -22,10 +22,12 @@ export function AuthProgress({ provider }: { provider?: "google" | "apple" }) {
 export default function AuthForm({
   initialJoin = false,
   filmContext,
+  intent,
   onComplete,
 }: {
   initialJoin?: boolean;
   filmContext?: Film;
+  intent?: 'log';
   onComplete?: () => void;
 }) {
   const session = useSession();
@@ -77,9 +79,9 @@ export default function AuthForm({
   useEffect(() => {
     if (isJoining && !session.loading && !session.user && !viewed.current) {
       viewed.current = true;
-      journey.event('website_signup_viewed');
+      journey.event('website_signup_viewed', intent ? {intent} : {});
     }
-  }, [isJoining, session.loading, session.user, journey]);
+  }, [isJoining, session.loading, session.user, journey, intent]);
   const email = session.identity?.email || name;
   const submitLabel=(isJoining?'Create account':'Sign in')+(pending?` and save ${pending.film.kind==='show'?'show':'film'}`:'');
   async function submit(event: FormEvent) {
@@ -100,8 +102,8 @@ export default function AuthForm({
           communitySharing: sharing,
           termsAccepted: true,
           ...watching.fields,
-        });
-      } else await session.signIn(name, password);
+        }, intent);
+      } else await session.signIn(name, password, intent);
     } catch (e) {
       setError(
         e instanceof Error &&
@@ -122,7 +124,7 @@ export default function AuthForm({
     setBusy(true);
     setPendingProvider(provider);
     try {
-      await session.provider(provider, isJoining ? 'signup' : 'sign_in');
+      await session.provider(provider, isJoining ? 'signup' : 'sign_in', intent);
     } catch (e) {
       setError(authMessage(e, provider));
     } finally {

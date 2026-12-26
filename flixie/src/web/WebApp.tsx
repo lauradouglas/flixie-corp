@@ -285,7 +285,7 @@ export function ConnectedApp() {
       if (next.type === 'login' && next.log) {
         // Logging replaces an abandoned guest save, never an account's retry.
         if (pending?.phase === 'ready' && !pending.owner) journey.clear();
-        journey.entry('movie_detail');
+        journey.entry('movie_detail', 'log');
       }
       setAction(next);
     },
@@ -537,6 +537,7 @@ export function ConnectedApp() {
           <AuthForm
             initialJoin={Boolean(pending || action.log)}
             filmContext={signupFilm}
+            intent={action.log ? 'log' : undefined}
             onComplete={() => {
               if (!action.log) setAction(null);
             }}

@@ -1382,6 +1382,10 @@ test('guest film signup resumes Log & rate without writing an abandoned Watchlis
   const t = await firstSaveFixture();
   const {window} = t.dom;
   const user = t.session.user;
+  const events:{name:string; intent?:string; is_authenticated?:boolean}[]=[];
+  const analytics = runtime.websiteAnalytics();
+  await analytics.choose('accepted');
+  analytics.capture = (name:string, props:object) => events.push({name,...props});
   Object.assign(t.session, {user:null,local:false});
   Object.assign(t.session.api, {
     title:async()=>t.alien, credits:async()=>({cast:[], directors:[]}), images:async()=>[],
@@ -1404,6 +1408,11 @@ test('guest film signup resumes Log & rate without writing an abandoned Watchlis
     await t.click('dialog [aria-label="Close"]');
     await t.click('.fx-film-pair .fx-title-rate');
     assert.equal(runtime.signupJourney().getSnapshot().pending, null);
+    assert.deepEqual(events.filter(e=>e.name==='website_signup_viewed').map(e=>e.intent), ['save','log']);
+    assert.deepEqual(events.filter(e=>e.name.endsWith('_clicked') && e.name!=='website_join_cta_clicked'), [
+      {name:'website_watchlist_clicked',is_authenticated:false},
+      {name:'website_log_and_rate_clicked',is_authenticated:false},
+    ]);
     assert.equal(t.doc.querySelector<HTMLSelectElement>('.fx-signup-watching select')!.value, '1');
     assert.equal(t.doc.querySelector('.fx-film-signup strong')!.textContent, 'Alien');
     assert.equal(t.doc.querySelector('#fx-first-name'), null);
@@ -1417,6 +1426,66 @@ test('guest film signup resumes Log & rate without writing an abandoned Watchlis
     assert.deepEqual(t.writes, []);
     await t.click('.fx-watch-editor [aria-label="Close"]');
     assert.equal(t.doc.querySelector('dialog[open]'), null);
+    assert(!events.some(e=>e.name==='website_first_film_logged'));
+  } finally { await t.close(); }
+});
+
+test('mobile film analytics separate real taps, country changes and the first confirmed diary save', async () => {
+  const t = await firstSaveFixture();
+  const {window}=t.dom;
+  const events:{name:string;is_authenticated?:boolean}[]=[];
+  const analytics=runtime.websiteAnalytics();
+  await analytics.choose('accepted');
+  analytics.capture=(name:string,props:object)=>events.push({name,...props});
+  let attempts=0;
+  Object.assign(t.session.api,{
+    title:async()=>t.alien, credits:async()=>({cast:[],directors:[]}), images:async()=>[],
+    titleReviews:async()=>[], titleFriends:async()=>({friends:[]}), cinemaStatus:async()=>null,
+    movieRating:async()=>null, favouriteRanking:async()=>[], savedProviders:async()=>[],
+    options:async()=>({stream:[{id:8,providerName:'Netflix'}],rent:[],buy:[]}),
+    assertIdentity(){},
+    async log() {
+      if (++attempts===1) throw Error('Fictional failure');
+      return {id:'fixture-watch'};
+    },
+  });
+  try {
+    await act(async () => {
+      t.join();
+      window.history.pushState(null,'','/movies/348');
+      window.dispatchEvent(new window.PopStateEvent('popstate'));
+    });
+    events.length=0;
+    await t.click('.fx-film-country');
+    await t.click('.fx-country-list [aria-pressed=true]');
+    assert.deepEqual(events,[]);
+    await t.click('.fx-film-offer');
+    const changeCountry = (value:string) => act(async()=>{
+      const country=t.doc.querySelector<HTMLSelectElement>('#fx-country')!;
+      country.value=value;
+      country.dispatchEvent(new window.Event('change',{bubbles:true}));
+    });
+    await changeCountry('CA');
+    await changeCountry('CA');
+    await t.click('dialog [aria-label="Close"]');
+    await t.click('.fx-film-source button');
+    await t.click('dialog [aria-label="Close"]');
+    await t.click('.fx-film-country');
+    await act(async () => [...t.doc.querySelectorAll<HTMLButtonElement>('.fx-country-list button')]
+      .find(button => button.textContent === 'United Kingdom')!.click());
+    await t.click('.fx-film-pair .fx-title-rate');
+    assert.deepEqual(events, [
+      'website_where_to_watch_opened','website_viewing_country_changed','website_where_to_watch_opened',
+      'website_viewing_country_changed','website_log_and_rate_clicked',
+    ].map(name=>({name,is_authenticated:true})));
+    await t.click('.fx-watch-editor button[type=submit]');
+    assert(t.doc.querySelector('.fx-watch-error'));
+    assert(!events.some(e=>e.name==='website_first_film_logged'));
+    await t.click('.fx-watch-editor button[type=submit]');
+    assert.equal(attempts,2);
+    assert.deepEqual(events.filter(e=>e.name==='website_first_film_logged'),[{name:'website_first_film_logged'}]);
+    assert(!events.some(e=>e.name==='website_first_action_completed'));
+    assert.deepEqual(t.writes,[]);
   } finally { await t.close(); }
 });
 

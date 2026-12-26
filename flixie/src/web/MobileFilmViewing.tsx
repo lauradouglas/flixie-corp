@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {Check, ChevronDown, ChevronRight, Globe2, MonitorX, Ticket} from 'lucide-react';
+import {websiteAnalytics} from '../websiteAnalytics';
 import {useSession} from './auth';
 import type {ViewingCountry} from './browseCountry';
 import {currentCinemaStatus} from './cinemaEvidence';
@@ -32,7 +33,11 @@ function FilmCountry({country, countryName, chooseCountry}: ViewingCountry & {co
       <div className="fx-country-list">
         {choices.length ? choices.map(([code,name]) =>
           <button type="button" key={code} aria-pressed={code === country}
-            onClick={() => { chooseCountry(code); close(); }}>
+            onClick={() => {
+              if (code !== country) websiteAnalytics().capture('website_viewing_country_changed', {is_authenticated:Boolean(user)});
+              chooseCountry(code);
+              close();
+            }}>
             {name}{code === country && <Check size={19} aria-hidden="true"/>}
           </button>) : <p role="status">No country found. Try another name.</p>}
       </div>

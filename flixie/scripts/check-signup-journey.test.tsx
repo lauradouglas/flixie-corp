@@ -92,7 +92,7 @@ export const signInWithPopup=async(_,provider)=>{control.calls.push(provider.pro
 export const signOut=async()=>{auth.currentUser=null;control.listeners.forEach(fn=>fn(null));}; export const sendPasswordResetEmail=async()=>{};
 `;
 let sequence=0;
-async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:'accepted'|'declined';stored?:string;failSave?:boolean;failProfileOnce?:boolean;holdSave?:boolean;saveLink?:boolean;withStreaming?:boolean;regionalSignup?:boolean}={}) {
+async function fixture(options:{log?:boolean;existing?:boolean;alreadySaved?:boolean;choice?:'accepted'|'declined';stored?:string;failSave?:boolean;failProfileOnce?:boolean;holdSave?:boolean;saveLink?:boolean;withStreaming?:boolean;regionalSignup?:boolean}={}) {
   const regionalSignup = options.regionalSignup ?? true;
   const env = regionalSignup ? { PROD: true, VITE_REGIONAL_SIGNUP: 'true' } : { PROD: true };
   const catalogueRequests: string[] = [];
@@ -120,6 +120,7 @@ async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:
     if(path==='/users/'&&init?.method==='POST'){
       const body = JSON.parse(String(init.body));
       assert.equal(body.signupPlatform,'web');
+      assert.equal('intent' in body,false,'analytics intent stays out of the new account');
       if (regionalSignup) assert.equal(body.countryId,2);
       else assert.equal('countryId' in body, false);
       assert.deepEqual(body.watchProviderIds,options.withStreaming ? [230] : undefined);
@@ -134,7 +135,7 @@ async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:
   };
   const file=resolve(`.impeccable/review/signup-journey-${process.pid}-${sequence++}.mjs`);
   await mkdir(resolve('.impeccable/review'),{recursive:true});
-  const bundled=await build({stdin:{contents:`export {AuthProvider} from './src/web/auth';export {ConnectedPickActions,PickFilmActions} from './src/editorial/PickFilmActions';export {signupJourney} from './src/web/signupJourney';export {useSaveLink} from './src/web/SignupContinuation';export {websiteAnalytics} from './src/websiteAnalytics';export {control} from 'firebase/auth';export {analyticsControl} from 'posthog-js';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':JSON.stringify(env)},plugins:[{name:'fictional-boundaries',setup(plugin){
+  const bundled=await build({stdin:{contents:`export {AuthProvider} from './src/web/auth';export {default as AuthForm} from './src/web/AuthForm';export {ConnectedPickActions,PickFilmActions} from './src/editorial/PickFilmActions';export {signupJourney} from './src/web/signupJourney';export {useSaveLink} from './src/web/SignupContinuation';export {websiteAnalytics} from './src/websiteAnalytics';export {control} from 'firebase/auth';export {analyticsControl} from 'posthog-js';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':JSON.stringify(env)},plugins:[{name:'fictional-boundaries',setup(plugin){
     plugin.onResolve({filter:/^(firebase\/(auth|app)|posthog-js)$/},args=>({path:args.path,namespace:'fixture'}));
     plugin.onLoad({filter:/.*/,namespace:'fixture'},args=>({loader:'js',contents:args.path==='firebase/auth'?firebaseBoundary:args.path==='firebase/app'?`export const getApps=()=>[{name:'flixie-web'}];export const initializeApp=()=>({});export const getApp=()=>({});`:`export const analyticsControl={events:[]};export default {init(){},opt_in_capturing(){},opt_out_capturing(){},capture(event,properties){analyticsControl.events.push({event,properties});}};`}));
   }}]});
@@ -142,7 +143,11 @@ async function fixture(options:{existing?:boolean;alreadySaved?:boolean;choice?:
   const {createRoot}=await import('react-dom/client');const root=createRoot(dom.window.document.getElementById('root')!);
   await runtime.websiteAnalytics().start('pickReader');
   function LinkRestore(){const result=runtime.useSaveLink('join');return h('p',null,result.ready?'Film resolved':result.error||'Loading selected film');}
-  await act(async()=>root.render(h(runtime.AuthProvider,null,options.saveLink?h(LinkRestore):null,h(runtime.ConnectedPickActions,null,h(runtime.PickFilmActions,{film:{id:'alien',movieId:348,title:'Alien',year:1979,posterPath:selected.posterPath,paragraphs:[],cue:'',source:''},returnTo:'/picks/films-that-hit-differently-the-second-time#pick-film-alien'})))));
+  if (options.log) {
+    runtime.signupJourney().entry('movie_detail','log');
+    await act(async()=>root.render(h(runtime.AuthProvider,null,
+      h(runtime.AuthForm,{initialJoin:true,filmContext:selected,intent:'log',onComplete(){}}))));
+  } else await act(async()=>root.render(h(runtime.AuthProvider,null,options.saveLink?h(LinkRestore):null,h(runtime.ConnectedPickActions,null,h(runtime.PickFilmActions,{film:{id:'alien',movieId:348,title:'Alien',year:1979,posterPath:selected.posterPath,paragraphs:[],cue:'',source:''},returnTo:'/picks/films-that-hit-differently-the-second-time#pick-film-alien'})))));
   const click=async(label:string)=>act(async()=>{const button=[...dom.window.document.querySelectorAll<HTMLButtonElement>('button')].find(button=>button.textContent?.trim()===label||button.getAttribute('aria-label')===label);assert(button,`Missing button: ${label}`);button.click();});
   const type=async(id:string,value:string)=>act(async()=>{const input=dom.window.document.getElementById(id)!;Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value')!.set!.call(input,value);input.dispatchEvent(new dom.window.Event('input',{bubbles:true}));});
   return {dom,runtime,click,type,catalogueRequests,saves:()=>saves,releaseSave:()=>releaseSave?.(),profileWrites:()=>profileWrites,saved:()=>saved,setFail:(value:boolean)=>{failSave=value;},submit:()=>act(async()=>{dom.window.document.querySelector('form')!.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));}),async close(){await act(async()=>root.unmount());dom.window.close();globalThis.fetch=originalFetch;await unlink(file);}};
@@ -190,6 +195,33 @@ test('production signup saves the pending film without regional fields or catalo
     assert.deepEqual(f.catalogueRequests, []);
   } finally { await f.close(); }
 });
+
+for (const method of ['email','google','apple']) {
+  test(`Log & rate signup through ${method} keeps its intent through profile creation`, async () => {
+    const f=await fixture({log:true});
+    try {
+      if (method==='email') {
+        await f.click('Continue with email');
+        await f.type('fx-email','fixture@example.invalid');
+        await f.type('fx-password','FictionalOnly1!');
+      } else await f.click(method==='apple'?'Sign in with Apple':'Sign in with Google');
+      await f.type('fx-first-name','Sam');
+      await f.type('fx-username','film_friend');
+      await act(async()=>f.dom.window.document.querySelector<HTMLInputElement>('input[type=checkbox][required]')!.click());
+      await f.submit();
+      const signup=f.runtime.analyticsControl.events.filter((row:{event:string})=>row.event.startsWith('website_signup_'));
+      assert.deepEqual(signup.map((row:{event:string})=>row.event),['website_signup_viewed','website_signup_started','website_signup_completed']);
+      for (const {properties} of signup) {
+        assert.equal(properties.entry_point,'movie_detail');
+        assert.equal(properties.intent,'log');
+      }
+      assert.equal(signup.at(-1).properties.auth_method,method);
+      assert.equal(f.profileWrites(),1);
+      assert.equal(f.saves(),0);
+      assert(!f.runtime.analyticsControl.events.some((row:{event:string})=>row.event==='website_first_film_logged'));
+    } finally { await f.close(); }
+  });
+}
 
 test('a guest save already on the returning account completes without another write', async () => {
   const f = await fixture({existing: true, alreadySaved: true});
@@ -412,6 +444,76 @@ test('the first-save welcome stays in memory for the new profile, independently 
   join();
   now += 24*60*60*1000;
   assert.equal(journey.takeFirstSaveWelcome('fictional:one'), false);
+});
+
+test('Log & rate attribution follows the current signup attempt and never leaks into browsing or Watchlist', () => {
+  const data = storage(), events:{name:string;intent?:string;action?:string}[] = [];
+  const restore = () => new SignupJourney(data,()=>1000,(name,props)=>events.push({name,...props}),()=>true);
+  const journey = restore();
+  journey.entry('movie_detail','log');
+  journey.beginAuth('google','signup','log');
+  journey.beginAuth('google','signup','log');
+  journey.profileCreated('fixture');
+  const current = restore();
+  current.profileReady('fixture','one');
+  assert.equal(events[0].action,'log_and_rate');
+  assert.deepEqual(events.map(e => [e.name,e.intent]), [
+    ['website_join_cta_clicked','log'],['website_signup_started','log'],['website_signup_completed','log'],
+  ]);
+  assert.equal(current.getSnapshot().pending,null);
+  current.signOut();
+  current.entry('movie_detail','log');
+  current.beginAuth('apple','signup','log');
+  current.authFailed();
+  current.entry('home');
+  current.beginAuth('email','signup');
+  assert.equal(events.at(-1)!.intent,'browse');
+  current.select(selected,'movie_detail','/movies/348');
+  assert.equal(events.at(-1)!.intent,'save');
+});
+
+test('a confirmed first log and two different saves count independently, once per consenting signup tab', () => {
+  for (const logFirst of [true,false]) {
+    const data=storage(), events:string[]=[];
+    const restore = () => new SignupJourney(data,()=>1000,name=>events.push(name),()=>true);
+    const journey = restore();
+    journey.beginAuth('email','signup');
+    journey.profileCreated('fixture');
+    journey.profileReady('fixture','one');
+    const owner='fixture:one';
+    if (logFirst) journey.recordLog(owner);
+    restore().recordSave(owner,selected);
+    restore().recordSave(owner,{kind:'movie',id:77});
+    const resumed=restore();
+    resumed.recordLog('another:owner');
+    assert.equal(events.includes('website_first_film_logged'),logFirst);
+    resumed.recordLog(owner);
+    restore().recordLog(owner);
+    for (const name of ['website_first_film_logged','website_first_action_completed','website_second_distinct_film_saved'])
+      assert.equal(events.filter(event=>event===name).length,1);
+    assert.equal(restore().getSnapshot().firstLog,null);
+    assert.equal(restore().getSnapshot().firstSave,null);
+  }
+});
+
+test('a first log never counts for returning members or after expiry, switching accounts or withdrawing consent', () => {
+  for (const reset of ['returning','declined','expire','withdraw','switch','signOut']) {
+    let now=1000, allowed=reset!=='declined';
+    const data=storage(), events:string[]=[];
+    const restore = () => new SignupJourney(data,()=>now,name=>events.push(name),()=>allowed);
+    const journey=restore();
+    journey.beginAuth('apple','signup','log');
+    if (reset!=='returning') journey.profileCreated('fixture');
+    journey.profileReady('fixture','one');
+    if (reset==='expire') now+=24*60*60*1000;
+    if (reset==='withdraw') { allowed=false; journey.stopMeasuring(); }
+    if (reset==='switch') journey.identityChanged('another');
+    if (reset==='signOut') journey.signOut();
+    journey.recordLog('fixture:one');
+    allowed=true;
+    restore().recordLog('fixture:one');
+    assert(!events.includes('website_first_film_logged'),reset);
+  }
 });
 
 test('second-film measurement resumes only for a consenting new member and counts two distinct films once', () => {

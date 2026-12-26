@@ -74,8 +74,9 @@ export default function WebsiteAnalyticsChoice({ page, sidebar, authenticated, p
 
   const disclosure = <p>
     With your permission, PostHog records visits, the titles, names and IDs of films, shows and people you view,
-    and whether you’re signed in. We also measure campaign links, store clicks, signups, search use, suggestions
-    and saves. We never send your search text.{' '}
+    and whether you’re signed in. We measure campaign links, store clicks, signups, search use, suggestions,
+    saves and first film logs. We count film action taps, viewing options opened and country changes.
+    We never send your search text, chosen country, ratings or notes.{' '}
     <a href="/privacy#website-analytics">Privacy policy</a>
   </p>;
   const banner = (

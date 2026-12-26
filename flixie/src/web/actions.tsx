@@ -1,4 +1,5 @@
 import { Loading } from "./Loading";
+import {websiteAnalytics} from '../websiteAnalytics';
 import CinemaStatus from "./CinemaStatus";
 import { noHomeOffers, providerOffers, type ProviderOffer } from "./watchProviders";
 import './watch-options.css';
@@ -40,7 +41,7 @@ export function WatchOptions({
   onClose: () => void;
   viewing?: ViewingCountry;
 }) {
-  const { api } = useSession();
+  const { api, user } = useSession();
   const {country:resolvedCountry,ready}=useBrowseCountry();
   const [override,setCountry]=useState<string|null>(viewing?.country ?? null);
   const country=override??resolvedCountry;
@@ -60,6 +61,8 @@ export function WatchOptions({
         id="fx-country"
         value={country}
         onChange={e => {
+          if (viewing && country !== e.target.value)
+            websiteAnalytics().capture('website_viewing_country_changed', {is_authenticated:Boolean(user)});
           setCountry(e.target.value);
           viewing?.chooseCountry(e.target.value);
         }}

@@ -48,7 +48,7 @@ redirects and do not produce page events.
 Website analytics is separate from the app consent choice. The official
 PostHog browser SDK loads only after explicit acceptance, only on a production
 build at `https://www.flixie.co.uk`. Local previews are silent. Mobile Home,
-signup, sign-in and the empty Watchlist offer both choices inline.
+film pages, signup, sign-in and the empty Watchlist offer both choices inline.
 Other pages use a banner.
 Reopen it via Analytics in the member sidebar or Analytics
 choices in the footer on other layouts. Previous refusals persist. The expanded
@@ -95,6 +95,36 @@ consented events, not all accounts or verified unique people. Website completion
 events have not been observed as of 6 December 2026; an empty series does not
 prove zero registrations. The new property needs a website deployment and app
 release; no account database or admin change is required.
+
+### From a mobile film page to signup
+
+The four interactions below come from the interactive mobile movie page.
+They include `signup_platform=web`, a boolean `is_authenticated` for comparing
+guests and members, and anonymous SDK fields. They exclude film identifiers,
+titles, service names, country values, scores, review text and diary notes.
+
+| Event | When it counts |
+| --- | --- |
+| `website_log_and_rate_clicked` | A visitor taps Log & rate, including when opening the editor again. |
+| `website_watchlist_clicked` | A visitor taps to add the film. Removal and reloading a failed membership check are excluded. |
+| `website_where_to_watch_opened` | A visitor opens the full viewing options from a listing or All options. Automatic inline listings are excluded. |
+| `website_viewing_country_changed` | A visitor selects a different country on the film or in All options. Automatic detection and reselecting the same country are excluded. |
+| `website_first_film_logged` | A new member gets a confirmed diary entry in the signup tab within 24 hours. A rating is optional. An editor cancellation, failed watch or review retry adds no entry to this count. |
+
+The last event covers web diary writes including Picks. It carries only the
+web platform and anonymous SDK fields. Its consented, account-scoped marker
+survives a reload in the same tab. Logging and saving are independent, so
+two Watchlist saves cannot suppress the first log or vice versa. Signing
+out, switching accounts or withdrawing consent clears both markers.
+
+For the two PostHog funnels, start with the matching click filtered to
+`is_authenticated=false`. Follow with `website_signup_completed` filtered
+to `entry_point=movie_detail` and `intent=log` or `intent=save`. End the
+log funnel with `website_first_film_logged` and the save funnel with
+`website_intent_completed` filtered to `outcome=saved`. Use a 24-hour
+conversion window and exclude internal traffic. The log milestone covers
+any film. These events cannot identify which film was logged. The existing
+`website_first_action_completed` continues to count first Watchlist saves.
 
 ### From mobile search to a second film
 
