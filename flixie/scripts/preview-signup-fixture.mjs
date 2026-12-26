@@ -2,7 +2,7 @@
 // No real accounts, database writes, email or analytics requests are made.
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 
 const directory=resolve('.impeccable/review/signup-preview');
@@ -58,7 +58,12 @@ window.fetch=async(input,init={})=>{
   if(path.includes('/movies/popular')||path.includes('/movies/now_playing'))return respond(titles.titles.filter(item=>item.kind==='movie').slice(0,12));
   if(path.includes('/shows/popular'))return respond(titles.titles.filter(item=>item.kind==='show').slice(0,8));
   if(path.includes('/user/rating'))return respond(null);
-  if(path.includes('/search/'))return respond(titles.titles.filter(item=>item.title.toLowerCase().includes((url.searchParams.get('query')??url.searchParams.get('q')??'alien').toLowerCase())));
+  if(path==='/search'){
+    const value=(url.searchParams.get('value')??'').toLowerCase();
+    const results=titles.titles.filter(item=>item.title.toLowerCase().includes(value))
+      .map(item=>({...item,media_type:item.kind==='movie'?'movie':'tv'}));
+    return respond({results,page:1,total_pages:1});
+  }
   return respond([]);
 };
 const tools=document.createElement('aside');tools.style='padding:8px 16px;background:#302244;color:white;font:12px/1.5 system-ui;display:flex;gap:12px;align-items:center;flex-wrap:wrap';tools.setAttribute('aria-label','Local fictional fixture');
@@ -72,8 +77,11 @@ await build({stdin:{contents:entry,resolveDir:process.cwd(),loader:'tsx'},bundle
   plugin.onResolve({filter:/\/flixie-picks\.json$/},()=>({path:resolve('.generated/published-picks.json')}));
 }}]});
 const index=await readFile('dist/index.html','utf8');
+// The fixture bundles the components without Vite's dynamic CSS loader.
+const webStyles=(await readdir('dist/assets')).filter(file=>/^(watch-log|WebApp)-.*[.]css$/.test(file));
 const css=[...index.matchAll(/<link[^>]*href="([^"]+\.css)"[^>]*>/g)].map(match=>`<link rel="stylesheet" href="${match[1]}">`).join('');
-await writeFile(resolve(directory,'index.html'),`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">${css}<title>Flixie local signup review</title></head><body><div id="root"></div><script type="module" src="/__signup_fixture/fixture.js"></script></body></html>`);
+const connectedCss=webStyles.map(file=>`<link rel="stylesheet" href="/assets/${file}">`).join('');
+await writeFile(resolve(directory,'index.html'),`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">${css}${connectedCss}<title>Flixie local signup review</title></head><body><div id="root"></div><script type="module" src="/__signup_fixture/fixture.js"></script></body></html>`);
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.ttf':'font/ttf'};
 const server=createServer(async(request,response)=>{
   try {

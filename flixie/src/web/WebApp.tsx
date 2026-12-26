@@ -51,6 +51,8 @@ import { InitialTitle, PublicTitleShell } from "./PublicTitleShell";
 import PersonPage, { PublicPersonShell } from "./PersonPage";
 import UserProfilePage from './UserProfilePage';
 import { InitialPerson } from "./personContext";
+import FirstSaveScreen from "./FirstSaveScreen";
+import {mobileTaskQuery} from "./mobileTaskViewport";
 import MobileAppPrompt from "./MobileAppPrompt";
 import DownloadPrompt from "./DownloadPrompt";
 import { renderHead } from "../seo";
@@ -144,11 +146,25 @@ export function ConnectedApp() {
     ? () => window.history.back() : undefined;
   const library = useWatchlistLibrary(user, memberOwner, libraryRevision,
     route.page === 'watchlist' && route.view !== 'watched', route.page === 'home' || (route.page === 'notifications' && wideNotifications));
-  const { pending } = useSignupJourney();
+  const [firstSave, setFirstSave] = useState<{owner: string; film: Film} | null>(null);
+  const { pending, journey } = useSignupJourney();
+  function welcomeAfterSave(film: Film, alreadySaved = false) {
+    if (!user || !journey.takeFirstSaveWelcome(signupOwner(identity?.uid ?? user.externalId, user.id))) return false;
+    if (alreadySaved || library.data?.length || film.kind !== 'movie' || !window.matchMedia?.(mobileTaskQuery).matches) return false;
+    setFirstSave({owner:memberOwner, film});
+    return true;
+  }
+  useEffect(() => {
+    const close = () => setFirstSave(null);
+    window.addEventListener('popstate', close);
+    return () => window.removeEventListener('popstate', close);
+  }, []);
+  useEffect(() => { setFirstSave(null); }, [memberOwner]);
   const saveLink = useSaveLink(route.page);
   usePendingSave({...library, loading: library.loading || library.refreshing}, (film, alreadySaved) => {
     refreshLibrary();
     setAction(previous => previous?.type === 'login' ? null : previous);
+    if (welcomeAfterSave(film, alreadySaved)) return;
     setToast(`${film.title} ${alreadySaved ? 'is already in' : 'saved to'} your Watchlist`);
   });
   useEffect(() => {
@@ -243,7 +259,10 @@ export function ConnectedApp() {
       } else {
         refreshLibrary();
       }
-      if (enabled) signupJourney().firstSaved(signupOwner(identity?.uid ?? user.externalId, owner));
+      if (enabled) {
+        journey.firstSaved(signupOwner(identity?.uid ?? user.externalId, owner));
+        if (welcomeAfterSave(film)) return;
+      }
       setToast(
         enabled ? "Saved to your watchlist" : "Removed from your watchlist",
       );
@@ -505,6 +524,15 @@ export function ConnectedApp() {
       )}
       {action?.type === "plan" && (
         <WatchPlanPreview plan={action.plan} onClose={() => setAction(null)} />
+      )}
+      {user && firstSave?.owner === memberOwner && (
+        <FirstSaveScreen film={firstSave.film} saved={actions.saved}
+          onClose={() => setFirstSave(null)}
+          onSaved={film => {
+            refreshLibrary();
+            setToast(`${film.title} saved to your watchlist`);
+            navigate('/app/watchlist');
+          }}/>
       )}
       {user && <MobileNavigation active={activePage} backToWatchlist={backToWatchlist}/>}
       {user && <MobileAppPrompt />}

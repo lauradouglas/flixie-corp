@@ -66,7 +66,7 @@ test('filter metadata transport is authenticated, account-bound and rejects an u
 
 const output=resolve(`.impeccable/review/watchlist-tests-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review'),{recursive:true});
-const compiled=await build({stdin:{contents:`export {default as WatchlistPage} from './src/web/Watchlist';export {SessionContext} from './src/web/auth';export {ConnectedApp} from './src/web/WebApp';export {ApiError} from './src/web/api';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
+const compiled=await build({stdin:{contents:`export {default as WatchlistPage} from './src/web/Watchlist';export {SessionContext} from './src/web/auth';export {ConnectedApp} from './src/web/WebApp';export {ApiError} from './src/web/api';export {signupJourney} from './src/web/signupJourney';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
 await writeFile(output,compiled.outputFiles[0].contents);const runtime=await import(pathToFileURL(output).href);after(()=>unlink(output));
 async function setup(){
   const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'http://127.0.0.1/app/watchlist'});
@@ -1343,4 +1343,102 @@ test('switching feeds shares a reaction and keeps episode progress and spoilers 
     assert.equal(feed.querySelector('.fx-feed-reactions [aria-pressed=true]'),null);
     assert.deepEqual(writes,[false,true]);
   } finally { await t.close(); }
+});
+
+async function firstSaveFixture({mobile = true, returning = false, duplicate = false} = {}) {
+  const alien = film({id:348, title:'Alien', posterPath:'/alien.jpg'});
+  const saved = duplicate ? [alien] : [];
+  const t = await setupConnectedWatchlist('/app/watchlist', false, saved);
+  const {window} = t.dom;
+  const media = window.matchMedia;
+  window.matchMedia = query => ({...media(query), matches:mobile && query.includes('max-width: 680px')});
+  window.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
+  window.HTMLDialogElement.prototype.close = function() { this.open = false; };
+  const writes: number[] = [];
+  let fail = false;
+  t.session.api.save = async (owner, item, enabled) => {
+    assert.equal(owner, t.session.user.id);
+    assert.equal(enabled, true);
+    writes.push(item.id);
+    if (fail) throw Error('Fictional save failed');
+    saved.push(item);
+    t.setItems([...saved]);
+  };
+  const journey = runtime.signupJourney();
+  const join = () => {
+    journey.beginAuth('google','signup');
+    if (!returning) journey.profileCreated(t.session.user.externalId);
+    journey.profileReady(t.session.user.externalId, t.session.user.id);
+  };
+  return {...t, alien, writes, saved, join, fail: (value:boolean) => { fail = value; },
+    resume: () => act(async () => {
+      journey.select(alien,'movie_detail','/movies/348');
+      join();
+    }),
+  };
+}
+
+test('mobile signup with analytics off confirms a real first save and retries an optional second film', async () => {
+  const t = await firstSaveFixture();
+  try {
+    t.fail(true);
+    await t.resume();
+    assert.equal(t.doc.querySelector('.fx-first-save'), null);
+    t.fail(false);
+    await t.click('.fx-pending-controls .fx-primary');
+    const screen = t.doc.querySelector('dialog.fx-first-save[open]')!;
+    assert.match(screen.textContent!, /Saved to your watchlistAlien/);
+    assert.equal(screen.querySelectorAll('li').length, 3);
+    assert(!screen.querySelector('button[aria-label="Save Alien to watchlist"]'));
+    assert.deepEqual(t.writes, [348, 348]);
+    assert.equal(runtime.signupJourney().getSnapshot().firstSave, null);
+    t.fail(true);
+    await t.click('.fx-first-save li button');
+    assert.match(screen.querySelector('[role=alert]')!.textContent!, /Try again/);
+    assert.equal(t.saved.length, 1);
+    t.fail(false);
+    await t.click('.fx-first-save li button');
+    assert.equal(t.doc.querySelector('.fx-first-save'), null);
+    assert.equal(t.writes[2], t.writes[3]);
+    assert.notEqual(t.writes[3], 348);
+    assert.equal(t.doc.querySelectorAll('#watchlist-results article').length, 2);
+    for (const item of t.saved) assert(t.doc.querySelector('#watchlist-results')!.textContent!.includes(item.title));
+  } finally { await t.close(); }
+});
+
+test('joining before choosing a film offers suggestions just once and allows searching instead', async () => {
+  const t = await firstSaveFixture();
+  try {
+    const other = film({id:157336,title:'Interstellar'});
+    Object.assign(t.session.api, {searchCatalogue:async () => ({items:[t.alien,other], page:1, totalPages:1})});
+    await act(async () => {
+      t.join();
+      history.pushState(null,'','/app/search?q=alien');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await t.click('.fx-search-results button[aria-label="Save Alien to watchlist"]');
+    await t.click('.fx-first-save .fx-watch-content > .fx-text-button');
+    assert.equal(t.dom.window.location.pathname, '/app/search');
+    assert.equal(t.doc.querySelector('.fx-first-save'), null);
+    assert.deepEqual(t.writes, [348]);
+    await act(async () => {
+      history.pushState(null,'','/app/search?q=interstellar');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await t.click('.fx-search-results button[aria-label="Save Interstellar to watchlist"]');
+    assert.deepEqual(t.writes, [348,157336]);
+    assert.equal(t.doc.querySelector('.fx-first-save'), null);
+  } finally { await t.close(); }
+});
+
+test('desktop, returning accounts and already saved films retain the usual confirmation', async () => {
+  for (const options of [{mobile:false},{returning:true},{duplicate:true}]) {
+    const t = await firstSaveFixture(options);
+    try {
+      await t.resume();
+      assert.equal(t.doc.querySelector('.fx-first-save'), null);
+      assert.match(t.doc.querySelector('.fx-toast')!.textContent!, /Alien.*Watchlist/);
+      assert.equal(t.writes.length, options.duplicate ? 0 : 1);
+    } finally { await t.close(); }
+  }
 });

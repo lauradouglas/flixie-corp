@@ -357,3 +357,29 @@ test('analytics banner saves either choice and can be reopened from the member s
     dom.window.close();
   }
 });
+
+test('the first-save welcome stays in memory for the new profile, independently of analytics', () => {
+  let now = 1000;
+  const data = storage();
+  const journey = new SignupJourney(data, () => now, () => {}, () => true);
+  const join = () => {
+    journey.beginAuth('email','signup');
+    journey.profileCreated('fictional');
+    journey.profileReady('fictional','one');
+  };
+  join();
+  assert.equal(new SignupJourney(data, () => now, () => {}, () => true).takeFirstSaveWelcome('fictional:one'), false);
+  journey.stopMeasuring();
+  assert.equal(journey.takeFirstSaveWelcome('another:one'), false);
+  assert.equal(journey.takeFirstSaveWelcome('fictional:one'), true);
+  assert.equal(journey.takeFirstSaveWelcome('fictional:one'), false);
+  join();
+  journey.identityChanged('another');
+  assert.equal(journey.takeFirstSaveWelcome('fictional:one'), false);
+  join();
+  journey.signOut();
+  assert.equal(journey.takeFirstSaveWelcome('fictional:one'), false);
+  join();
+  now += 24*60*60*1000;
+  assert.equal(journey.takeFirstSaveWelcome('fictional:one'), false);
+});

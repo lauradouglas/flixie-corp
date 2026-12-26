@@ -57,6 +57,9 @@ export const pendingFilm = (pending: PendingSave): Film => makeFilm(pending.film
 /** One bounded, tab-local product intent. Consent never controls keeping a film. */
 export class SignupJourney {
   private state: JourneyState = empty();
+  // UI only, for the current signup session. Never persist this or use the
+  // consent-gated firstSave analytics marker to decide what members see.
+  private welcome?: {owner: string; expiresAt: number};
   private listeners = new Set<() => void>();
   constructor(private storage: Storage, private now = Date.now, private track: (event: SignupEvent, properties: SignupProperties) => void = (event, properties) => websiteAnalytics().capture(event, properties), private canMeasure=()=>typeof window!=='undefined'&&websiteAnalytics().choice==='accepted') {
     try {
@@ -121,12 +124,23 @@ export class SignupJourney {
     if (!auth || auth.expiresAt <= this.now()) return;
     const owner = signupOwner(uid,id), created = auth.createdUid === uid;
     if (auth.createdUid && !created) { this.signOut(); return; }
+    this.welcome = created ? {owner, expiresAt:this.now()+24*60*60*1000} : undefined;
     this.event(created ? 'website_signup_completed' : 'website_signin_completed', { auth_method:auth.method });
     this.update({ ...this.state, auth:null, firstSave:!this.canMeasure()?null:created ? { owner, expiresAt:this.now()+24*60*60*1000 } : this.state.firstSave?.owner === owner ? this.state.firstSave : null });
   }
   stopMeasuring() { if(this.state.firstSave)this.update({...this.state,firstSave:null}); }
-  signOut() { this.update({ ...this.state, auth:null, pending:this.state.pending?.owner ? null : this.state.pending, firstSave:null }); }
+  takeFirstSaveWelcome(owner: string) {
+    if (this.welcome?.owner !== owner) return false;
+    const active = this.welcome.expiresAt > this.now();
+    this.welcome = undefined;
+    return active;
+  }
+  signOut() {
+    this.welcome = undefined;
+    this.update({ ...this.state, auth:null, pending:this.state.pending?.owner ? null : this.state.pending, firstSave:null });
+  }
   identityChanged(uid: string | null) {
+    if (!uid || !this.welcome?.owner.startsWith(uid+':')) this.welcome = undefined;
     const owner = this.state.pending?.owner;
     if (owner && (!uid || !owner.startsWith(uid+':'))) this.update({ ...this.state, pending:null, firstSave:null });
   }
