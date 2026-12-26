@@ -79,6 +79,9 @@ export function renderHead(page: PageId) {
     if(pick){
       graph.push({
         '@type':'BlogPosting', '@id':url+'#article', headline:pick.title,
+        ...(pick.subjectMovieId && {about:{
+          '@type':'Movie', name:pick.subjectMovieTitle, url:site.origin+'/movies/'+pick.subjectMovieId
+        }}),
         description:pick.deck, author:{'@id':site.origin+'/#organization'},
         publisher:{'@id':site.origin+'/#organization'},
         mainEntityOfPage:{'@id':url+'#webpage'}, inLanguage:'en-GB',

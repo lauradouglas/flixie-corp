@@ -1,0 +1,125 @@
+{
+  "slug": "what-to-watch-after-interstellar",
+  "content": {
+    "subjectMovieId": 157336,
+    "title": "Which bit of Interstellar stayed with you?",
+    "deck": "What to watch after Interstellar? Find six films matched to the moments you loved, from the docking scene to Cooper’s video messages, and vote for your favourite.",
+    "byline": "Flixie",
+    "spoilerFree": false,
+    "intro": [
+      "We’ve paired six moments from Interstellar with six films to watch next."
+    ],
+    "coverFilmIds": [
+      "aftersun",
+      "martian",
+      "about-time",
+      "arrival"
+    ],
+    "films": [
+      {
+        "id": "aftersun",
+        "mediaId": 965150,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "There’s a horrible little gap between someone finishing a story on a recording and you remembering they can’t hear your reply. Cooper has to sit through that gap over and over again.",
+          "In Aftersun, eleven-year-old Sophie takes a camcorder on holiday to Turkey with her dad, Calum. She asks him what he imagined his life would look like back when he was her age. Years later, that scrappy holiday footage has become a way to ask him questions she didn’t know she had.",
+          "Watch what happens when Calum gets hold of the camera. For a little while, you get to see Sophie the way he saw her."
+        ],
+        "cue": "For the video messages",
+        "source": ""
+      },
+      {
+        "id": "martian",
+        "mediaId": 286217,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "The best thing about the docking scene is the moment you realise you understand the plan. The station is spinning. Cooper has to spin too. Suddenly you have a very strong opinion about the speed of a spacecraft.",
+          "The Martian gives you that feeling for the better part of two hours. Mark Watney is stranded on Mars with a limited food supply and a bag of potatoes. By the time he starts working out how to water them, you’re doing the sums with him.",
+          "It’s also very funny. Somewhere in the middle of an extraordinary feat of human ingenuity, a man still has to put up with a colleague’s terrible taste in music."
+        ],
+        "cue": "For the docking scene",
+        "source": ""
+      },
+      {
+        "id": "about-time",
+        "mediaId": 122906,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "On the water planet, an hour costs seven years back on Earth. It’s hard to hear that exchange rate without immediately working out how old everyone you love would be when you got home.",
+          "Tim, the young man in About Time, has the opposite problem. He can go back and have another go. At first that’s mostly useful for dates, awkward silences and the odd spectacularly bad first impression.",
+          "Then there’s his dad, a table tennis bat and a house in Cornwall. See if the day you’d most like to live twice is still the same by the time the credits roll."
+        ],
+        "cue": "For the lost years",
+        "source": ""
+      },
+      {
+        "id": "contact",
+        "mediaId": 686,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "Before Interstellar gets anywhere near a rocket, there’s a little girl in a bedroom insisting that something is trying to tell her something. Give that child a radio and you’re halfway to meeting Ellie Arroway.",
+          "In Contact, Ellie spends her working life listening for a signal from another civilisation. There are whole banks of expensive equipment at her disposal, yet one of the most thrilling things in the film is the sight of Jodie Foster wearing headphones.",
+          "Try watching this one with the volume up. You’ll find yourself listening to the static along with her."
+        ],
+        "cue": "For the mystery",
+        "source": ""
+      },
+      {
+        "id": "moon",
+        "mediaId": 17431,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "While the others go down to the surface, Romilly stays on board. There’s a whole other film in the question of what he does on an ordinary Tuesday, all by himself, when nothing needs fixing.",
+          "Sam Bell is coming to the end of a three-year stint on a lunar mining base. He tends his plants, works on a model village and looks forward to going home. His closest colleague is a computer with a surprisingly expressive little face.",
+          "Get to know the rhythms of Sam’s working day. The more familiar the place feels, the better this one works."
+        ],
+        "cue": "For the isolation",
+        "source": ""
+      },
+      {
+        "id": "arrival",
+        "mediaId": 329865,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "Pick up a watch after Interstellar and it’s hard to see it as just a way of telling the time. Arrival pulls off a similar trick with a circle of ink.",
+          "When twelve spacecraft appear around the world, linguist Louise Banks has to work out how to ask the visitors why they’re here. How do you explain what a question is? How do you know you’ve both agreed on the word “you”?",
+          "Give this one a quiet evening. By the end, you might want to go straight back to the beginning and sit with those first few minutes again."
+        ],
+        "cue": "For the way time bends",
+        "source": ""
+      }
+    ],
+    "cueLabel": "Why we picked it",
+    "closingTitle": "Where to start",
+    "closing": "Still torn? Put The Martian on tonight if you want the relief of a problem you can solve. Save Aftersun for the evening you’ve got time to ring someone afterwards.",
+    "poll": {
+      "question": "What’s your favourite scene in Interstellar?",
+      "options": [
+        {
+          "filmId": "aftersun",
+          "label": "Cooper watching the video messages"
+        },
+        {
+          "filmId": "martian",
+          "label": "Docking with the spinning Endurance"
+        },
+        {
+          "filmId": "about-time",
+          "label": "The waves on Miller’s planet"
+        },
+        {
+          "filmId": "contact",
+          "label": "Murph finding a pattern in the dust"
+        },
+        {
+          "filmId": "moon",
+          "label": "Romilly welcoming the crew back"
+        },
+        {
+          "filmId": "arrival",
+          "label": "Cooper behind the bookshelf"
+        }
+      ]
+    }
+  }
+}

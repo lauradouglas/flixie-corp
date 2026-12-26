@@ -1,3 +1,4 @@
+import { publishedPickHref } from './guideLinks';
 import {
   createContext,
   lazy,
@@ -336,13 +337,13 @@ export function PickFilmActions({
   );
 }
 
-export function PickCollectionEntry({ pick }: { pick: FlixiePick }) {
+export function PickCollectionEntry({ pick, compact = false }: { pick: FlixiePick; compact?:boolean }) {
   const controls = useContext(PickActions);
   if (!pick.films.some(f => pickMediaId(f) > 0)) return null;
-  return <aside className="fx-pick-save-benefit">
-    <h2>Make these picks your own.</h2>
-    <p>Choose all or just a few for your Watchlist. Seen a film already? Log it with an optional rating. Your choices stay with you through signup.</p>
+  return <aside className={compact ? "fx-pick-compact-save" : "fx-pick-save-benefit"}>
+    {!compact && <><h2>Make these picks your own.</h2>
+    <p>Choose all or just a few for your Watchlist. Seen a film already? Log it with an optional rating. Your choices stay with you through signup.</p></>}
     {controls ? <button type="button" className="fx-button fx-primary" disabled={!controls.canRate} onClick={() => controls.collection(pick)}>Choose titles from this post</button> :
-      <a className="fx-button fx-primary" href={`/app/join?next=${encodeURIComponent(`/picks/${pick.slug}`)}`}>Sign up to keep your picks</a>}
+      <a className="fx-button fx-primary" href={`/app/join?next=${encodeURIComponent(publishedPickHref(pick))}`}>Sign up to keep your picks</a>}
   </aside>;
 }

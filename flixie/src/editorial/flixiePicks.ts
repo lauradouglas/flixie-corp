@@ -17,7 +17,18 @@ export interface PickFilm {
   yearSource?: string;
   yearNote?: string;
 }
+export const interstellarGuide = 'what-to-watch-after-interstellar';
+export const doomsdayGuide = 'what-to-watch-before-avengers-doomsday';
+export const castGuide = 'avengers-doomsday-cast-non-superhero-movies';
+export interface PickPoll {
+  mode?: 'titles' | 'matches';
+  question: string;
+  options: { filmId:string; label:string }[];
+}
 export interface FlixiePick {
+  subjectMovieId?: number | null;
+  subjectMovieTitle?: string;
+  poll?: PickPoll;
   slug: string;
   title: string;
   deck: string;
@@ -76,19 +87,24 @@ export const pickPosterUrl = (
 export const pickForPath = (path: string) =>
   flixiePicks.find((pick) => pickPath(pick) === path.replace(/\/$/, ''));
 export const isPicksPath = (path: string) =>
-  path === picksPath || /^\/picks\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path);
+  path === picksPath || path === '/picks-reader' || /^\/picks\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path);
 export function pickCoverFilms(pick: FlixiePick) {
   // Respect the editor's order, then fill missing or repeated cover slots.
   const byId = new Map(pick.films.map(film => [film.id, film]));
   const ids = new Set([...pick.coverFilmIds, ...byId.keys()]);
   return [...ids].filter(id => byId.has(id)).slice(0, 4).map(id => byId.get(id)!);
 }
+export const pickDocumentTitle = (pick: FlixiePick) => pick.slug === interstellarGuide
+  ? 'What to Watch After Interstellar – 6 Films | Flixie Picks'
+  : pick.slug === castGuide
+    ? 'Avengers: Doomsday Cast in 6 Non-Superhero Films | Flixie Picks'
+    : `${pick.title} | Flixie Picks`;
 export const pickPages = Object.fromEntries(
   flixiePicks.map((pick) => [
     `pick-${pick.slug}`,
     {
       path: pickPath(pick),
-      title: `${pick.title} | Flixie Picks`,
+      title: pickDocumentTitle(pick),
       description: pick.deck,
       label: pick.title,
     },

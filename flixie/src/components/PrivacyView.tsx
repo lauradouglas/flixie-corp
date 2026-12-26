@@ -56,6 +56,7 @@ export default function PrivacyView() {
                 <ul className="list-disc pl-4 space-y-1 text-xs text-text-secondary">
                   <li><strong>Movie and TV activity:</strong> Watchlists, viewing history and progress, ratings, reviews, recommendations, favourites, custom lists, and list contributions.</li>
                   <li><strong>Social activity:</strong> Friends, groups, collaborative lists, watch requests, responses, group activity, chat messages, and watch-request messages.</li>
+                  <li><strong>Flixie Picks polls:</strong> When you vote, we store your choice with your account so you can see and change it. After voting, readers see overall percentages and a vote total. We don’t show them who voted for each answer. Deleting your account removes your vote.</li>
                   <li><strong>Community information:</strong> We store your community memberships, discussions, replies, mentions, reactions, follows, saved posts, and community sharing and notification preferences to provide Flixie’s community features. Saved posts and hidden or muted content preferences are personal controls and are not published as posts.</li>
                   <li><strong>Safety and support:</strong> Reports, blocked-user records, moderation decisions, and information you include in support communications.</li>
                 </ul>

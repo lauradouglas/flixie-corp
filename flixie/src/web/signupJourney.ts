@@ -43,6 +43,7 @@ export function signupEntry(path: string): SignupEntry {
   if (/^\/movies\/[1-9]\d*\/?$/.test(pathname)) return 'movie_detail';
   if (/^\/shows\/[1-9]\d*\/?$/.test(pathname)) return 'show_detail';
   if (pathname === '/picks') return 'picks_index';
+  if (pathname === '/picks-reader') return 'picks_article';
   if (/^\/picks\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pathname)) return 'picks_article';
   return 'navigation';
 }

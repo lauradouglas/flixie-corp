@@ -7,7 +7,8 @@ import {JSDOM} from 'jsdom';
 import PicksPage, {PicksHomeCarousel, PicksHomeSection, PickArticle, PickCard} from '../src/editorial/PicksPage';
 import PublicBrowseHeader from '../src/web/PublicBrowseHeader';
 import {flixiePicks,pickPath,pickPosterPath,pickCoverFilms} from '../src/editorial/flixiePicks';
-import {guideLinksFor} from '../src/editorial/guideLinks';
+import {guideLinksFor, linksForPath, movieLinksFromIndex} from '../src/editorial/guideLinks';
+import { FilmPickTeaser, GuideNavigation } from '../src/editorial/GuideNavigation';
 import {pageFromPath} from '../src/site';
 import {safeNext} from '../src/web/routing';
 import {renderHead} from '../src/seo';
@@ -16,7 +17,7 @@ const pick=flixiePicks[0];
 test('published guides link from their featured titles and related reading only while published', () => {
   const january = {...pick, slug: 'january-2027-movie-release-dates-uk-us',
     films: [{...pick.films[0], mediaId: 621304, mediaKind: 'movie' as const}]};
-  const avengers = {...pick, slug: 'what-to-watch-before-avengers-doomsday',
+  const avengers = {...pick, subjectMovieId: 1003596, slug: 'what-to-watch-before-avengers-doomsday',
     films: [{...pick.films[0], mediaId: 84958, mediaKind: 'show' as const}]};
   const [dates, watchOrder] = guideLinksFor([january, avengers]);
   assert.equal(dates.href, pickPath(january));
@@ -147,4 +148,54 @@ test('TV and mixed posts have accurate public navigation and artwork labels',()=
   assert.equal(document.querySelector('.fx-pick-sources summary')?.textContent,'Title details & artwork');
   assert(document.querySelector('a[href="/shows/1399"]'));
  }
+});
+
+test('any published title list links every film, including non-covers, with no show ID collisions', () => {
+  const article = {...pick, slug:'unexpected-seasonal-post', subjectMovieId:329865};
+  const another = {...pick, slug:'any-other-slug', films:[pick.films[7]]};
+  const tv = {...pick, slug:'television', films:[{...pick.films[7], mediaKind:'show' as const, mediaId:965150}]};
+  const links = guideLinksFor([article, another, tv]);
+  assert.equal(links[0].from.filter((p)=>p==='/movies/329865').length,1);
+  assert.deepEqual(linksForPath(links,'/movies/965150').map((link)=>link.href),
+    ['/picks/unexpected-seasonal-post','/picks/any-other-slug']);
+  assert.deepEqual(linksForPath(links,'/shows/965150').map((link)=>link.href),['/picks/television']);
+  assert.equal(linksForPath(links,'/movies/12').length,0);
+  assert.throws(()=>movieLinksFromIndex({items:[{movieIds:[123],post:{...pick,slug:'../broken'}}]}));
+});
+
+test('visiting a movie finds new Picks between builds and drops archived links on return', async (t) => {
+  const dom = new JSDOM('<div id="root"></div>', {url:'https://www.flixie.co.uk/movies/965150', pretendToBeVisual:true});
+  const {window} = dom;
+  const old = {window:globalThis.window, document:globalThis.document, fetch:globalThis.fetch};
+  Object.assign(globalThis, {window,document:window.document,IS_REACT_ACT_ENVIRONMENT:true});
+  let items = ['new-one','new-two'].map((slug)=>({movieIds:[965150],
+    post:{...pick,slug,title:slug,films:pickCoverFilms(pick)}}));
+  const reads: string[] = [];
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options?.credentials,'omit');
+    reads.push(new URL(String(url)).pathname);
+    return Response.json({items});
+  };
+  const {createRoot} = await import('react-dom/client');
+  const element=window.document.getElementById('root')!;
+  const root=createRoot(element);
+  t.after(async()=>{ await act(async()=>root.unmount());Object.assign(globalThis,old);window.close(); });
+  async function visit(id:number) {
+    const path='/movies/'+id;
+    await act(async()=>{root.render(<><FilmPickTeaser path={path}/><GuideNavigation path={path}/></>);});
+  }
+  await act(async()=>root.render(<><FilmPickTeaser path="/movies/965150" initial/><GuideNavigation path="/movies/965150" initial/></>));
+  assert.equal(reads.length,0,'The static shell leaves the refresh to the interactive page');
+  await visit(965150);
+  assert.deepEqual(reads,['/picks/links/movies']);
+  assert.deepEqual([...element.querySelectorAll('.fx-film-picks a')].map((a)=>a.getAttribute('href')),
+    ['/picks-reader?post=new-one','/picks-reader?post=new-two']);
+  assert.equal(element.querySelectorAll('.fx-film-pick-art img').length,4);
+  assert.equal(element.querySelectorAll('.fx-guide-navigation a').length,2);
+  await visit(34);
+  assert.equal(element.querySelector('a'),null);
+  items=[];
+  await visit(965150);
+  assert.equal(element.querySelector('a'),null);
+  assert.equal(safeNext('/picks-reader?post=new-one#pick-film-arrival'),'/picks-reader?post=new-one#pick-film-arrival');
 });
