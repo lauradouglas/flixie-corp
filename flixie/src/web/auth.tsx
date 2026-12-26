@@ -37,9 +37,9 @@ export interface Session {
   error: string;
   api: FlixieApi;
   local: boolean;
-  signIn: (name: string, password: string) => Promise<void>;
-  join: (email: string, password: string, data: JsonObject) => Promise<void>;
-  provider: (name: "google" | "apple", mode?: 'signup' | 'sign_in') => Promise<void>;
+  signIn: (name: string, password: string, intent?: 'log') => Promise<void>;
+  join: (email: string, password: string, data: JsonObject, intent?: 'log') => Promise<void>;
+  provider: (name: "google" | "apple", mode?: 'signup' | 'sign_in', intent?: 'log') => Promise<void>;
   signOut: () => Promise<void>;
   reset: (email: string) => Promise<void>;
   reloadProfile: () => Promise<void>;
@@ -236,9 +236,9 @@ export function AuthProvider({ children, fallback }: { children: ReactNode; fall
     api,
     local: config.local,
     reloadProfile,
-    signIn: async (name, password) => {
+    signIn: async (name, password, intent) => {
       const journey = signupJourney();
-      journey.beginAuth('email','sign_in');
+      journey.beginAuth('email','sign_in',intent);
       try {
         const sdk = requireAuth();
         await ensureLocal();
@@ -252,9 +252,9 @@ export function AuthProvider({ children, fallback }: { children: ReactNode; fall
         await signInWithEmailAndPassword(sdk, email, password);
       } catch (error) { journey.authFailed(); throw error; }
     },
-    join: async (email, password, data) => {
+    join: async (email, password, data, intent) => {
       const journey = signupJourney();
-      journey.beginAuth(auth?.currentUser ? journey.getSnapshot().auth?.method ?? 'email' : 'email','signup');
+      journey.beginAuth(auth?.currentUser ? journey.getSnapshot().auth?.method ?? 'email' : 'email','signup',intent);
       creatingProfile.current = true;
       try {
         const sdk = requireAuth();
@@ -275,9 +275,9 @@ export function AuthProvider({ children, fallback }: { children: ReactNode; fall
       } catch (error) { journey.authFailed(); throw error; }
       finally { creatingProfile.current = false; }
     },
-    provider: async (name, mode = 'sign_in') => {
+    provider: async (name, mode = 'sign_in', intent) => {
       const journey = signupJourney();
-      journey.beginAuth(name,mode);
+      journey.beginAuth(name,mode,intent);
       try {
         const sdk = requireAuth();
         if (config.local)

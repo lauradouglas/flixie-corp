@@ -1,0 +1,85 @@
+/* Keep the existing cinematic header and its artwork in charge of the entire first row.
+   Only the action area changes on phones, including in the public HTML. */
+.flixie-web .fx-film-initial { display: none; }
+@media (max-width: 680px), (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
+  .flixie-web .fx-cinematic-title .fx-film-detail .fx-film-initial + .fx-guest-title-actions,
+  .flixie-web .fx-cinematic-title:has(.fx-film-initial) + .fx-initial-viewing { display: none; }
+  .flixie-web .fx-film-controls.fx-film-initial { display: block; }
+}
+
+.flixie-web .fx-film-controls { grid-area: actions; container: film-controls / inline-size; min-width: 0; margin-top: 1rem; }
+.flixie-web .fx-film-pair, .flixie-web .fx-film-more { display: grid; grid-template-columns: minmax(0,10fr) minmax(0,9fr); gap: 10px; }
+.flixie-web .fx-film-more { margin-top: 8px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.flixie-web .fx-film-controls .fx-button {
+  min-height: 52px;
+  padding: 8px;
+  gap: 8px;
+  white-space: normal;
+  line-height: 1.35;
+  font-size: .9375rem;
+  font-weight: 750;
+  border: 0;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-film-pair .fx-title-rate { background: var(--fx-brand); color: white; }
+.flixie-web .fx-film-pair .fx-title-rate small { display: block; font-size: .75rem; }
+.flixie-web .fx-film-pair .fx-title-watchlist { background: var(--fx-lift); color: var(--fx-ink); }
+.flixie-web .fx-film-pair .fx-title-watchlist svg { color: var(--fx-gold); }
+.flixie-web .fx-film-more .fx-button { min-height: 46px; color: var(--fx-ink); background: var(--fx-surface); font-size: .875rem; }
+.flixie-web .fx-film-more .fx-title-favourite svg { color: var(--fx-danger); }
+.flixie-web .fx-film-more .fx-title-share svg { color: var(--fx-share); }
+.flixie-web .fx-film-more .fx-title-desktop-label { display: none; }
+.flixie-web .fx-film-more .fx-title-mobile-label { display: inline; }
+.flixie-web .fx-film-more .fx-favourite-feedback { grid-row: 2; grid-column: 1/-1; }
+.flixie-web .fx-film-controls .fx-film-viewing { min-block-size: 0; margin: 14px 0 0; padding: 0; border: 0; }
+.flixie-web .fx-film-controls .fx-analytics-space:not(:empty) { margin-top: 14px; }
+.flixie-web .fx-film-viewing .fx-provider-overview-heading { gap: 0 6px; margin-bottom: 6px; min-height: 44px; }
+.flixie-web .fx-film-viewing h2 { font-size: 1.25rem; margin: 0; }
+.flixie-web .fx-film-country, .flixie-web .fx-film-source .fx-text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 4px;
+  padding: 0;
+  color: var(--fx-purple);
+  font-size: .875rem;
+  font-weight: 700;
+}
+.flixie-web .fx-film-viewing > p { margin: 0 0 10px; color: var(--fx-muted); font-size: .875rem; }
+.flixie-web .fx-film-offers { padding-inline: 14px; background: var(--fx-surface); border-radius: 14px; }
+.flixie-web .fx-film-offer {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 0;
+  gap: 8px;
+  text-align: left;
+  color: var(--fx-ink);
+  line-height: 1.45;
+}
+.flixie-web .fx-film-offer + .fx-film-offer { border-top: 1px solid var(--fx-line); }
+.flixie-web .fx-film-offer > span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.flixie-web .fx-film-offer strong { display: block; font-size: .9375rem; font-weight: 750; }
+.flixie-web .fx-film-offer small { display: block; font-size: .8125rem; color: var(--fx-muted); }
+.flixie-web .fx-film-offer img { flex: none; border-radius: 8px; object-fit: contain; }
+.flixie-web .fx-film-offer svg { flex: none; color: var(--fx-purple); }
+.flixie-web .fx-film-offer .fx-film-ticket { box-sizing: content-box; padding: 10px; margin-right: 4px; border-radius: 12px; color: var(--fx-mint, #82e5d5); background: #1b373a; }
+.flixie-web .fx-film-source { display: flex; align-items: center; justify-content: space-between; gap: 0 8px; flex-wrap: wrap; }
+.flixie-web .fx-film-source small { flex: 1 1 8rem; font-size: .75rem; line-height: 1.4; color: var(--fx-muted); }
+.flixie-web .fx-film-countries .fx-country-list button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; color: var(--fx-ink); }
+.flixie-web .fx-film-countries .fx-country-list button + button { border-top: 1px solid var(--fx-line); }
+.flixie-web .fx-film-countries .fx-country-list button[aria-pressed=true] { color: var(--fx-purple); }
+.flixie-web .fx-film-countries input { width: 100%; margin-block: 14px; }
+.flixie-web .fx-film-signup { margin: 4px 0 16px; padding: 0; background: none; }
+.flixie-web .fx-film-signup strong { font-size: 1.125rem; }
+.flixie-web .fx-film-email { width: 100%; min-height: 48px; margin-top: 12px; color: var(--fx-ink); background: var(--fx-lift); }
+.flixie-web .fx-film-signup + .fx-signup-watching { margin-bottom: 16px; }
+@container film-controls (max-width: 21rem) {
+  .flixie-web .fx-film-viewing h2 { font-size: 1.125rem; }
+}
+@container film-controls (max-width: calc(116px + 10.3125rem)) {
+  .flixie-web .fx-film-pair, .flixie-web .fx-film-more { grid-template-columns: minmax(0,1fr); }
+  .flixie-web .fx-film-offer img { display: none; }
+}

@@ -6,6 +6,7 @@ import { FilmMeta, Poster, Sheet } from "./components";
 import { errorMessage } from "./hooks";
 import type { Film } from "./models";
 import { navigate } from "./routing";
+import { signupJourney, signupOwner } from "./signupJourney";
 import { saveWatchDraft, WatchDraftError, type WatchDraft, type WatchCheckpoint } from "./watchLogSubmission";
 import { WatchRatingOptions } from "./WatchRatingOptions";
 import { WatchCompanions } from "./WatchCompanions";
@@ -51,6 +52,8 @@ export function WatchLog({ film, initialRating, onClose, onSaved }: {
     submitting.current = true; setBusy(true); setError("");
     try {
       const result = await saveWatchDraft(api, checkpoint, draft, () => {
+        // The watch has a receipt even if the optional review later needs a retry.
+        signupJourney().recordLog(signupOwner(checkpoint.actorUid, checkpoint.owner));
         if (active.current) setWatchSaved(true);
       });
       if (active.current) onSaved(result.includedReview);

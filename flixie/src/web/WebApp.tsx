@@ -51,6 +51,8 @@ import { InitialTitle, PublicTitleShell } from "./PublicTitleShell";
 import PersonPage, { PublicPersonShell } from "./PersonPage";
 import UserProfilePage from './UserProfilePage';
 import { InitialPerson } from "./personContext";
+import FirstSaveScreen from "./FirstSaveScreen";
+import {mobileTaskQuery} from "./mobileTaskViewport";
 import MobileAppPrompt from "./MobileAppPrompt";
 import DownloadPrompt from "./DownloadPrompt";
 import { renderHead } from "../seo";
@@ -60,7 +62,8 @@ import NotificationsPage, { NotificationBell, NotificationPanel } from './Notifi
 import MobileNavigation, { desktopNavigation, activeNavigation } from "./MobileNavigation";
 import PublicBrowseHeader from './PublicBrowseHeader';
 import PublicHomePage,{PublicHomeShell} from './PublicHome';
-import WebsiteAnalyticsChoice from '../components/WebsiteAnalyticsChoice';
+import {useMobileTask} from './useMobileTask';
+import WebsiteAnalyticsChoice, {AnalyticsPlacement, AnalyticsSpace} from '../components/WebsiteAnalyticsChoice';
 
 export default function WebApp({publicHome=false}:{publicHome?:boolean}) {
   const initialTitle = useContext(InitialTitle);
@@ -144,11 +147,20 @@ export function ConnectedApp() {
     ? () => window.history.back() : undefined;
   const library = useWatchlistLibrary(user, memberOwner, libraryRevision,
     route.page === 'watchlist' && route.view !== 'watched', route.page === 'home' || (route.page === 'notifications' && wideNotifications));
-  const { pending } = useSignupJourney();
+  const [firstSave, setFirstSave] = useState<{owner: string; film: Film} | null>(null);
+  const { pending, journey } = useSignupJourney();
+  function welcomeAfterSave(film: Film, alreadySaved = false) {
+    if (!user || !journey.takeFirstSaveWelcome(signupOwner(identity?.uid ?? user.externalId, user.id))) return false;
+    if (alreadySaved || library.data?.length || film.kind !== 'movie' || !window.matchMedia?.(mobileTaskQuery).matches) return false;
+    setFirstSave({owner:memberOwner, film});
+    return true;
+  }
+  useEffect(() => { setFirstSave(null); }, [memberOwner]);
   const saveLink = useSaveLink(route.page);
   usePendingSave({...library, loading: library.loading || library.refreshing}, (film, alreadySaved) => {
     refreshLibrary();
     setAction(previous => previous?.type === 'login' ? null : previous);
+    if (welcomeAfterSave(film, alreadySaved)) return;
     setToast(`${film.title} ${alreadySaved ? 'is already in' : 'saved to'} your Watchlist`);
   });
   useEffect(() => {
@@ -162,6 +174,13 @@ export function ConnectedApp() {
     // Navigation ends the previous route's preview or authentication dialog.
     setAction(previous => previous?.type === 'plan' || previous?.type === 'login' || previous?.type === 'choose-watch' ? null : previous);
   }, [JSON.stringify(route)]);
+  // Resume only the open dialog, after both identity and profile are ready.
+  // A cancelled login or a navigation must never open a stale diary entry.
+  useEffect(() => {
+    if (!user || route.page !== 'title' || route.kind !== 'movie') return;
+    setAction(current => current?.type === 'login' && current.log?.id === route.id
+      ? {type:'log', film:current.log} : current);
+  }, [user?.id, identity?.uid, route]);
   useEffect(() => {
     if (!toast) return;
     const timeout = setTimeout(() => setToast(""), 4000);
@@ -243,7 +262,10 @@ export function ConnectedApp() {
       } else {
         refreshLibrary();
       }
-      if (enabled) signupJourney().firstSaved(signupOwner(identity?.uid ?? user.externalId, owner));
+      if (enabled) {
+        if (!actions.saved(film)) journey.recordSave(signupOwner(identity?.uid ?? user.externalId, owner), film);
+        if (welcomeAfterSave(film)) return;
+      }
       setToast(
         enabled ? "Saved to your watchlist" : "Removed from your watchlist",
       );
@@ -259,7 +281,14 @@ export function ConnectedApp() {
     }
   }
   const actions: PageActions = {
-    open: setAction,
+    open: next => {
+      if (next.type === 'login' && next.log) {
+        // Logging replaces an abandoned guest save, never an account's retry.
+        if (pending?.phase === 'ready' && !pending.owner) journey.clear();
+        journey.entry('movie_detail', 'log');
+      }
+      setAction(next);
+    },
     save,
     saved: (film) =>
       (library.data ?? []).some(
@@ -291,6 +320,7 @@ export function ConnectedApp() {
         <TitlePage
           id={route.id}
           kind={route.kind}
+          mobile={mobile}
           watchlist={library}
           backToWatchlist={backToWatchlist}
           actions={actions}
@@ -340,11 +370,16 @@ export function ConnectedApp() {
     }
     return <HomePage user={user} library={library} actions={actions} revision={plansRevision} libraryRevision={libraryRevision}/>;
   }
+  const mobile = useMobileTask();
+  const signupFilm = action?.type === 'login'
+    ? action.log ?? (mobile && route.page === 'title' && route.kind === 'movie' ? action.save : undefined)
+    : undefined;
+  const [analyticsSpace, setAnalyticsSpace] = useState<HTMLDivElement | null>(null);
   const activePage = activeNavigation(route, user?.id ?? '');
   const desktopPage = ['explore', 'title', 'person', 'search'].includes(route.page) ? 'explore' : activePage;
   const footer = <>
     <Footer year={new Date().getFullYear()} compact />
-    <WebsiteAnalyticsChoice page={route.page === 'title' || route.page === 'person' ? undefined : pageFromPath(window.location.pathname)}
+    <WebsiteAnalyticsChoice inline={analyticsSpace} page={route.page === 'title' || route.page === 'person' ? undefined : pageFromPath(window.location.pathname)}
       pathname={window.location.pathname}
       authenticated={session.loading ? 'pending' : Boolean(user || identity)} />
   </>;
@@ -422,7 +457,10 @@ export function ConnectedApp() {
             const selected=signupJourney().getSnapshot().pending;
             if (selected && !user) setAction({type:'login',save:pendingFilm(selected)});
           }}/>
-          {content()}
+          <AnalyticsPlacement.Provider value={mobile ? setAnalyticsSpace : null}>
+            {content()}
+            {authPage && <AnalyticsSpace/>}
+          </AnalyticsPlacement.Provider>
           {user && activePage === 'profile' && <div className="fx-mobile-account-tools"><button type="button" className="fx-button" onClick={() => void signOut()}><LogOut size={18} aria-hidden="true"/>Sign out</button></div>}
         </main>
         {user && footer}
@@ -445,6 +483,7 @@ export function ConnectedApp() {
         <WatchOptions
           key={`${action.film.kind}:${action.film.id}`}
           film={action.film}
+          viewing={action.viewing}
           onClose={() => setAction(null)}
         />
       )}
@@ -489,22 +528,35 @@ export function ConnectedApp() {
       {action?.type === "login" && (
         <Sheet
           title={
-            action.save
+            action.log ? "Log & rate" : signupFilm ? "Save to Watchlist" : action.save
               ? `Save ${action.save.title} for another night`
               : "Make Flixie yours"
           }
           onClose={() => setAction(null)}
         >
           <AuthForm
-            initialJoin={Boolean(pending)}
+            initialJoin={Boolean(pending || action.log)}
+            filmContext={signupFilm}
+            intent={action.log ? 'log' : undefined}
             onComplete={() => {
-              setAction(null);
+              if (!action.log) setAction(null);
             }}
           />
         </Sheet>
       )}
       {action?.type === "plan" && (
         <WatchPlanPreview plan={action.plan} onClose={() => setAction(null)} />
+      )}
+      {user && firstSave?.owner === memberOwner && (
+        <FirstSaveScreen film={firstSave.film} saved={actions.saved}
+          onClose={() => setFirstSave(null)}
+          onSaved={film => {
+            journey.recordSave(signupOwner(identity?.uid ?? user.externalId, user.id), film);
+            setFirstSave(null);
+            refreshLibrary();
+            setToast(`${film.title} saved to your watchlist`);
+            navigate('/app/watchlist');
+          }}/>
       )}
       {user && <MobileNavigation active={activePage} backToWatchlist={backToWatchlist}/>}
       {user && <MobileAppPrompt />}

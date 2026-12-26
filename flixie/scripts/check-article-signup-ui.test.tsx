@@ -13,7 +13,7 @@ async function fixture(guest=true, existing: number[] = []){
  dom.window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}} as unknown as MediaQueryList);
  dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
  const file=resolve(`.impeccable/review/article-ui-${process.pid}-${sequence++}.mjs`);await mkdir(resolve('.impeccable/review'),{recursive:true});
- const result=await build({stdin:{contents:`export {ConnectedPickActions,PickCollectionEntry} from './src/editorial/PickFilmActions';export {SessionContext} from './src/web/auth';export {FlixieApi} from './src/web/api';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
+ const result=await build({stdin:{contents:`export {ConnectedPickActions,PickCollectionEntry} from './src/editorial/PickFilmActions';export {SessionContext} from './src/web/auth';export {websiteAnalytics} from './src/websiteAnalytics';export {signupJourney} from './src/web/signupJourney';export {FlixieApi} from './src/web/api';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
  await writeFile(file,result.outputFiles[0].text);const m=await import(pathToFileURL(file).href);
  const identity={uid:'fictional-reader',token:async()=> 'fixture'};
  const member={id:'fixture-member',externalId:identity.uid,username:'film_friend',firstName:'Sam',avatar:{},profileBadges:[],country:'GB',completedSetup:true};
@@ -54,7 +54,7 @@ async function fixture(guest=true, existing: number[] = []){
   const button=[...dom.window.document.querySelectorAll<HTMLButtonElement>(`${scope} button`)].find(b=>b.textContent?.trim()===text||b.getAttribute('aria-label')===text);
   assert(button,`Missing button ${text}`);assert(!button.disabled,`Disabled button ${text}`);await act(async()=>button.click());await settle();
  }
- return {dom,calls,click,get libraryReads(){return libraryReads;},fail:()=>{fail=true;},holdWrites:(gate:Promise<void>)=>{pendingWrite=gate;},signIn:async()=>{session={...session,user:member,identity};await act(async()=>render());await settle();},cleanup:async()=>{await act(async()=>root.unmount());dom.window.close();await unlink(file);},settle};
+ return {dom,calls,click,runtime:m,get libraryReads(){return libraryReads;},fail:()=>{fail=true;},holdWrites:(gate:Promise<void>)=>{pendingWrite=gate;},signIn:async()=>{session={...session,user:member,identity};await act(async()=>render());await settle();},cleanup:async()=>{await act(async()=>root.unmount());dom.window.close();await unlink(file);},settle};
 }
 test('a watchlist-only collection confirms both bookmarks without reloading membership', async () => {
  const f=await fixture(false);try{
@@ -109,10 +109,21 @@ test('article choices survive close and signup; confirmation writes only the sel
 });
 test('watch-only entry has no score; a failed save keeps choices and can retry',async()=>{
  const f=await fixture(false);try{
+  const analytics=f.runtime.websiteAnalytics(), events:string[]=[];
+  await analytics.choose('accepted');
+  analytics.capture=(name:string)=>events.push(name);
+  const journey=f.runtime.signupJourney();
+  await act(async()=>{
+    journey.beginAuth('email','signup');
+    journey.profileCreated('fictional-reader');
+    journey.profileReady('fictional-reader','fixture-member');
+  });
   await f.click('Choose titles from this post');await f.click('I’ve watched','section[aria-label="Alien"]');f.fail();await f.click('Save 1 choice');
   assert.equal(f.dom.window.document.querySelector('[role="alert"]')!.textContent!,'Flixie could not complete that request. Please try again. Retry saves only the remaining choices.');
   assert.equal(f.calls[0].body.rating,null);assert.equal(f.calls[0].body.watchedAt,null);
+  assert(!events.includes('website_first_film_logged'));
   await f.click('Save 1 choice');assert.deepEqual(f.calls[1].body,f.calls[0].body);
+  assert.equal(events.filter(name=>name==='website_first_film_logged').length,1);
   assert.match(f.dom.window.document.querySelector('dialog')!.textContent!,/1 title is now/);
  }finally{await f.cleanup();}
 });

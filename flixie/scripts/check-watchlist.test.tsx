@@ -66,7 +66,7 @@ test('filter metadata transport is authenticated, account-bound and rejects an u
 
 const output=resolve(`.impeccable/review/watchlist-tests-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review'),{recursive:true});
-const compiled=await build({stdin:{contents:`export {default as WatchlistPage} from './src/web/Watchlist';export {SessionContext} from './src/web/auth';export {ConnectedApp} from './src/web/WebApp';export {ApiError} from './src/web/api';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
+const compiled=await build({stdin:{contents:`export {default as WatchlistPage} from './src/web/Watchlist';export {SessionContext} from './src/web/auth';export {ConnectedApp} from './src/web/WebApp';export {ApiError} from './src/web/api';export {signupJourney} from './src/web/signupJourney';export {websiteAnalytics} from './src/websiteAnalytics';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
 await writeFile(output,compiled.outputFiles[0].contents);const runtime=await import(pathToFileURL(output).href);after(()=>unlink(output));
 async function setup(){
   const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'http://127.0.0.1/app/watchlist'});
@@ -1342,5 +1342,306 @@ test('switching feeds shares a reaction and keeps episode progress and spoilers 
     await t.click('.fx-feed-tabs button:first-child');
     assert.equal(feed.querySelector('.fx-feed-reactions [aria-pressed=true]'),null);
     assert.deepEqual(writes,[false,true]);
+  } finally { await t.close(); }
+});
+
+async function firstSaveFixture({mobile = true, returning = false, duplicate = false} = {}) {
+  const alien = film({id:348, title:'Alien', posterPath:'/alien.jpg'});
+  const saved = duplicate ? [alien] : [];
+  const t = await setupConnectedWatchlist('/app/watchlist', false, saved);
+  const {window} = t.dom;
+  const media = window.matchMedia;
+  window.matchMedia = query => ({...media(query), matches:mobile && query.includes('max-width: 680px')});
+  window.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
+  window.HTMLDialogElement.prototype.close = function() { this.open = false; };
+  const writes: number[] = [];
+  let fail = false;
+  t.session.api.save = async (owner, item, enabled) => {
+    assert.equal(owner, t.session.user.id);
+    assert.equal(enabled, true);
+    writes.push(item.id);
+    if (fail) throw Error('Fictional save failed');
+    saved.push(item);
+    t.setItems([...saved]);
+  };
+  const journey = runtime.signupJourney();
+  const join = () => {
+    journey.beginAuth('google','signup');
+    if (!returning) journey.profileCreated(t.session.user.externalId);
+    journey.profileReady(t.session.user.externalId, t.session.user.id);
+  };
+  return {...t, alien, writes, saved, join, fail: (value:boolean) => { fail = value; },
+    resume: () => act(async () => {
+      journey.select(alien,'movie_detail','/movies/348');
+      join();
+    }),
+  };
+}
+
+test('guest film signup resumes Log & rate without writing an abandoned Watchlist selection', async () => {
+  const t = await firstSaveFixture();
+  const {window} = t.dom;
+  const user = t.session.user;
+  const events:{name:string; intent?:string; is_authenticated?:boolean}[]=[];
+  const analytics = runtime.websiteAnalytics();
+  await analytics.choose('accepted');
+  analytics.capture = (name:string, props:object) => events.push({name,...props});
+  Object.assign(t.session, {user:null,local:false});
+  Object.assign(t.session.api, {
+    title:async()=>t.alien, credits:async()=>({cast:[], directors:[]}), images:async()=>[],
+    titleReviews:async()=>[], titleFriends:async()=>({friends:[]}),
+    movieRating:async()=>null, favouriteRanking:async()=>[], savedProviders:async()=>[],
+    detectedCountry:async()=>'GB', cinemaStatus:async()=>null, options:async()=>({stream:[],buy:[],rent:[]}),
+    signupCountries:async()=>[{id:1,name:'Canada',region:'CA'}],
+  });
+  try {
+    await act(async () => {
+      window.history.pushState(null,'','/movies/348');
+      window.dispatchEvent(new window.PopStateEvent('popstate'));
+    });
+    await t.click('.fx-film-country');
+    await act(async () => [...t.doc.querySelectorAll<HTMLButtonElement>('.fx-country-list button')]
+      .find(button => button.textContent === 'Canada')!.click());
+    await t.click('.fx-film-pair .fx-title-watchlist');
+    assert.equal(runtime.signupJourney().getSnapshot().pending.film.id, 348);
+    assert.equal(t.doc.querySelector('.fx-film-signup strong')!.textContent, 'Alien');
+    await t.click('dialog [aria-label="Close"]');
+    await t.click('.fx-film-pair .fx-title-rate');
+    assert.equal(runtime.signupJourney().getSnapshot().pending, null);
+    assert.deepEqual(events.filter(e=>e.name==='website_signup_viewed').map(e=>e.intent), ['save','log']);
+    assert.deepEqual(events.filter(e=>e.name.endsWith('_clicked') && e.name!=='website_join_cta_clicked'), [
+      {name:'website_watchlist_clicked',is_authenticated:false},
+      {name:'website_log_and_rate_clicked',is_authenticated:false},
+    ]);
+    assert.equal(t.doc.querySelector<HTMLSelectElement>('.fx-signup-watching select')!.value, '1');
+    assert.equal(t.doc.querySelector('.fx-film-signup strong')!.textContent, 'Alien');
+    assert.equal(t.doc.querySelector('#fx-first-name'), null);
+    await t.click('.fx-film-email');
+    assert(t.doc.querySelector('#fx-first-name'));
+    assert(t.doc.querySelector('dialog input[type="checkbox"][required]'));
+    assert.equal(t.doc.querySelector<HTMLSelectElement>('.fx-signup-watching select')!.value, '1');
+    Object.assign(t.session,{user,identity:{uid:user.externalId}});
+    await t.render();
+    assert.match(t.doc.querySelector('.fx-watch-editor h2')!.textContent!, /Your take on Alien/);
+    assert.deepEqual(t.writes, []);
+    await t.click('.fx-watch-editor [aria-label="Close"]');
+    assert.equal(t.doc.querySelector('dialog[open]'), null);
+    assert(!events.some(e=>e.name==='website_first_film_logged'));
+  } finally { await t.close(); }
+});
+
+test('mobile film analytics separate real taps, country changes and the first confirmed diary save', async () => {
+  const t = await firstSaveFixture();
+  const {window}=t.dom;
+  const events:{name:string;is_authenticated?:boolean}[]=[];
+  const analytics=runtime.websiteAnalytics();
+  await analytics.choose('accepted');
+  analytics.capture=(name:string,props:object)=>events.push({name,...props});
+  let attempts=0;
+  Object.assign(t.session.api,{
+    title:async()=>t.alien, credits:async()=>({cast:[],directors:[]}), images:async()=>[],
+    titleReviews:async()=>[], titleFriends:async()=>({friends:[]}), cinemaStatus:async()=>null,
+    movieRating:async()=>null, favouriteRanking:async()=>[], savedProviders:async()=>[],
+    options:async()=>({stream:[{id:8,providerName:'Netflix'}],rent:[],buy:[]}),
+    assertIdentity(){},
+    async log() {
+      if (++attempts===1) throw Error('Fictional failure');
+      return {id:'fixture-watch'};
+    },
+  });
+  try {
+    await act(async () => {
+      t.join();
+      window.history.pushState(null,'','/movies/348');
+      window.dispatchEvent(new window.PopStateEvent('popstate'));
+    });
+    events.length=0;
+    await t.click('.fx-film-country');
+    await t.click('.fx-country-list [aria-pressed=true]');
+    assert.deepEqual(events,[]);
+    await t.click('.fx-film-offer');
+    const changeCountry = (value:string) => act(async()=>{
+      const country=t.doc.querySelector<HTMLSelectElement>('#fx-country')!;
+      country.value=value;
+      country.dispatchEvent(new window.Event('change',{bubbles:true}));
+    });
+    await changeCountry('CA');
+    await changeCountry('CA');
+    await t.click('dialog [aria-label="Close"]');
+    await t.click('.fx-film-source button');
+    await t.click('dialog [aria-label="Close"]');
+    await t.click('.fx-film-country');
+    await act(async () => [...t.doc.querySelectorAll<HTMLButtonElement>('.fx-country-list button')]
+      .find(button => button.textContent === 'United Kingdom')!.click());
+    await t.click('.fx-film-pair .fx-title-rate');
+    assert.deepEqual(events, [
+      'website_where_to_watch_opened','website_viewing_country_changed','website_where_to_watch_opened',
+      'website_viewing_country_changed','website_log_and_rate_clicked',
+    ].map(name=>({name,is_authenticated:true})));
+    await t.click('.fx-watch-editor button[type=submit]');
+    assert(t.doc.querySelector('.fx-watch-error'));
+    assert(!events.some(e=>e.name==='website_first_film_logged'));
+    await t.click('.fx-watch-editor button[type=submit]');
+    assert.equal(attempts,2);
+    assert.deepEqual(events.filter(e=>e.name==='website_first_film_logged'),[{name:'website_first_film_logged'}]);
+    assert(!events.some(e=>e.name==='website_first_action_completed'));
+    assert.deepEqual(t.writes,[]);
+  } finally { await t.close(); }
+});
+
+test('mobile signup with analytics off confirms a real first save and retries an optional second film', async () => {
+  const t = await firstSaveFixture();
+  try {
+    t.fail(true);
+    await t.resume();
+    assert.equal(t.doc.querySelector('.fx-first-save'), null);
+    t.fail(false);
+    await t.click('.fx-pending-controls .fx-primary');
+    const screen = t.doc.querySelector('dialog.fx-first-save[open]')!;
+    assert.match(screen.textContent!, /Saved to your watchlistAlien/);
+    assert.equal(screen.querySelectorAll('li').length, 3);
+    assert(!screen.querySelector('button[aria-label="Save Alien to watchlist"]'));
+    assert.deepEqual(t.writes, [348, 348]);
+    assert.equal(runtime.signupJourney().getSnapshot().firstSave, null);
+    t.fail(true);
+    await t.click('.fx-first-save li button');
+    assert.match(screen.querySelector('[role=alert]')!.textContent!, /Try again/);
+    assert.equal(t.saved.length, 1);
+    t.fail(false);
+    await t.click('.fx-first-save li button');
+    assert.equal(t.doc.querySelector('.fx-first-save'), null);
+    assert.equal(t.writes[2], t.writes[3]);
+    assert.notEqual(t.writes[3], 348);
+    assert.equal(t.doc.querySelectorAll('#watchlist-results article').length, 2);
+    for (const item of t.saved) assert(t.doc.querySelector('#watchlist-results')!.textContent!.includes(item.title));
+  } finally { await t.close(); }
+});
+
+test('joining before choosing a film offers suggestions just once and allows searching instead', async () => {
+  const t = await firstSaveFixture();
+  try {
+    const other = film({id:157336,title:'Interstellar'});
+    Object.assign(t.session.api, {searchCatalogue:async () => ({items:[t.alien,other], page:1, totalPages:1})});
+    await act(async () => {
+      t.join();
+      history.pushState(null,'','/app/search?q=alien');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await t.click('.fx-search-results button[aria-label="Save Alien to watchlist"]');
+    await t.click('.fx-first-save .fx-watch-content > .fx-text-button');
+    assert.equal(t.dom.window.location.pathname, '/app/search');
+    assert.equal(t.doc.querySelector('.fx-first-save'), null);
+    assert.deepEqual(t.writes, [348]);
+    await act(async () => {
+      history.pushState(null,'','/app/search?q=interstellar');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await t.click('.fx-search-results button[aria-label="Save Interstellar to watchlist"]');
+    assert.deepEqual(t.writes, [348,157336]);
+    assert.equal(t.doc.querySelector('.fx-first-save'), null);
+  } finally { await t.close(); }
+});
+
+test('desktop, returning accounts and already saved films retain the usual confirmation', async () => {
+  for (const options of [{mobile:false},{returning:true},{duplicate:true}]) {
+    const t = await firstSaveFixture(options);
+    try {
+      await t.resume();
+      assert.equal(t.doc.querySelector('.fx-first-save'), null);
+      assert.match(t.doc.querySelector('.fx-toast')!.textContent!, /Alien.*Watchlist/);
+      assert.equal(t.writes.length, options.duplicate ? 0 : 1);
+    } finally { await t.close(); }
+  }
+});
+
+test('mobile visitors can leave consent undecided through signup without covering the form or starter films', async () => {
+  const t = await firstSaveFixture();
+  try {
+    const {window} = t.dom;
+    const member = t.session.user;
+    Object.assign(t.session.api, {signupCountries:async () => [], discovery:async () => [t.alien]});
+    async function visit(path: string) {
+      await act(async () => {
+        window.history.pushState(null, '', path);
+        window.dispatchEvent(new window.PopStateEvent('popstate'));
+      });
+    }
+    Object.assign(t.session, {user:null});
+    await visit('/app/join');
+    assert(t.doc.querySelector('#fx-first-name'));
+    assert(t.doc.querySelector('main > .fx-analytics-space .fx-analytics-panel'));
+    t.session.user = member;
+    await visit('/app/watchlist');
+    assert(t.doc.querySelector('.fx-starter-films + .fx-analytics-space .fx-analytics-panel'));
+    await t.click('.fx-analytics-actions button:first-child');
+    assert(!t.doc.querySelector('.fx-analytics-panel'));
+    assert.equal(t.doc.querySelectorAll('.fx-starter-films button').length, 3);
+    assert.deepEqual(t.writes, []);
+  } finally { await t.close(); }
+});
+
+test('mobile empty Watchlist can save a popular film, retry a suggestion and count each outcome once', async () => {
+  const t = await firstSaveFixture();
+  try {
+    const events:string[] = [];
+    const analytics = runtime.websiteAnalytics();
+    await analytics.choose('accepted');
+    analytics.capture = (name:string) => events.push(name);
+    Object.assign(t.session.api, {discovery: async () => [
+      t.alien,film({id:77,title:'Memento',posterPath:'/memento.jpg'}),
+      film({id:157336,title:'Interstellar',posterPath:'/space.jpg'}),
+    ]});
+    await act(async () => t.join());
+    assert(t.doc.querySelector('.fx-starter-list input[type=search]'));
+    assert.equal(t.doc.querySelectorAll('.fx-starter-films article').length,3);
+    assert.deepEqual(t.writes,[]);
+    t.fail(true);
+    await t.click('.fx-starter-films button');
+    assert(!t.doc.querySelector('.fx-first-save'));
+    assert(!events.includes('website_first_save_suggestions_shown'));
+    t.fail(false);
+    await t.click('.fx-starter-films button');
+    assert.equal(t.doc.querySelector('.fx-starter-films'),null);
+    await t.render();
+    t.fail(true);
+    await t.click('.fx-first-save li button');
+    assert(!events.includes('website_suggested_film_saved'));
+    t.fail(false);
+    await t.click('.fx-first-save li button');
+    assert.deepEqual(events.filter(name => /first_action|suggest|second_distinct/.test(name)), [
+      'website_first_action_completed','website_first_save_suggestions_shown',
+      'website_suggested_film_saved','website_second_distinct_film_saved',
+    ]);
+    assert.equal(t.doc.querySelectorAll('#watchlist-results article').length,2);
+  } finally { await t.close(); }
+});
+
+test('empty Watchlist search is separate from homepage search and skipping suggestions counts once', async () => {
+  const t = await firstSaveFixture();
+  try {
+    const events:string[] = [];
+    const analytics = runtime.websiteAnalytics();
+    await analytics.choose('accepted');
+    analytics.capture = (name:string) => events.push(name);
+    Object.assign(t.session.api, {discovery:async () => [t.alien],searchCatalogue:async () => ({items:[t.alien],page:1,totalPages:1})});
+    await act(async () => t.join());
+    const films = Array.from(t.doc.querySelectorAll<HTMLAnchorElement>('.fx-starter-films article a'));
+    assert.equal(new Set(films.map(link => link.href)).size, 3);
+    assert.equal(films[0].pathname, '/movies/348');
+    assert.equal(t.doc.querySelector('.fx-starter-list h3')?.textContent, 'Films to try');
+    const input = t.doc.querySelector('.fx-starter-list input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(t.dom.window.HTMLInputElement.prototype,'value')!.set!.call(input,'Alien');
+      input.dispatchEvent(new t.dom.window.Event('input',{bubbles:true}));
+    });
+    await act(async () => {await new Promise(resolve => setTimeout(resolve,350));});
+    assert(t.doc.querySelector('.fx-home-matches a[href="/movies/348"]'));
+    await t.click('.fx-starter-list button[type=submit]');
+    await t.click('.fx-search-results button[aria-label="Save Alien to watchlist"]');
+    await t.click('.fx-first-save .fx-primary');
+    assert.deepEqual(events.filter(name => /home_search|suggest|second_distinct/.test(name)),[
+      'website_first_save_suggestions_shown','website_first_save_suggestions_skipped',
+    ]);
+    assert.deepEqual(t.writes,[348]);
   } finally { await t.close(); }
 });

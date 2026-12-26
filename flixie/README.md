@@ -47,8 +47,10 @@ redirects and do not produce page events.
 
 Website analytics is separate from the app consent choice. The official
 PostHog browser SDK loads only after explicit acceptance, only on a production
-build at `https://www.flixie.co.uk`. Local previews are silent. A fixed banner
-offers both choices. Reopen it via Analytics in the member sidebar or Analytics
+build at `https://www.flixie.co.uk`. Local previews are silent. Mobile Home,
+film pages, signup, sign-in and the empty Watchlist offer both choices inline.
+Other pages use a banner.
+Reopen it via Analytics in the member sidebar or Analytics
 choices in the footer on other layouts. Previous refusals persist. The expanded
 page-view fields require a fresh choice from visitors who previously accepted.
 Controlled campaign labels expire after 30 days. The event filter allows
@@ -93,6 +95,70 @@ consented events, not all accounts or verified unique people. Website completion
 events have not been observed as of 6 December 2026; an empty series does not
 prove zero registrations. The new property needs a website deployment and app
 release; no account database or admin change is required.
+
+### From a mobile film page to signup
+
+The four interactions below come from the interactive mobile movie page.
+They include `signup_platform=web`, a boolean `is_authenticated` for comparing
+guests and members, and anonymous SDK fields. They exclude film identifiers,
+titles, service names, country values, scores, review text and diary notes.
+
+| Event | When it counts |
+| --- | --- |
+| `website_log_and_rate_clicked` | A visitor taps Log & rate, including when opening the editor again. |
+| `website_watchlist_clicked` | A visitor taps to add the film. Removal and reloading a failed membership check are excluded. |
+| `website_where_to_watch_opened` | A visitor opens the full viewing options from a listing or All options. Automatic inline listings are excluded. |
+| `website_viewing_country_changed` | A visitor selects a different country on the film or in All options. Automatic detection and reselecting the same country are excluded. |
+| `website_first_film_logged` | A new member gets a confirmed diary entry in the signup tab within 24 hours. A rating is optional. An editor cancellation, failed watch or review retry adds no entry to this count. |
+
+The last event covers web diary writes including Picks. It carries only the
+web platform and anonymous SDK fields. Its consented, account-scoped marker
+survives a reload in the same tab. Logging and saving are independent, so
+two Watchlist saves cannot suppress the first log or vice versa. Signing
+out, switching accounts or withdrawing consent clears both markers.
+
+For the two PostHog funnels, start with the matching click filtered to
+`is_authenticated=false`. Follow with `website_signup_completed` filtered
+to `entry_point=movie_detail` and `intent=log` or `intent=save`. End the
+log funnel with `website_first_film_logged` and the save funnel with
+`website_intent_completed` filtered to `outcome=saved`. Use a 24-hour
+conversion window and exclude internal traffic. The log milestone covers
+any film. These events cannot identify which film was logged. The existing
+`website_first_action_completed` continues to count first Watchlist saves.
+
+### From mobile search to a second film
+
+The following optional events carry `signup_platform=web` and the anonymous
+SDK fields. They exclude search text, URLs, campaign fields, title details
+and Flixie account identifiers. Declining analytics leaves the journey usable.
+
+| Event | When it counts |
+| --- | --- |
+| `website_home_search_used` | A mobile Home search reaches the preview delay or is submitted with text. Editing the same search counts once until the field is cleared. |
+| `website_first_save_suggestions_shown` | At least one suggestion appears after the first film save. |
+| `website_suggested_film_saved` | The Watchlist confirms a successful save from those suggestions. |
+| `website_first_save_suggestions_skipped` | The member leaves visible suggestions without choosing one. |
+| `website_second_distinct_film_saved` | A new member saves a second different film in the signup tab within 24 hours, including through search or Picks. |
+
+Only the last event needs a comparison between films. The tab keeps the
+first saved film ID locally for this purpose after consent. Repeat saves of
+that film and TV saves do not advance the count. Signing out, switching
+accounts, revoking consent or reaching the second film clears the marker.
+
+To review locally, run `VITE_REGIONAL_SIGNUP=true npm run build` and then
+`node scripts/preview-signup-fixture.mjs`. Open the local URL at phone width.
+Choose Canada, tap Join free and check that Crave is available. The selected
+country is editable and optional. Use fictional details, save a starter
+film, then save a suggestion. The fixture simulates account creation and
+Watchlist changes and sends no PostHog events.
+
+To review the mobile film page, open `/movies/1003596` for a sample cinema
+listing or `/movies/157336` for streaming and rental options. Select Canada
+from the film or All options, then choose Watchlist. Check the selected
+country and film before joining. To test logging independently, close that
+prompt and choose Log & rate. After joining, the diary editor should open
+for the same film. Only Save watch creates a diary entry. The preview uses
+fictional availability and stores the last watch in this browser.
 
 Example ad URL:
 `https://www.flixie.co.uk/download?utm_source=instagram&utm_medium=paid_social&utm_campaign=launch&utm_content=diary_carousel`

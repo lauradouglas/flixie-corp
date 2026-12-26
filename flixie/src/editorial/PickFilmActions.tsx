@@ -137,7 +137,7 @@ export function ConnectedPickActions({ children, slug, onRated, hasFilmActions =
         next.delete(mediaKey(film));
         return next;
       });
-      if (enabled) signupJourney().firstSaved(actor);
+      if (enabled && !saved(mediaKey(film))) signupJourney().recordSave(actor, film);
       setNotice(
         enabled
           ? `${film.title} saved to Watchlist`
@@ -202,6 +202,11 @@ export function ConnectedPickActions({ children, slug, onRated, hasFilmActions =
         films={collection.films.filter(f => pickMediaId(f) > 0).map(asFilm)} library={library.data ?? new Set<string>()}
         personal={personal.data} ready={canSave && !personal.loading && !personal.error && Boolean(personal.data)}
         onClose={() => setCollection(null)} onSaved={(saved, logged) => {
+          if (owner) {
+            for (const item of saved) {
+              if (!library.data?.has(mediaKey(item))) signupJourney().recordSave(owner, item);
+            }
+          }
           if (logged) { library.retry(); personal.retry(); }
           else if (saved.length) addSaved(saved);
         }}/></Suspense>}

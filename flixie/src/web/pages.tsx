@@ -6,6 +6,7 @@ import { GuideNavigation } from '../editorial/GuideNavigation';
 import { InitialTitle } from "./PublicTitleShell";
 import { CastSection, FriendsSection, PhotosSection } from "./TitleSections";
 import { ProviderOverview } from "./ProviderOverview";
+import MobileFilmActions from './MobileFilmActions';
 import { DiaryRow, DiaryViews, PagedDiary } from "./Diary";
 import { ShowMore } from './ShowMore';
 import { useDiaryPage } from "./useDiaryPage";
@@ -601,6 +602,7 @@ function ReviewCard({ review }: { review: TitleReview }) {
 export function TitlePage({
   id,
   kind,
+  mobile = false,
   watchlist,
   backToWatchlist,
   actions,
@@ -608,6 +610,7 @@ export function TitlePage({
 }: {
   id: number;
   kind: "movie" | "show";
+  mobile?: boolean;
   watchlist?: Pick<Resource<Film[]>, 'loading' | 'error' | 'retry'>;
   backToWatchlist?: () => void;
   actions: PageActions;
@@ -674,7 +677,10 @@ export function TitlePage({
   const checking = watchlist?.loading;
   const retryWatchlist = watchlist?.error ? watchlist.retry : undefined;
   const inWatchlist = checking || retryWatchlist ? undefined : actions.saved(f);
-  const titleActions = (!user ? <GuestTitleActions film={f} onLogin={()=>actions.open({type:'login'})} onSave={()=>void actions.save(f,true)} onShare={shareTitle}/> : <div className={`fx-detail-actions ${kind === "movie" ? "fx-has-review" : ""}`}>
+  const mobileFilm = mobile && kind === 'movie';
+  const titleActions = mobileFilm ? <MobileFilmActions film={f} actions={actions}
+    saved={inWatchlist} checking={checking} retry={retryWatchlist} rating={personalRating.data} share={shareTitle}/>
+    : (!user ? <GuestTitleActions film={f} onLogin={()=>actions.open({type:'login'})} onSave={()=>void actions.save(f,true)} onShare={shareTitle}/> : <div className={`fx-detail-actions ${kind === "movie" ? "fx-has-review" : ""}`}>
                 <button
                   className="fx-button fx-primary fx-title-primary fx-title-rate"
                   aria-label={personalRating.data != null ? `Your rating: ${personalRating.data} out of 10. ${kind === 'movie' ? 'Rate and review' : 'Edit rating for'} ${f.title}` : undefined}
@@ -769,12 +775,12 @@ export function TitlePage({
         <a href="#title-reviews" ref={reviews.tab}>Reviews{reviews.count != null && ` (${reviews.count})`}</a>
       </nav>
       <div className="fx-cinematic-content">
-      <div className="fx-cinematic-watch">
-        {viewingOptions}
+      {(!mobileFilm || user) && <div className="fx-cinematic-watch">
+        {!mobileFilm && viewingOptions}
         {user && kind === 'movie' && <button className="fx-button fx-title-plan" onClick={() => actions.open({type:'plan-film',film:f})}>
           <CalendarDays size={17} aria-hidden="true"/>Plan a film night
         </button>}
-      </div>
+      </div>}
       <div className="fx-cinematic-main">
       {kind === 'show' && (waiting || result.loading
         ? <section id="title-episodes"><Loading layout="episodes" label="Loading seasons and episodes…"/></section>

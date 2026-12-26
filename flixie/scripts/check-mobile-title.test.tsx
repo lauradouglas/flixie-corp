@@ -14,12 +14,12 @@ import type { Action } from '../src/web/actions';
 
 const output = resolve(`.impeccable/review/mobile-title-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review'), { recursive: true });
-const compiled = await build({ stdin: { contents: `export {default as PersonPage} from './src/web/PersonPage';export {TitlePage} from './src/web/pages';export {SessionContext} from './src/web/auth';export {default as ShowRating} from './src/web/ShowRating';`, resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, write: false, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' } });
+const compiled = await build({ stdin: { contents: `export {default as PersonPage} from './src/web/PersonPage';export {TitlePage} from './src/web/pages';export {SessionContext} from './src/web/auth';export {websiteAnalytics} from './src/websiteAnalytics';export {default as ShowRating} from './src/web/ShowRating';`, resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, write: false, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' } });
 await writeFile(output, compiled.outputFiles[0].contents);
 const runtime = await import(pathToFileURL(output).href);
 after(() => unlink(output));
 
-async function setup(kind: 'movie' | 'show', guest = false, initialRating: number | null = kind === 'show' ? 8 : null, withGallery = false) {
+async function setup(kind: 'movie' | 'show', guest = false, initialRating: number | null = kind === 'show' ? 8 : null, withGallery = false, mobile = false) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1/movies/348' });
   Object.defineProperty(dom.window, 'matchMedia', { value: () => Object.assign(new dom.window.EventTarget(), {matches:true}) });
   dom.window.HTMLElement.prototype.scrollTo = () => {};
@@ -28,7 +28,10 @@ async function setup(kind: 'movie' | 'show', guest = false, initialRating: numbe
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event, IS_REACT_ACT_ENVIRONMENT: true });
   const { createRoot } = await import('react-dom/client');
   const root = createRoot(dom.window.document.getElementById('root')!);
-  const title = film({ id: 348, title: kind === 'movie' ? 'Alien' : 'The Newsroom', ...(kind === 'movie' ? { backdropUrl: '/actual-landscape.jpg' } : { backdropPath: '/actual-landscape.jpg' }), posterPath: '/portrait.jpg', overview: 'A real synopsis.', genres: ['Drama'], tmdbVoteAverage: 8, tmdbVoteCount: 75 }, kind);
+  const title = film({ id: 348, title: kind === 'movie' ? 'Alien' : 'The Newsroom',
+    ...(kind === 'movie' ? { backdropUrl: '/actual-landscape.jpg' } : { backdropPath: '/actual-landscape.jpg' }),
+    ...(mobile && kind === 'movie' ? {tagline:'In space no one can hear you scream.', videos:[{key:'M1234567890',movieId:348}]} : {}),
+    posterPath: '/portrait.jpg', overview: 'A real synopsis.', genres: ['Drama'], tmdbVoteAverage: 8, tmdbVoteCount: 75 }, kind);
   let favourite = false, saved = false, watched = false, rating = initialRating;
   const opens: Action[] = [], changes: string[] = [];
   const api = Object.assign(new FlixieApi('http://127.0.0.1:0', () => null, async () => { throw Error('Unexpected network'); }), {
@@ -41,7 +44,7 @@ async function setup(kind: 'movie' | 'show', guest = false, initialRating: numbe
   });
   const owner = account({ id: 'fictional-owner', externalId: 'fictional-uid', username: 'Preview', country: { abbreviation: 'GB' } }, 'fictional-uid');
   const session: Session = { user: guest ? null : owner, identity: null, api, loading: false, error: '', local: true, signIn: async () => {}, join: async () => {}, provider: async () => {}, signOut: async () => {}, reset: async () => {}, reloadProfile: async () => {} };
-  const render = async (id = 348, mediaKind = kind) => act(async () => root.render(createElement(runtime.SessionContext.Provider, { value: session }, createElement(runtime.TitlePage, { id, kind: mediaKind, revision: changes.length, actions: { open: (action: Action) => opens.push(action), saved: () => saved, save: async (_film: unknown, value: boolean) => { saved = value; changes.push('watchlist'); await render(); }, busyIds: new Set(), refresh: () => {}, toast: () => {} } }))));
+  const render = async (id = 348, mediaKind = kind) => act(async () => root.render(createElement(runtime.SessionContext.Provider, { value: session }, createElement(runtime.TitlePage, { id, kind: mediaKind, mobile, revision: changes.length, actions: { open: (action: Action) => opens.push(action), saved: () => saved, save: async (_film: unknown, value: boolean) => { saved = value; changes.push('watchlist'); await render(); }, busyIds: new Set(), refresh: () => {}, toast: () => {} } }))));
   await render();
   return { dom, opens, changes, title, api, session, render, renderNode: async (content: React.ReactNode) => act(async () => root.render(createElement(runtime.SessionContext.Provider, {value:session},content))), click: async (selector: string) => act(async () => { (dom.window.document.querySelector(selector) as HTMLElement).click(); }), close: async () => { await act(async () => root.unmount()); dom.window.close(); } };
 }
@@ -273,6 +276,64 @@ test('unrated activity and small groups stay readable without inventing a score'
     assert.equal(area.querySelectorAll('li').length, 2);
     assert.equal(area.querySelector('.fx-movie-average button'), null);
     assert.equal(area.querySelector('.fx-friend-rating'), null);
+  } finally { await t.close(); }
+});
+
+test('mobile film actions stay independent and put country-specific viewing options directly below', async () => {
+  const t = await setup('movie', false, 9, false, true);
+  try {
+    const events:string[]=[];
+    const analytics=runtime.websiteAnalytics();
+    await analytics.choose('accepted');
+    analytics.capture=(name:string)=>events.push(name);
+    const doc = t.dom.window.document;
+    const detail = doc.querySelector('.fx-film-detail')!;
+    assert.match(detail.querySelector(':scope > .fx-title-artwork img')!.getAttribute('src')!, /actual-landscape/);
+    assert.match(detail.querySelector(':scope > .fx-poster')!.getAttribute('src')!, /portrait/);
+    assert(doc.querySelector('.fx-cinematic-title > .fx-breadcrumb .fx-title-home'));
+    assert(doc.querySelector('.fx-cinematic-title > .fx-breadcrumb .fx-trailer-play'));
+    assert.equal(detail.querySelector('.fx-detail-heading .fx-tagline')!.textContent, 'In space no one can hear you scream.');
+    const pair = doc.querySelector('.fx-film-pair')!;
+    assert.match(pair.firstElementChild!.textContent!, /Log & rate.*Your rating · 9\/10/);
+    assert.equal(pair.lastElementChild!.textContent, 'Watchlist');
+    assert.equal(pair.nextElementSibling!.getAttribute('aria-label'), 'Where to watch');
+    assert.equal(doc.querySelectorAll('.fx-provider-overview').length, 1);
+    assert.match(pair.nextElementSibling!.textContent!, /No listings yet/);
+    await t.click('.fx-title-rate');
+    assert.deepEqual(t.opens.at(-1), {type:'log',film:t.title});
+    assert.deepEqual(t.changes, []);
+    await t.click('.fx-title-watchlist');
+    assert.equal(pair.lastElementChild!.textContent, 'Saved');
+    await t.click('.fx-title-watchlist');
+    assert.equal(pair.lastElementChild!.getAttribute('aria-pressed'), 'false');
+    assert.equal(events.filter(name=>name==='website_watchlist_clicked').length,1,'removal is not a save attempt');
+    await t.click('.fx-title-favourite');
+    assert.deepEqual(t.changes, ['watchlist','watchlist','favourite']);
+    const rental = {id:2,providerName:'Apple TV'};
+    Object.assign(t.api, {
+      options: async () => ({stream:[{id:8,providerName:'Netflix'}],rent:[rental],buy:[rental]}),
+      cinemaStatus: async () => ({region:'GB',source:'TMDB now playing',inCinemas:true,checkedAt:new Date().toISOString()}),
+    });
+    await t.click('.fx-film-country');
+    await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('.fx-country-list button')]
+      .find(button => button.textContent === 'Canada')!.click());
+    assert.deepEqual([...doc.querySelectorAll('.fx-film-offer strong')].map(e=>e.textContent), ['Stream','Rent or buy']);
+    await t.click('.fx-film-offer');
+    const options = t.opens.at(-1);
+    assert(options?.type === 'options' && options.viewing?.country === 'CA');
+    await act(async () => options.viewing!.chooseCountry('GB'));
+    assert.equal(doc.querySelector('.fx-film-offer strong')!.textContent,'In cinemas');
+    assert.equal(t.session.user?.country, 'GB');
+  } finally { await t.close(); }
+});
+
+test('a mobile TV page retains its show rating and season actions', async () => {
+  const t = await setup('show', false, 8, false, true);
+  try {
+    assert.equal(t.dom.window.document.querySelector('.fx-film-pair'), null);
+    await t.click('.fx-title-rate');
+    assert.equal(t.opens.at(-1)?.type, 'rate-show');
+    assert(t.dom.window.document.querySelector('#title-episodes'));
   } finally { await t.close(); }
 });
 

@@ -176,3 +176,41 @@ const beforeWithdrawal = visits.length;
 await pages.start('mediaShare','/movies/1234',true);
 assert.equal(visits.length, beforeWithdrawal);
 console.log('Public catalogue IDs, resolved sessions, repeat visits, private routes and consent upgrade checks passed.');
+
+const milestones = [
+  'website_home_search_used', 'website_first_save_suggestions_shown',
+  'website_suggested_film_saved', 'website_first_save_suggestions_skipped',
+  'website_second_distinct_film_saved', 'website_first_film_logged',
+  'website_log_and_rate_clicked', 'website_watchlist_clicked',
+  'website_where_to_watch_opened', 'website_viewing_country_changed',
+];
+const beforeJourney = emitted.length;
+const journeyAnalytics = new WebsiteAnalytics(
+  {getItem:()=>null,setItem:()=>{},removeItem:()=>{}}, {search,pathname:'/'},
+  load,
+  true,
+);
+for (const event of milestones) journeyAnalytics.capture(event);
+assert.equal(emitted.length,beforeJourney);
+await journeyAnalytics.choose('accepted');
+const firstHit = emitted.length;
+for (const event of milestones) {
+  const injected = {entry_point:'home' as const, query:'SECRET', title:'SECRET', email:'SECRET', page:'SECRET', movie_id:348, $current_url:'SECRET'};
+  journeyAnalytics.capture(event, injected);
+  assert.deepEqual(beforeSend({event,properties:injected})?.properties, {signup_platform:'web'});
+}
+await journeyAnalytics.choose('declined');
+for (const event of milestones) journeyAnalytics.capture(event);
+assert.deepEqual(emitted.slice(firstHit), milestones.map(name => ({name,properties:{signup_platform:'web'}})));
+const details = { ...injected, is_authenticated:false, country:'CA', provider:'SECRET', rating:7,
+  review:'SECRET', notes:'SECRET', movie_id:348, utm_source:'instagram', intent:'log' as const };
+for (const name of ['website_log_and_rate_clicked','website_watchlist_clicked','website_where_to_watch_opened','website_viewing_country_changed']) {
+  assert.deepEqual(beforeSend({event:name,properties:details})?.properties, {signup_platform:'web',is_authenticated:false});
+  assert.deepEqual(beforeSend({event:name,properties:{...details,is_authenticated:'true'}})?.properties, {signup_platform:'web'});
+}
+assert.deepEqual(beforeSend({event:'website_first_film_logged',properties:details})?.properties, {signup_platform:'web'});
+assert.deepEqual(beforeSend({event:'website_join_cta_clicked',properties:{intent:'log',action:'log_and_rate',rating:7}})?.properties,
+  {intent:'log',action:'log_and_rate'});
+assert.deepEqual(beforeSend({event:'website_signup_completed',properties:{intent:'SECRET',action:'SECRET'}})?.properties, {});
+console.log('Film interactions, signup intent and first diary entry respect consent and exclude private details.');
+console.log('Homepage search, suggestion and second-film events respect consent and exclude content and profile data.');

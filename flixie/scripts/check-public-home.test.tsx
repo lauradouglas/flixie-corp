@@ -1,5 +1,6 @@
 import {stableDiscoverySelection} from '../src/web/publicDiscovery';
-import {film} from '../src/web/models';
+import {account,film} from '../src/web/models';
+import {websiteAnalytics} from '../src/websiteAnalytics';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
@@ -287,6 +288,7 @@ test('failed guest detection falls back visibly to GB and manual country selecti
     await render({});
     assert.equal(dom.window.document.querySelector<HTMLSelectElement>('select')?.value,'GB');
     assert(dom.window.document.body.textContent?.includes('Country detection is unavailable'));
+    assert(dom.window.document.querySelector('.fx-discovery-country-status[data-unavailable=true]'));
     await act(async()=>dom.window.document.querySelector<HTMLButtonElement>('#public-films .fx-discovery-heading button')!.click());
     assert(dom.window.document.querySelector('#public-films')?.textContent?.includes('GB Alien'));
     assert(dom.window.document.querySelector('#public-cinema')?.textContent?.includes('GB Alien'));
@@ -301,4 +303,47 @@ test('matching-country refresh updates the same films without following a revers
   assert.deepEqual(result.map(item=>item.id),[1,2,4]);
   assert.deepEqual(result.map(item=>item.title),['Alien updated','The Odyssey updated','Spider-Man']);
   assert.equal(stableDiscoverySelection(initial,undefined,2),initial);
+});
+
+test('mobile guest search previews matching films and shows, links to the full query and keeps the join destination', async () => {
+  const queries:string[] = [];
+  await countryPage(async url => {
+    const target = new URL(url);
+    if (target.pathname === '/search') {
+      queries.push(target.searchParams.get('value')!);
+      return Response.json({results:[
+        {...row(348,'Alien'),media_type:'movie'}, {...row(348,'Alien Earth'),media_type:'tv'},
+        {id:1, name:'Private person', media_type:'person'},
+      ]});
+    }
+    return url.endsWith('/guest/country') ? countryResponse('GB') : countryTitles(url);
+  }, async ({dom, render}) => {
+    await render({});
+    const doc = dom.window.document;
+    const used:string[] = [];
+    websiteAnalytics().capture = name => { used.push(name); };
+    const field = doc.querySelector<HTMLInputElement>('.fx-home-mobile input[type=search]')!;
+    assert.equal(field.form?.getAttribute('action'),'/app/search');
+    assert.equal(doc.querySelector('.fx-home-join a')?.getAttribute('href'),'/app/join?next=%2Fapp%2Fwatchlist');
+    const type = (value:string) => act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value')!.set!.call(field, value);
+      field.dispatchEvent(new dom.window.Event('input',{bubbles:true}));
+    });
+    await type('Al');
+    await type('  Alien & Earth ');
+    await act(async () => {await new Promise(resolve => setTimeout(resolve, 350));});
+    assert.deepEqual(queries,['Alien & Earth']);
+    assert.deepEqual(used,['website_home_search_used']);
+    await type('Alien & Earth 2');
+    await act(async () => {await new Promise(resolve => setTimeout(resolve, 350));});
+    await type('Alien & Earth');
+    await act(async () => {await new Promise(resolve => setTimeout(resolve, 350));});
+    assert.deepEqual(used,['website_home_search_used'],'editing a query is one search interaction');
+    assert.deepEqual([...doc.querySelectorAll('.fx-home-matches a')].map(link=>link.getAttribute('href')),
+      ['/movies/348','/shows/348','/app/search?q=Alien%20%26%20Earth']);
+    await type('');
+    assert.equal(doc.querySelector('.fx-home-matches'), null);
+    await render({user:account({id:'fixture',externalId:'fixture',country:'GB'},'fixture')});
+    assert.equal(doc.querySelector('.fx-home-mobile'),null);
+  });
 });

@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { FlixieApi } from './api';
+import { guestCountryPreference } from './browseCountry';
 import { useLoad } from './hooks';
 import { maxSavedProviders } from './watchProviders';
 
@@ -17,7 +18,7 @@ export function useSignupWatching(api: FlixieApi, joining: boolean, busy: boolea
   // Keep production signup compatible until the regional catalogue API is live.
   const enabled = joining && (!import.meta.env?.PROD || import.meta.env.VITE_REGIONAL_SIGNUP === 'true');
   const panel = useId();
-  // Undefined uses the browser suggestion. Null is an explicit opt-out.
+  // A form choice (including opting out) wins over a guest preference or locale.
   const [choice, setChoice] = useState<number | null>();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
@@ -25,8 +26,11 @@ export function useSignupWatching(api: FlixieApi, joining: boolean, busy: boolea
   const [all, setAll] = useState(false);
   const countries = useLoad(`signup-countries:${enabled}`, signal =>
     enabled ? api.signupCountries(signal) : Promise.resolve([]));
-  const region = browserRegion();
-  const country = countries.data?.find(c => choice === undefined ? c.region === region : c.id === choice);
+  const [preferred] = useState(guestCountryPreference);
+  const [locale] = useState(browserRegion);
+  const country = choice === undefined
+    ? countries.data?.find(c => c.region === preferred) ?? countries.data?.find(c => c.region === locale)
+    : countries.data?.find(c => c.id === choice);
   // Leave the optional catalogue unloaded until requested. Keep it available
   // after closing if needed to validate selections when the country changes.
   const lookup = open || selected.length > 0 ? country : undefined;
