@@ -122,6 +122,14 @@ country is editable and optional. Use fictional details, save a starter
 film, then save a suggestion. The fixture simulates account creation and
 Watchlist changes and sends no PostHog events.
 
+To review the mobile film page, open `/movies/1003596` for a sample cinema
+listing or `/movies/157336` for streaming and rental options. Select Canada
+from the film or All options, then choose Watchlist. Check the selected
+country and film before joining. To test logging independently, close that
+prompt and choose Log & rate. After joining, the diary editor should open
+for the same film. Only Save watch creates a diary entry. The preview uses
+fictional availability and stores the last watch in this browser.
+
 Example ad URL:
 `https://www.flixie.co.uk/download?utm_source=instagram&utm_medium=paid_social&utm_campaign=launch&utm_content=diary_carousel`
 

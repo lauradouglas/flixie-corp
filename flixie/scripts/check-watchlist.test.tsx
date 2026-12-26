@@ -1378,6 +1378,48 @@ async function firstSaveFixture({mobile = true, returning = false, duplicate = f
   };
 }
 
+test('guest film signup resumes Log & rate without writing an abandoned Watchlist selection', async () => {
+  const t = await firstSaveFixture();
+  const {window} = t.dom;
+  const user = t.session.user;
+  Object.assign(t.session, {user:null,local:false});
+  Object.assign(t.session.api, {
+    title:async()=>t.alien, credits:async()=>({cast:[], directors:[]}), images:async()=>[],
+    titleReviews:async()=>[], titleFriends:async()=>({friends:[]}),
+    movieRating:async()=>null, favouriteRanking:async()=>[], savedProviders:async()=>[],
+    detectedCountry:async()=>'GB', cinemaStatus:async()=>null, options:async()=>({stream:[],buy:[],rent:[]}),
+    signupCountries:async()=>[{id:1,name:'Canada',region:'CA'}],
+  });
+  try {
+    await act(async () => {
+      window.history.pushState(null,'','/movies/348');
+      window.dispatchEvent(new window.PopStateEvent('popstate'));
+    });
+    await t.click('.fx-film-country');
+    await act(async () => [...t.doc.querySelectorAll<HTMLButtonElement>('.fx-country-list button')]
+      .find(button => button.textContent === 'Canada')!.click());
+    await t.click('.fx-film-pair .fx-title-watchlist');
+    assert.equal(runtime.signupJourney().getSnapshot().pending.film.id, 348);
+    assert.equal(t.doc.querySelector('.fx-film-signup strong')!.textContent, 'Alien');
+    await t.click('dialog [aria-label="Close"]');
+    await t.click('.fx-film-pair .fx-title-rate');
+    assert.equal(runtime.signupJourney().getSnapshot().pending, null);
+    assert.equal(t.doc.querySelector<HTMLSelectElement>('.fx-signup-watching select')!.value, '1');
+    assert.equal(t.doc.querySelector('.fx-film-signup strong')!.textContent, 'Alien');
+    assert.equal(t.doc.querySelector('#fx-first-name'), null);
+    await t.click('.fx-film-email');
+    assert(t.doc.querySelector('#fx-first-name'));
+    assert(t.doc.querySelector('dialog input[type="checkbox"][required]'));
+    assert.equal(t.doc.querySelector<HTMLSelectElement>('.fx-signup-watching select')!.value, '1');
+    Object.assign(t.session,{user,identity:{uid:user.externalId}});
+    await t.render();
+    assert.match(t.doc.querySelector('.fx-watch-editor h2')!.textContent!, /Your take on Alien/);
+    assert.deepEqual(t.writes, []);
+    await t.click('.fx-watch-editor [aria-label="Close"]');
+    assert.equal(t.doc.querySelector('dialog[open]'), null);
+  } finally { await t.close(); }
+});
+
 test('mobile signup with analytics off confirms a real first save and retries an optional second film', async () => {
   const t = await firstSaveFixture();
   try {

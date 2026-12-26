@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {useSession} from './auth';
 import {validDiscoveryCountry} from './publicDiscovery';
 export const countryPreferenceKey='flixie-cinema-country';
+export type ViewingCountry = {country:string; chooseCountry:(value:string)=>void};
 const detectionKey='flixie-detected-country';
 type Source='account-fallback'|'account'|'manual'|'detected'|'fallback'|'loading';
 type Choice={owner:string;country:string;source:Source};
@@ -44,7 +45,7 @@ export function useBrowseCountry() {
   function chooseCountry(value:string) {
     const next=validDiscoveryCountry(value);if(!next)return;
     ++generation.current;setChoice({owner,country:next,source:'manual'});
-    if(!user&&!identity)try{localStorage.setItem(countryPreferenceKey,next);}catch{}
+    if(!user&&!identity)try{window.localStorage.setItem(countryPreferenceKey,next);}catch{}
   }
   return {country,source,ready:source!=='loading',chooseCountry};
 }

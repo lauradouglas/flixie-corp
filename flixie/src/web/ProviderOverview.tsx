@@ -1,4 +1,5 @@
-import {useBrowseCountry} from './browseCountry';
+import {useBrowseCountry, type ViewingCountry} from './browseCountry';
+import MobileFilmViewing from './MobileFilmViewing';
 import { Loading } from "./Loading";
 import CinemaStatus from "./CinemaStatus";
 import { UkViewingNote } from './UkViewingNote';
@@ -17,13 +18,14 @@ function ProviderLogo({ offer }: { offer: ProviderOffer }) {
     <span className="fx-provider-initial" aria-hidden="true">{offer.name.slice(0, 1)}</span>;
 }
 
-export function ProviderOverview({ film, onOptions, onSignIn }: {
+export function ProviderOverview({ film, onOptions, onSignIn, compact = false }: {
   film: Film;
-  onOptions: () => void;
+  onOptions: (viewing?: ViewingCountry) => void;
   onSignIn: () => void;
+  compact?: boolean;
 }) {
   const { api, user, identity } = useSession();
-  const {country,ready}=useBrowseCountry();
+  const {country,ready,chooseCountry}=useBrowseCountry();
   const countryName = new Intl.DisplayNames(["en-GB"], { type: "region" }).of(country) ?? country;
   const availability = useLoad(`overview-offers:${film.kind}:${film.id}:${country}:${ready}`, signal =>
     ready?api.options(film, country, signal).then(raw => providerOffers(raw, film)):Promise.resolve([]));
@@ -34,10 +36,18 @@ export function ProviderOverview({ film, onOptions, onSignIn }: {
   const visible = (matches.length ? matches : offers).slice(0, 3);
   const loading = !ready || availability.loading || Boolean(offers.length && user && services.loading);
   const hasPaidOnly = visible.some(offer => !offer.kinds.includes("stream"));
+  if (compact && film.kind === 'movie') {
+    return <MobileFilmViewing film={film} country={country} countryName={countryName} ready={ready}
+      chooseCountry={chooseCountry} onOptions={() => onOptions({country,chooseCountry})}
+      offers={matches.length ? matches : offers} matched={matches.length > 0}
+      loading={loading} error={availability.error} retry={availability.retry}
+      serviceError={services.error} retryServices={services.retry}
+      savedServices={services.data?.length} />;
+  }
   return <section className="fx-provider-overview" aria-label="Where to watch" aria-busy={loading}>
     <div className="fx-provider-overview-heading">
       <div><h3>{matches.length ? "On your services" : "Where to watch"}</h3><span>{countryName}</span></div>
-      <button className="fx-text-button" type="button" onClick={onOptions}>All options<ArrowUpRight size={14} aria-hidden="true" /></button>
+      <button className="fx-text-button" type="button" onClick={() => onOptions()}>All options<ArrowUpRight size={14} aria-hidden="true" /></button>
     </div>
     {ready && film.kind === "movie" && <CinemaStatus id={film.id} region={country} countryName={countryName}/>}
     <UkViewingNote film={film} country={country}/>

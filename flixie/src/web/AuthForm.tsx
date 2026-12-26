@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { authMessage, useSession } from "./auth";
 import { navigate, safeNext } from "./routing";
-import { ErrorState } from "./components";
+import { ErrorState, Poster } from "./components";
+import { movieMeta, type Film } from "./models";
 import { SelectedFilm, useSignupJourney } from "./SignupContinuation";
 import { useSignupWatching } from "./SignupWatching";
 export function AuthProgress({ provider }: { provider?: "google" | "apple" }) {
@@ -20,9 +21,11 @@ export function AuthProgress({ provider }: { provider?: "google" | "apple" }) {
 
 export default function AuthForm({
   initialJoin = false,
+  filmContext,
   onComplete,
 }: {
   initialJoin?: boolean;
+  filmContext?: Film;
   onComplete?: () => void;
 }) {
   const session = useSession();
@@ -69,6 +72,8 @@ export default function AuthForm({
   const isJoining =
     join || Boolean(session.identity && !session.user && !session.loading);
   const watching = useSignupWatching(session.api, isJoining && !session.user, busy);
+  const [emailChosen, setEmailChosen] = useState(false);
+  const chooseEmail = filmContext && !session.identity && !session.local && isJoining && !emailChosen;
   useEffect(() => {
     if (isJoining && !session.loading && !session.user && !viewed.current) {
       viewed.current = true;
@@ -164,6 +169,15 @@ export default function AuthForm({
     );
   return (
     <div className="fx-auth">
+      {filmContext ? <>
+        <div className="fx-signup-selection fx-film-signup">
+          <Poster film={filmContext}/>
+          <div><strong>{filmContext.title}</strong><p>{movieMeta({...filmContext, genres:[]})}</p>
+            <p>{isJoining ? 'Join free' : 'Sign in'} to {pending ? 'save this film.' : 'log and rate this film.'}</p>
+          </div>
+        </div>
+        {watching.controls}
+      </> : <>
       <h1>{pending ? `Keep ${pending.film.title} for later.` : isJoining ? "Start your watchlist." : "Welcome back."}</h1>
       <p className="fx-muted">
         {isJoining
@@ -171,6 +185,7 @@ export default function AuthForm({
           : "Your watchlist and diary are waiting for you."}
       </p>
       {pending && <SelectedFilm pending={pending}/>}
+      </>}
       {!session.identity && (
         <>
           <div className="fx-provider-buttons">
@@ -203,6 +218,11 @@ export default function AuthForm({
           )}
         </>
       )}
+      {chooseEmail ? <>
+        <button type="button" className="fx-button fx-film-email" disabled={busy}
+          onClick={() => setEmailChosen(true)}>Continue with email</button>
+        {error && <ErrorState message={error}/>}
+      </> : <>
       {!session.identity && <p className="fx-auth-divider">Or continue with email</p>}
       <form onSubmit={submit} aria-busy={busy}>
         {isJoining && (
@@ -259,7 +279,7 @@ export default function AuthForm({
         )}
         {isJoining && (
           <>
-            {watching.controls}
+            {!filmContext && watching.controls}
             <label className="fx-check">
               <input
                 disabled={busy}
@@ -299,6 +319,7 @@ export default function AuthForm({
           {busy ? "Please wait…" : submitLabel}
         </button>
       </form>
+      </>}
       {!session.identity && (
         <button
           type="button"

@@ -174,6 +174,13 @@ export function ConnectedApp() {
     // Navigation ends the previous route's preview or authentication dialog.
     setAction(previous => previous?.type === 'plan' || previous?.type === 'login' || previous?.type === 'choose-watch' ? null : previous);
   }, [JSON.stringify(route)]);
+  // Resume only the open dialog, after both identity and profile are ready.
+  // A cancelled login or a navigation must never open a stale diary entry.
+  useEffect(() => {
+    if (!user || route.page !== 'title' || route.kind !== 'movie') return;
+    setAction(current => current?.type === 'login' && current.log?.id === route.id
+      ? {type:'log', film:current.log} : current);
+  }, [user?.id, identity?.uid, route]);
   useEffect(() => {
     if (!toast) return;
     const timeout = setTimeout(() => setToast(""), 4000);
@@ -274,7 +281,14 @@ export function ConnectedApp() {
     }
   }
   const actions: PageActions = {
-    open: setAction,
+    open: next => {
+      if (next.type === 'login' && next.log) {
+        // Logging replaces an abandoned guest save, never an account's retry.
+        if (pending?.phase === 'ready' && !pending.owner) journey.clear();
+        journey.entry('movie_detail');
+      }
+      setAction(next);
+    },
     save,
     saved: (film) =>
       (library.data ?? []).some(
@@ -306,6 +320,7 @@ export function ConnectedApp() {
         <TitlePage
           id={route.id}
           kind={route.kind}
+          mobile={mobile}
           watchlist={library}
           backToWatchlist={backToWatchlist}
           actions={actions}
@@ -356,6 +371,9 @@ export function ConnectedApp() {
     return <HomePage user={user} library={library} actions={actions} revision={plansRevision} libraryRevision={libraryRevision}/>;
   }
   const mobile = useMobileTask();
+  const signupFilm = action?.type === 'login'
+    ? action.log ?? (mobile && route.page === 'title' && route.kind === 'movie' ? action.save : undefined)
+    : undefined;
   const [analyticsSpace, setAnalyticsSpace] = useState<HTMLDivElement | null>(null);
   const activePage = activeNavigation(route, user?.id ?? '');
   const desktopPage = ['explore', 'title', 'person', 'search'].includes(route.page) ? 'explore' : activePage;
@@ -465,6 +483,7 @@ export function ConnectedApp() {
         <WatchOptions
           key={`${action.film.kind}:${action.film.id}`}
           film={action.film}
+          viewing={action.viewing}
           onClose={() => setAction(null)}
         />
       )}
@@ -509,16 +528,17 @@ export function ConnectedApp() {
       {action?.type === "login" && (
         <Sheet
           title={
-            action.save
+            action.log ? "Log & rate" : signupFilm ? "Save to Watchlist" : action.save
               ? `Save ${action.save.title} for another night`
               : "Make Flixie yours"
           }
           onClose={() => setAction(null)}
         >
           <AuthForm
-            initialJoin={Boolean(pending)}
+            initialJoin={Boolean(pending || action.log)}
+            filmContext={signupFilm}
             onComplete={() => {
-              setAction(null);
+              if (!action.log) setAction(null);
             }}
           />
         </Sheet>

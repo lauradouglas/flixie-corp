@@ -182,6 +182,10 @@ test('first title HTML and the pending hydrated view keep the same hero rows and
   }
   const labels=(doc:Document)=>[...doc.querySelectorAll('.fx-detail-actions :is(a,button)')].map(e=>e.textContent?.replace(/\s+/g,' ').trim());
   assert.deepEqual(labels(initial),labels(t.doc));
+  const pair = initial.querySelector('.fx-film-initial .fx-film-pair')!;
+  assert.deepEqual([...pair.children].map(el => el.textContent), ['Log & rate', 'Watchlist']);
+  assert.equal(pair.nextElementSibling!.querySelector('h2')!.textContent, 'Where to watch');
+  assert.equal(pair.nextElementSibling!.getAttribute('aria-busy'), 'true');
   const continuation=new URL(initial.querySelector('.fx-title-watchlist')!.getAttribute('href')!,'https://www.flixie.co.uk');
   assert.equal(continuation.pathname,'/app/join');
   assert.equal(continuation.searchParams.get('next'),'/movies/348');

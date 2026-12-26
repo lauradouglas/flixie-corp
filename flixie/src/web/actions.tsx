@@ -2,7 +2,7 @@ import { Loading } from "./Loading";
 import CinemaStatus from "./CinemaStatus";
 import { noHomeOffers, providerOffers, type ProviderOffer } from "./watchProviders";
 import './watch-options.css';
-import {useBrowseCountry} from './browseCountry';
+import {useBrowseCountry, type ViewingCountry} from './browseCountry';
 import {discoveryCountries} from './publicDiscovery';
 import { useState, type FormEvent } from "react";
 import { ArrowUpRight, Globe2, Monitor } from "lucide-react";
@@ -15,11 +15,11 @@ import {
   type Plan,
 } from "./models";
 export type Action =
-  | { type: "login"; save?: Film }
+  | { type: "login"; save?: Film; log?: Film }
   | { type: "choose-watch" }
   | { type: "log"; film: Film }
   | { type: 'rate-show'; film: Film; onSaved?: () => void }
-  | { type: "options"; film: Film }
+  | { type: "options"; film: Film; viewing?: ViewingCountry }
   | { type: "picker"; friendId?: string; mood?:'laugh'|'hooked' }
   | { type: "plan-film"; film: Film }
   | { type: "plan"; plan: Plan }
@@ -34,13 +34,15 @@ function OptionLogo({offer}:{offer:ProviderOffer}) {
 export function WatchOptions({
   film,
   onClose,
+  viewing,
 }: {
   film: Film;
   onClose: () => void;
+  viewing?: ViewingCountry;
 }) {
   const { api } = useSession();
   const {country:resolvedCountry,ready}=useBrowseCountry();
-  const [override,setCountry]=useState<string|null>(null);
+  const [override,setCountry]=useState<string|null>(viewing?.country ?? null);
   const country=override??resolvedCountry;
   const countryReady=override!==null||ready;
   const result = useLoad(
@@ -57,7 +59,10 @@ export function WatchOptions({
       <select
         id="fx-country"
         value={country}
-        onChange={(e) => setCountry(e.target.value)}
+        onChange={e => {
+          setCountry(e.target.value);
+          viewing?.chooseCountry(e.target.value);
+        }}
       >
         {discoveryCountries.map(([id, name]) => (
           <option key={id} value={id}>

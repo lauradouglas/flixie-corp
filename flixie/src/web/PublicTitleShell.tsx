@@ -2,7 +2,9 @@ import { initial } from '../catalogData';
 import { createContext } from "react";
 import { relatedTitles } from '../relatedTitles';
 import { GuideNavigation } from '../editorial/GuideNavigation';
-import { ChevronLeft } from 'lucide-react';
+import { Bookmark, ChevronLeft, Star } from 'lucide-react';
+import { Loading } from './Loading';
+import { saveSignupHref } from './signupJourney';
 import { catalogTitles, catalogPath, type CatalogTitle } from "../catalog";
 import { film } from "./models";
 import { Poster } from "./components";
@@ -13,6 +15,26 @@ import PublicBrowseHeader from './PublicBrowseHeader';
 import DownloadPrompt from "./DownloadPrompt";
 import Footer from "../components/Footer";
 export const InitialTitle = createContext<CatalogTitle | undefined>(undefined);
+
+/** Reserve the mobile action row without guessing the visitor's region or saved state. */
+function InitialFilmActions({title}: {title:CatalogTitle}) {
+  const path = catalogPath(title);
+  return <div className="fx-film-controls fx-film-initial">
+    <div className="fx-film-pair">
+      <a className="fx-button fx-title-rate" href={'/app/sign-in?next='+encodeURIComponent(path)}>
+        <Star size={21} fill="currentColor" aria-hidden="true"/>Log &amp; rate
+      </a>
+      <a className="fx-button fx-title-watchlist" href={saveSignupHref(title,path)} aria-label={`Save ${title.title} to watchlist`}>
+        <Bookmark size={20} aria-hidden="true"/>Watchlist
+      </a>
+    </div>
+    <section className="fx-film-viewing" aria-busy="true">
+      <div className="fx-provider-overview-heading"><h2>Where to watch</h2></div>
+      <Loading layout="providers" label="Checking viewing options…"/>
+    </section>
+  </div>;
+}
+
 export function PublicTitleShell({ title }: { title: CatalogTitle }) {
   const value = film(title, title.kind);
   return (
@@ -37,6 +59,7 @@ export function PublicTitleShell({ title }: { title: CatalogTitle }) {
             {title.tagline && <p className="fx-tagline">{title.tagline}</p>}
             </div>
             <div className="fx-detail-lower">
+            {title.kind === 'movie' && <InitialFilmActions title={title}/>}
             <GuestTitleActions film={value}/><TitleAppLink/>
             <section className="fx-title-about"><h2>About {title.kind === 'movie' ? 'the film' : 'the show'}</h2><p className="fx-synopsis">{title.overview}</p></section>
             <CommunityRating film={value} compactOnMobile pending/>
@@ -44,7 +67,7 @@ export function PublicTitleShell({ title }: { title: CatalogTitle }) {
           </div>
         </div>
         </div>
-        <div className="fx-cinematic-content"><div className="fx-cinematic-watch"><ProviderOverviewLoading film={value}/></div></div>
+        <div className="fx-cinematic-content fx-initial-viewing"><div className="fx-cinematic-watch"><ProviderOverviewLoading film={value}/></div></div>
         <DownloadPrompt />
         <section className="fx-related">
           <h2>Keep exploring</h2>
