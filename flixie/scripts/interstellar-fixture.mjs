@@ -20,5 +20,6 @@ function articleFixture(directory) {
     };
   });
   const date = '2026-12-26T22:00:00.000Z';
-  return { ...content, slug, films, mediaCount: films.length, readMinutes: directory === 'interstellar' ? 4 : 3, publishedAt: date, updatedAt: date };
+  const subjectMovieTitle = titles.find((row) => row.kind === 'movie' && row.id === content.subjectMovieId)?.title;
+  return { ...content, slug, subjectMovieTitle, films, mediaCount: films.length, readMinutes: directory === 'interstellar' ? 4 : 3, publishedAt: date, updatedAt: date };
 }

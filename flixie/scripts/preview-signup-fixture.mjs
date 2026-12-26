@@ -16,7 +16,7 @@ if (interstellar) {
   const articles = [interstellarFixture(), castFixture()];
   snapshot.posts = [...articles, ...snapshot.posts.filter(post=>!articles.some(a=>a.slug===post.slug))];
   const guide = snapshot.posts.find(p=>p.slug==='what-to-watch-before-avengers-doomsday');
-  if (guide) guide.poll = watchOrderPoll();
+  if (guide) Object.assign(guide, { poll: watchOrderPoll(), subjectMovieId: 1003596, subjectMovieTitle: 'Avengers: Doomsday' });
   feed = resolve(directory, 'local-picks.json');
   await writeFile(feed, JSON.stringify(snapshot));
 }
@@ -112,6 +112,9 @@ window.fetch=async(input,init={})=>{
     if(id==='157336'&&region==='CA')return respond({stream:[{id:230,providerName:'Crave'}],rent:[],buy:[]});
     return respond({stream:[],rent:[],buy:[]});
   }
+  if(path==='/picks/links/movies')return respond({items:posts.posts.map(post=>({
+    post, movieIds:[...new Set([post.subjectMovieId,...post.films.filter(f=>f.mediaKind!=='show'&&!f.showId).map(f=>f.mediaId??f.movieId)].filter(Boolean))]
+  }))});
   if(path==='/picks')return respond({items:posts.posts,hasMore:false,page:1});
   if(path.startsWith('/picks/'))return respond(posts.posts.find(post=>post.slug===path.split('/')[2])??{},posts.posts.some(post=>post.slug===path.split('/')[2])?200:404);
   if(path.startsWith('/users/me/picks/') && path.endsWith('/poll')){

@@ -18,16 +18,16 @@ export interface PickFilm {
   yearNote?: string;
 }
 export const interstellarGuide = 'what-to-watch-after-interstellar';
-export const interstellarPath = '/movies/157336';
 export const doomsdayGuide = 'what-to-watch-before-avengers-doomsday';
 export const castGuide = 'avengers-doomsday-cast-non-superhero-movies';
-export const doomsdayPath = '/movies/1003596';
 export interface PickPoll {
   mode?: 'titles' | 'matches';
   question: string;
   options: { filmId:string; label:string }[];
 }
 export interface FlixiePick {
+  subjectMovieId?: number | null;
+  subjectMovieTitle?: string;
   poll?: PickPoll;
   slug: string;
   title: string;
@@ -87,7 +87,7 @@ export const pickPosterUrl = (
 export const pickForPath = (path: string) =>
   flixiePicks.find((pick) => pickPath(pick) === path.replace(/\/$/, ''));
 export const isPicksPath = (path: string) =>
-  path === picksPath || /^\/picks\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path);
+  path === picksPath || path === '/picks-reader' || /^\/picks\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path);
 export function pickCoverFilms(pick: FlixiePick) {
   // Respect the editor's order, then fill missing or repeated cover slots.
   const byId = new Map(pick.films.map(film => [film.id, film]));

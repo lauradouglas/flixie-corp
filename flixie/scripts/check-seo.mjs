@@ -175,17 +175,25 @@ for (const [destination, sources] of [
   ['/picks/january-2027-movie-release-dates-uk-us', [
     decemberGuide, '/picks/2027-movie-release-dates-uk-us', '/picks/films-to-start-the-new-year-right',
   ]],
-  ['/picks/what-to-watch-after-interstellar', ['/movies/157336']],
-  ['/picks/what-to-watch-before-avengers-doomsday', [decemberGuide, '/movies/1003596', '/picks/avengers-doomsday-cast-non-superhero-movies']],
-  ['/picks/avengers-doomsday-cast-non-superhero-movies', ['/movies/1003596', '/picks/what-to-watch-before-avengers-doomsday']],
+  ['/picks/what-to-watch-before-avengers-doomsday', [decemberGuide, '/picks/avengers-doomsday-cast-non-superhero-movies']],
+  ['/picks/avengers-doomsday-cast-non-superhero-movies', ['/picks/what-to-watch-before-avengers-doomsday']],
 ]) {
   const guide = flixiePicks.find(post => '/picks/' + post.slug === destination);
-  for (const film of guide?.films ?? []) {
-    sources.push((film.mediaKind === 'show' ? '/shows/' : '/movies/') + (film.mediaId ?? film.movieId ?? film.showId));
-  }
+
   for (const path of sources) {
     const html = documents.get(path);
     if (html) assert.equal(html.includes('href="' + destination + '"'), Boolean(guide), path + ' → ' + destination);
+  }
+}
+// Check every article, including films outside the four covers. No movie mapping table.
+for (const [path, html] of documents) {
+  if (!/^\/(movies|shows)\/\d+$/.test(path)) continue;
+  for (const post of flixiePicks) {
+    const included = (post.subjectMovieId && path === '/movies/' + post.subjectMovieId) ||
+      post.films.some((film) =>
+        (film.mediaKind === 'show' || film.showId ? '/shows/' : '/movies/') +
+          (film.mediaId ?? film.movieId ?? film.showId) === path);
+    assert.equal(html.includes('href="/picks/' + post.slug + '"'), included, path + ' → ' + post.slug);
   }
 }
 // Every indexed title is reachable from real server-rendered browse links.

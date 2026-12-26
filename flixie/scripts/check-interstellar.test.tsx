@@ -8,9 +8,10 @@ import { SessionContext, type Session } from '../src/web/auth';
 import { PickArticle } from '../src/editorial/PicksPage';
 import { ReaderPoll } from '../src/editorial/ReaderPoll';
 import { guideLinksFor } from '../src/editorial/guideLinks';
-import { interstellarPath, pickDocumentTitle, pickMediaPath, pickPath } from '../src/editorial/flixiePicks';
+import { pickDocumentTitle, pickMediaPath, pickPath } from '../src/editorial/flixiePicks';
 import { interstellarFixture, castFixture, watchOrderPoll } from './interstellar-fixture.mjs';
 
+const interstellarPath = '/movies/157336';
 const pick = interstellarFixture();
 
 test('the published guide links Interstellar and six films to public, named recommendations and a separate poll', () => {
@@ -163,7 +164,7 @@ test('a different vote receipt or changed account cannot confirm a ballot', asyn
 
 test('the cast guide contains six roles without a ballot and links to the Doomsday watch-order guide', () => {
   const cast = castFixture();
-  const watch = { ...pick, slug: 'what-to-watch-before-avengers-doomsday', poll: watchOrderPoll() };
+  const watch = { ...pick, subjectMovieId: 1003596, slug: 'what-to-watch-before-avengers-doomsday', poll: watchOrderPoll() };
   const links = guideLinksFor([watch, cast]);
   assert.equal(links[0].feature?.path, '/movies/1003596');
   assert.ok(links[0].from.includes(pickPath(cast)));

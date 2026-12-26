@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState, type CSSProperties } from 'rea
 import { SessionContext } from '../web/auth';
 import { posterGrid } from './posterGrid';
 import { ReaderPoll } from './ReaderPoll';
+import { publishedPickHref } from './guideLinks';
 import { GuideNavigation } from './GuideNavigation';
 import { usePublishedPicks } from './publishedPicks';
 import { ChartNoAxesColumn, ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Star } from 'lucide-react';
@@ -12,7 +13,7 @@ import WebsiteAnalyticsChoice from '../components/WebsiteAnalyticsChoice';
 import PublicBrowseHeader from '../web/PublicBrowseHeader';
 import { type PageId } from '../site';
 import {
-  flixiePicks, castGuide, doomsdayGuide, doomsdayPath, interstellarGuide, interstellarPath, pickDocumentTitle,
+  flixiePicks, castGuide, doomsdayGuide, interstellarGuide, pickDocumentTitle,
   pickCoverFilms,
   pickMediaPath,
   pickMediaKind,
@@ -318,7 +319,7 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
                 </p>}
                 <PickFilmActions
                   film={film}
-                  returnTo={pickPath(pick) + `#pick-film-${film.id}`}
+                  returnTo={publishedPickHref(pick) + `#pick-film-${film.id}`}
                 />
                 <a className="fx-picks-film-link" href={pickMediaPath(film)}>
                   View {film.title}
@@ -333,11 +334,12 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
         <section className="fx-pick-close">
           <h2>{pick.closingTitle}</h2>
           <p>{pick.closing}</p>
-          {moments && <>
-            <PickCollectionEntry pick={pick} compact/>
-            <a className="fx-picks-film-link" href={interstellarPath}><ArrowLeft size={17} aria-hidden="true"/>Back to Interstellar</a>
-          </>}
-          {(cast || pick.slug === doomsdayGuide) && <a className="fx-picks-film-link" href={doomsdayPath}>View Avengers: Doomsday <ArrowRight size={17} aria-hidden="true"/></a>}
+          {moments && <PickCollectionEntry pick={pick} compact/>}
+          {pick.subjectMovieId && pick.subjectMovieTitle && (
+            <a className="fx-picks-film-link" href={'/movies/' + pick.subjectMovieId}>
+              <ArrowLeft size={17} aria-hidden="true"/>Back to {pick.subjectMovieTitle}
+            </a>
+          )}
           <GuideNavigation path={pickPath(pick)} />
           <a href={picksPath} className="fx-picks-film-link">
             All Flixie Picks
@@ -405,12 +407,14 @@ export default function PicksPage({
   const [slug, setSlug] = useState(initial?.slug);
   const [indexPage, setIndexPage] = useState(1);
   useEffect(() => {
-    if (reader) setSlug(window.location.pathname.split('/')[2]);
+    if (!reader) return;
+    const candidate = window.location.pathname.split('/')[2] || new URLSearchParams(window.location.search).get('post');
+    setSlug(candidate && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(candidate) && candidate.length <= 120 ? candidate : undefined);
   }, [reader]);
   const article = Boolean(initial) || reader;
   const result = usePublishedPicks({slug, initial, page: indexPage, reader: article});
   const pick = article ? result.items[0] : undefined;
-  const path = slug ? '/picks/' + slug : reader ? '/picks/read' : picksPath;
+  const path = pick ? publishedPickHref(pick) : picksPath;
   const page: PageId = initial
     ? `pick-${initial.slug}`
     : reader

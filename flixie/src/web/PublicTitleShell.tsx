@@ -32,7 +32,7 @@ function InitialFilmActions({title}: {title:CatalogTitle}) {
       <div className="fx-provider-overview-heading"><h2>Where to watch</h2></div>
       <Loading layout="providers" label="Checking viewing options…"/>
     </section>
-    <FilmPickTeaser path={path}/>
+    <FilmPickTeaser path={path} initial/>
   </div>;
 }
 
@@ -72,7 +72,7 @@ export function PublicTitleShell({ title }: { title: CatalogTitle }) {
         <DownloadPrompt />
         <section className="fx-related">
           <h2>Keep exploring</h2>
-          <GuideNavigation path={catalogPath(title)} />
+          <GuideNavigation path={catalogPath(title)} initial />
           <div className="fx-film-shelf">
             {(initial.related ?? relatedTitles(title, catalogTitles))
               .map((t) => (

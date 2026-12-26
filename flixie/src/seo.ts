@@ -3,7 +3,7 @@ import { catalogPerson } from "./peopleCatalog";
 import { imageUrl } from "./web/models";
 import { featureContent, isFeaturePage } from "./featureContent";
 import { isIndexable, pages, site, type PageId } from "./site";
-import {castGuide,doomsdayPath,doomsdayGuide,interstellarGuide, interstellarPath, flixiePicks, pickForPath, pickPath, pickPosterPath, pickMediaPath, pickMediaKind, isPickPage} from './editorial/flixiePicks';
+import {flixiePicks, pickForPath, pickPath, pickPosterPath, pickMediaPath, pickMediaKind, isPickPage} from './editorial/flixiePicks';
 
 const escapeHtml = (value: string) =>
   value.replace(
@@ -79,8 +79,9 @@ export function renderHead(page: PageId) {
     if(pick){
       graph.push({
         '@type':'BlogPosting', '@id':url+'#article', headline:pick.title,
-        ...((pick.slug===castGuide || pick.slug===doomsdayGuide) && {about:{'@type':'Movie',name:'Avengers: Doomsday',url:site.origin+doomsdayPath}}),
-        ...(pick.slug === interstellarGuide && {about:{'@type':'Movie',name:'Interstellar',url:site.origin+interstellarPath}}),
+        ...(pick.subjectMovieId && {about:{
+          '@type':'Movie', name:pick.subjectMovieTitle, url:site.origin+'/movies/'+pick.subjectMovieId
+        }}),
         description:pick.deck, author:{'@id':site.origin+'/#organization'},
         publisher:{'@id':site.origin+'/#organization'},
         mainEntityOfPage:{'@id':url+'#webpage'}, inLanguage:'en-GB',
