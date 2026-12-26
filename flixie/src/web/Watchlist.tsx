@@ -9,6 +9,8 @@ import {defaultWatchlistFilters, selectWatchlist, watchlistFilterCount, watchlis
 import {MatchReason, useWatchlistMood} from './WatchlistMood';
 import {mediaKey} from './models';
 import './watchlist.css';
+import {useMobileTask} from './useMobileTask';
+import EmptyWatchlist from './EmptyWatchlist';
 import WatchedPage from './Watched';
 import {navigate} from './routing';
 import {useWatchlistPosition} from './watchlistPosition';
@@ -46,19 +48,23 @@ function WatchlistContent(props: Props) {
     if (value) url.searchParams.set('view', 'watched'); else url.searchParams.delete('view');
     navigate(url.pathname + url.search, true);
   }
+  const mobile = useMobileTask();
+  const starter = mobile && !watched && !props.library.loading && !props.library.error && props.library.data?.length === 0;
+  const picker = <button type="button" className={starter ? 'fx-text-button' : 'fx-button fx-primary'} onClick={() => props.actions.open({type:'picker'})}>
+    <Shuffle size={17} aria-hidden="true"/>Pick for us tonight
+  </button>;
   return <section aria-label="Your library">
     <h1 className="fx-sr-only">{watched ? 'Watched' : 'Watchlist'}</h1>
     <div className="fx-library-heading">
       <div className="fx-library-switch" role="group" aria-label="Library view"><button type="button" aria-pressed={!watched} onClick={() => changeView(false)}>Watchlist</button><button type="button" aria-pressed={watched} onClick={() => changeView(true)}>Watched</button></div>
-      {!watched && <button type="button" className="fx-button fx-primary" onClick={() => props.actions.open({type:'picker'})}>
-        <Shuffle size={17} aria-hidden="true"/>Pick for us tonight
-      </button>}
+      {!watched && !starter && picker}
     </div>
-    {(savedMounted || !watched) && <div className="fx-library-view" hidden={watched}><SavedWatchlist {...props}/></div>}
+    {(savedMounted || !watched) && <div className="fx-library-view" hidden={watched}><SavedWatchlist {...props} starter={starter}/>
+      {starter && picker}</div>}
     {(historyMounted || watched) && <div className="fx-library-view" hidden={!watched}><WatchedPage actions={props.actions} revision={watched ? historyRevision : lastVisible}/></div>}
   </section>;
 }
-function SavedWatchlist({library, actions, revision = 0}: Props) {
+function SavedWatchlist({library, actions, revision = 0, starter}: Props & {starter:boolean}) {
   const {user} = useSession();
   const filterId = useId();
   const details = useWatchlistItems(library, user, revision);
@@ -119,6 +125,6 @@ function SavedWatchlist({library, actions, revision = 0}: Props) {
           <Empty title="No matches for this mood">Try a different mood or <button type="button" className="fx-text-button" onClick={mood.clear}>return to your Watchlist</button>.</Empty> :
           <Empty title="No matching titles">Try another search or filter, or <button type="button" className="fx-text-button" onClick={clear}>clear search &amp; filters</button>.</Empty>}
       </div>
-    </> : <Empty title="Keep your next watch close">Search for a film above, then save it here for another night.</Empty>}
+    </> : starter ? <EmptyWatchlist actions={actions}/> : <Empty title="Keep your next watch close">Search for a film above, then save it here for another night.</Empty>}
   </section>;
 }

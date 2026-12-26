@@ -1,16 +1,26 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChartNoAxesColumn, ChevronRight } from 'lucide-react';
 import { websiteAnalytics, type AnalyticsChoice, type PageAuth } from '../websiteAnalytics';
 import type { PageId } from '../site';
 import { signupJourney } from '../web/signupJourney';
 
-type Props = { page?: PageId; sidebar?: HTMLElement | null; authenticated?: PageAuth; pathname?: string };
+// Keep the initial choice in the page during mobile signup and discovery.
+// The footer can still reopen it from any scroll position.
+export const AnalyticsPlacement = createContext<((node: HTMLDivElement | null) => void) | null>(null);
+export function AnalyticsSpace() {
+  const register = useContext(AnalyticsPlacement);
+  return register ? <div className="fx-analytics-space" ref={register}/> : null;
+}
 
-export default function WebsiteAnalyticsChoice({ page, sidebar, authenticated, pathname }: Props) {
+type Props = { inline?: HTMLElement | null; page?: PageId; sidebar?: HTMLElement | null; authenticated?: PageAuth; pathname?: string };
+
+export default function WebsiteAnalyticsChoice({ page, sidebar, authenticated, pathname, inline }: Props) {
   const [choice, setChoice] = useState<AnalyticsChoice | null>(null);
   const [open, setOpen] = useState(false);
   const [height, setHeight] = useState(0);
+  const [reviewing, setReviewing] = useState(false);
+  const placement = reviewing ? null : inline;
   const panel = useRef<HTMLElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const id = useId();
@@ -35,17 +45,19 @@ export default function WebsiteAnalyticsChoice({ page, sidebar, authenticated, p
   useEffect(() => {
     const element = panel.current;
     if (!open || !element) { setHeight(0); return; }
-    if (opener.current) element.focus({ preventScroll: true });
+    if (reviewing) element.focus({ preventScroll: true });
+    if (placement) return;
     const measure = () => setHeight(Math.ceil(element.getBoundingClientRect().height));
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [open]);
+  }, [open, placement, reviewing]);
 
   function review(button: HTMLButtonElement) {
     opener.current = button;
+    setReviewing(true);
     setOpen(true);
     panel.current?.focus({ preventScroll: true });
   }
@@ -55,10 +67,33 @@ export default function WebsiteAnalyticsChoice({ page, sidebar, authenticated, p
     void websiteAnalytics().choose(next);
     setChoice(next);
     setOpen(false);
+    setReviewing(false);
     opener.current?.focus({ preventScroll: true });
     opener.current = null;
   }
 
+  const disclosure = <p>
+    With your permission, PostHog records visits, the titles, names and IDs of films, shows and people you view,
+    and whether you’re signed in. We also measure campaign links, store clicks, signups, search use, suggestions
+    and saves. We never send your search text.{' '}
+    <a href="/privacy#website-analytics">Privacy policy</a>
+  </p>;
+  const banner = (
+    <aside ref={panel} id={id} tabIndex={-1} aria-label="Optional website analytics" className="fx-analytics-panel">
+      <div className="fx-analytics-copy">
+        <h2>Help improve Flixie?</h2>
+        <details>
+          <summary>Allow analytics to improve Flixie? <span>Details</span></summary>
+          {disclosure}
+        </details>
+        {disclosure}
+      </div>
+      <div className="fx-analytics-actions">
+        <button type="button" onClick={() => choose('declined')}>No thanks</button>
+        <button type="button" onClick={() => choose('accepted')}>Allow analytics</button>
+      </div>
+    </aside>
+  );
   const status = choice === 'accepted' ? 'On' : choice === 'declined' ? 'Off' : 'Choose';
   return <>
     {sidebar && createPortal(
@@ -75,21 +110,9 @@ export default function WebsiteAnalyticsChoice({ page, sidebar, authenticated, p
         onClick={event => review(event.currentTarget)}>Analytics choices</button>
       {choice && choice !== 'unknown' && <span role="status">Analytics {choice === 'accepted' ? 'allowed' : 'off'}</span>}
     </div>
-    {open && <>
-      <aside ref={panel} id={id} tabIndex={-1} aria-label="Optional website analytics" className="fx-analytics-panel">
-        <div className="fx-analytics-copy">
-          <h2>Help improve Flixie?</h2>
-          <p>Allow PostHog to record page visits, including the titles, names and IDs of films, shows and people you view, and whether you’re signed in.
-            We also measure campaign links, store clicks, signups and saves.{' '}
-            <a href="/privacy#website-analytics">Privacy policy</a>
-          </p>
-        </div>
-        <div className="fx-analytics-actions">
-          <button type="button" onClick={() => choose('declined')}>No thanks</button>
-          <button type="button" onClick={() => choose('accepted')}>Allow analytics</button>
-        </div>
-      </aside>
+    {open && (placement ? createPortal(banner, placement) : <>
+      {banner}
       <div aria-hidden="true" style={{ height: height + 32, flexShrink: 0 }} />
-    </>}
+    </>)}
   </>;
 }

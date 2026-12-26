@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {ArrowRight, Bookmark, BookmarkPlus, CircleCheck, Search} from 'lucide-react';
+import {websiteAnalytics} from '../websiteAnalytics';
 import WordmarkArtwork from '../components/WordmarkArtwork';
 import {relatedTitles} from '../relatedTitles';
 import {useSession} from './auth';
@@ -37,6 +38,26 @@ export default function FirstSaveScreen({film, saved, onClose, onSaved}: {
   const picks = catalogue.data?.picks.filter(item => !saved(item)).slice(0, 3) ?? [];
   const related = picks.every(item => item.genres.some(genre => catalogue.data?.genres.includes(genre)));
 
+  const exposure = useRef<'waiting' | 'shown' | 'finished'>('waiting');
+  useEffect(() => {
+    if (picks.length && exposure.current === 'waiting') {
+      exposure.current = 'shown';
+      websiteAnalytics().capture('website_first_save_suggestions_shown');
+    }
+  }, [picks.length]);
+
+  function dismiss() {
+    if (exposure.current === 'shown') {
+      exposure.current = 'finished';
+      websiteAnalytics().capture('website_first_save_suggestions_skipped');
+    }
+    onClose();
+  }
+  useEffect(() => {
+    window.addEventListener('popstate', dismiss);
+    return () => window.removeEventListener('popstate', dismiss);
+  });
+
   async function add(item: Film) {
     if (!user || saving || saved(item)) return;
     setSaving(item.id);
@@ -50,12 +71,16 @@ export default function FirstSaveScreen({film, saved, onClose, onSaved}: {
       }
       return;
     }
-    if (active.current) onSaved(item);
+    if (active.current) {
+      exposure.current = 'finished';
+      websiteAnalytics().capture('website_suggested_film_saved');
+      onSaved(item);
+    }
   }
 
   const watchlist = () => navigate('/app/watchlist');
   return <Sheet title="Saved to your watchlist" presentation="modal" mobileFullScreen className="fx-first-save"
-    onClose={onClose} dismissible={!saving} headerArtwork={<>
+    onClose={dismiss} dismissible={!saving} headerArtwork={<>
       <WordmarkArtwork alt="Flixie"/>
       <button className="fx-text-button" disabled={!!saving} onClick={watchlist}>
         <Bookmark size={18} aria-hidden="true"/> Watchlist (1)

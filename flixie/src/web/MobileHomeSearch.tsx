@@ -1,5 +1,6 @@
-import {useContext, useEffect, useState} from 'react';
+import {useContext, useEffect, useRef, useState} from 'react';
 import {ArrowRight, ChevronRight, Search} from 'lucide-react';
+import {websiteAnalytics} from '../websiteAnalytics';
 import {SessionContext, type Session} from './auth';
 import {Link, Poster} from './components';
 import {useLoad} from './hooks';
@@ -25,20 +26,40 @@ function Matches({term, api}: {term: string; api: Session['api']}) {
 }
 
 export default function MobileHomeSearch() {
+  return <div className="fx-home-mobile">
+    <div role="heading" aria-level={1}>Find where to watch <span>films and TV shows.</span></div>
+    <p>See what’s on your services and save films for another night.</p>
+    <MobileTitleSearch home/>
+  </div>;
+}
+
+export function MobileTitleSearch({home = false}: {home?: boolean}) {
   // Before account restoration the public shell still supports a normal GET.
   const session = useContext(SessionContext);
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState('');
   const term = query.trim();
+  const counted = useRef(false);
+  function markSearch() {
+    if (!home || counted.current) return;
+    counted.current = true;
+    websiteAnalytics().capture('website_home_search_used');
+  }
   useEffect(() => {
-    if (term.length < 2) return;
-    const timer = setTimeout(() => setPreview(term), 300);
+    if (!term) counted.current = false;
+    if (term.length < 2) {
+      setPreview('');
+      return;
+    }
+    const timer = setTimeout(() => {
+      markSearch();
+      setPreview(term);
+    }, 300);
     return () => clearTimeout(timer);
-  }, [term]);
-  return <div className="fx-home-mobile">
-    <div role="heading" aria-level={1}>Find where to watch <span>films and TV shows.</span></div>
-    <p>See what’s on your services and save films for another night.</p>
+  }, [term, home]);
+  return <>
     <form role="search" action="/app/search" method="get" onSubmit={event => {
+      if (term) markSearch();
       if (!session) return;
       event.preventDefault();
       if (term) navigate(searchPath(term));
@@ -50,5 +71,5 @@ export default function MobileHomeSearch() {
       <button type="submit" aria-label="Search"><ArrowRight size={20} aria-hidden="true"/></button>
     </form>
     {session && term && term === preview && <Matches term={term} api={session.api}/>}
-  </div>;
+  </>;
 }

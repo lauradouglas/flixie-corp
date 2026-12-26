@@ -47,8 +47,10 @@ redirects and do not produce page events.
 
 Website analytics is separate from the app consent choice. The official
 PostHog browser SDK loads only after explicit acceptance, only on a production
-build at `https://www.flixie.co.uk`. Local previews are silent. A fixed banner
-offers both choices. Reopen it via Analytics in the member sidebar or Analytics
+build at `https://www.flixie.co.uk`. Local previews are silent. Mobile Home,
+signup, sign-in and the empty Watchlist offer both choices inline.
+Other pages use a banner.
+Reopen it via Analytics in the member sidebar or Analytics
 choices in the footer on other layouts. Previous refusals persist. The expanded
 page-view fields require a fresh choice from visitors who previously accepted.
 Controlled campaign labels expire after 30 days. The event filter allows
@@ -93,6 +95,32 @@ consented events, not all accounts or verified unique people. Website completion
 events have not been observed as of 6 December 2026; an empty series does not
 prove zero registrations. The new property needs a website deployment and app
 release; no account database or admin change is required.
+
+### From mobile search to a second film
+
+The following optional events carry `signup_platform=web` and the anonymous
+SDK fields. They exclude search text, URLs, campaign fields, title details
+and Flixie account identifiers. Declining analytics leaves the journey usable.
+
+| Event | When it counts |
+| --- | --- |
+| `website_home_search_used` | A mobile Home search reaches the preview delay or is submitted with text. Editing the same search counts once until the field is cleared. |
+| `website_first_save_suggestions_shown` | At least one suggestion appears after the first film save. |
+| `website_suggested_film_saved` | The Watchlist confirms a successful save from those suggestions. |
+| `website_first_save_suggestions_skipped` | The member leaves visible suggestions without choosing one. |
+| `website_second_distinct_film_saved` | A new member saves a second different film in the signup tab within 24 hours, including through search or Picks. |
+
+Only the last event needs a comparison between films. The tab keeps the
+first saved film ID locally for this purpose after consent. Repeat saves of
+that film and TV saves do not advance the count. Signing out, switching
+accounts, revoking consent or reaching the second film clears the marker.
+
+To review locally, run `VITE_REGIONAL_SIGNUP=true npm run build` and then
+`node scripts/preview-signup-fixture.mjs`. Open the local URL at phone width.
+Choose Canada, tap Join free and check that Crave is available. The selected
+country is editable and optional. Use fictional details, save a starter
+film, then save a suggestion. The fixture simulates account creation and
+Watchlist changes and sends no PostHog events.
 
 Example ad URL:
 `https://www.flixie.co.uk/download?utm_source=instagram&utm_medium=paid_social&utm_campaign=launch&utm_content=diary_carousel`

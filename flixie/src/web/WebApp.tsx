@@ -62,7 +62,8 @@ import NotificationsPage, { NotificationBell, NotificationPanel } from './Notifi
 import MobileNavigation, { desktopNavigation, activeNavigation } from "./MobileNavigation";
 import PublicBrowseHeader from './PublicBrowseHeader';
 import PublicHomePage,{PublicHomeShell} from './PublicHome';
-import WebsiteAnalyticsChoice from '../components/WebsiteAnalyticsChoice';
+import {useMobileTask} from './useMobileTask';
+import WebsiteAnalyticsChoice, {AnalyticsPlacement, AnalyticsSpace} from '../components/WebsiteAnalyticsChoice';
 
 export default function WebApp({publicHome=false}:{publicHome?:boolean}) {
   const initialTitle = useContext(InitialTitle);
@@ -154,11 +155,6 @@ export function ConnectedApp() {
     setFirstSave({owner:memberOwner, film});
     return true;
   }
-  useEffect(() => {
-    const close = () => setFirstSave(null);
-    window.addEventListener('popstate', close);
-    return () => window.removeEventListener('popstate', close);
-  }, []);
   useEffect(() => { setFirstSave(null); }, [memberOwner]);
   const saveLink = useSaveLink(route.page);
   usePendingSave({...library, loading: library.loading || library.refreshing}, (film, alreadySaved) => {
@@ -260,7 +256,7 @@ export function ConnectedApp() {
         refreshLibrary();
       }
       if (enabled) {
-        journey.firstSaved(signupOwner(identity?.uid ?? user.externalId, owner));
+        if (!actions.saved(film)) journey.recordSave(signupOwner(identity?.uid ?? user.externalId, owner), film);
         if (welcomeAfterSave(film)) return;
       }
       setToast(
@@ -359,11 +355,13 @@ export function ConnectedApp() {
     }
     return <HomePage user={user} library={library} actions={actions} revision={plansRevision} libraryRevision={libraryRevision}/>;
   }
+  const mobile = useMobileTask();
+  const [analyticsSpace, setAnalyticsSpace] = useState<HTMLDivElement | null>(null);
   const activePage = activeNavigation(route, user?.id ?? '');
   const desktopPage = ['explore', 'title', 'person', 'search'].includes(route.page) ? 'explore' : activePage;
   const footer = <>
     <Footer year={new Date().getFullYear()} compact />
-    <WebsiteAnalyticsChoice page={route.page === 'title' || route.page === 'person' ? undefined : pageFromPath(window.location.pathname)}
+    <WebsiteAnalyticsChoice inline={analyticsSpace} page={route.page === 'title' || route.page === 'person' ? undefined : pageFromPath(window.location.pathname)}
       pathname={window.location.pathname}
       authenticated={session.loading ? 'pending' : Boolean(user || identity)} />
   </>;
@@ -441,7 +439,10 @@ export function ConnectedApp() {
             const selected=signupJourney().getSnapshot().pending;
             if (selected && !user) setAction({type:'login',save:pendingFilm(selected)});
           }}/>
-          {content()}
+          <AnalyticsPlacement.Provider value={mobile ? setAnalyticsSpace : null}>
+            {content()}
+            {authPage && <AnalyticsSpace/>}
+          </AnalyticsPlacement.Provider>
           {user && activePage === 'profile' && <div className="fx-mobile-account-tools"><button type="button" className="fx-button" onClick={() => void signOut()}><LogOut size={18} aria-hidden="true"/>Sign out</button></div>}
         </main>
         {user && footer}
@@ -529,6 +530,8 @@ export function ConnectedApp() {
         <FirstSaveScreen film={firstSave.film} saved={actions.saved}
           onClose={() => setFirstSave(null)}
           onSaved={film => {
+            journey.recordSave(signupOwner(identity?.uid ?? user.externalId, user.id), film);
+            setFirstSave(null);
             refreshLibrary();
             setToast(`${film.title} saved to your watchlist`);
             navigate('/app/watchlist');

@@ -23,7 +23,7 @@ export const signOut=async()=>{auth.currentUser=null;localStorage.removeItem('fl
 const entry=`
 import titles from './src/catalog/titles.json';
 import posts from './.generated/published-picks.json';
-const profile={id:'fictional-member',externalId:'fictional-preview',username:'demo_film_friend',firstName:'Sam',avatar:{},profileBadges:[],country:'GB',completedSetup:true};
+const profile={id:'fictional-member',externalId:'fictional-preview',username:'demo_film_friend',firstName:'Sam',avatar:{},profileBadges:[],country:localStorage.getItem('flixie_fixture_country')??'GB',completedSetup:true};
 const respond=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json'}});
 const title=(id,kind='movie')=>titles.titles.find(item=>item.id===Number(id)&&item.kind===kind)??{id:Number(id),kind,title:'Fictional preview film',posterPath:'',releaseDate:'2026'};
 window.fetch=async(input,init={})=>{
@@ -40,7 +40,13 @@ window.fetch=async(input,init={})=>{
     return respond({countryId,region,watchProviders:services.map(([id,providerName])=>({id,providerName}))});
   }
   if(path.includes('/users/external-id/'))return respond(member?profile:{},member?200:404);
-  if(path==='/users/'&&init.method==='POST'){localStorage.setItem('flixie_fixture_member','yes');return respond(profile);}
+  if(path==='/users/'&&init.method==='POST'){
+    const {countryId}=JSON.parse(init.body);
+    profile.country=countries.find(c=>c.id===countryId)?.abbreviation??'GB';
+    localStorage.setItem('flixie_fixture_country',profile.country);
+    localStorage.setItem('flixie_fixture_member','yes');
+    return respond(profile);
+  }
   if(path.includes('/watchlist/')){
     if(localStorage.getItem('flixie_fixture_fail')==='yes'){localStorage.removeItem('flixie_fixture_fail');return respond({error:'This fictional save failed. Please retry.'},503);}
     const parts=path.split('/'),kind=parts[3],id=Number(parts[5]);
@@ -68,7 +74,7 @@ window.fetch=async(input,init={})=>{
 };
 const tools=document.createElement('aside');tools.style='padding:8px 16px;background:#302244;color:white;font:12px/1.5 system-ui;display:flex;gap:12px;align-items:center;flex-wrap:wrap';tools.setAttribute('aria-label','Local fictional fixture');
 tools.innerHTML='<span>Fictional local preview</span><button type="button">New member demo</button><button type="button">Returning member demo</button><button type="button">Fail next save</button>';
-tools.querySelectorAll('button').forEach((button,index)=>{button.style='min-height:36px;padding:5px 10px;background:#fff;color:#241336;border-radius:5px';button.onclick=()=>{if(index===2){localStorage.setItem('flixie_fixture_fail','yes');button.textContent='Next save will fail';return;}for(const key of ['flixie_fixture_saved','flixie_fixture_signed_in','flixie_fixture_member'])localStorage.removeItem(key);sessionStorage.removeItem('flixie_signup_journey_v1');if(index===1)localStorage.setItem('flixie_fixture_member','yes');location.href='/movies/348';};});document.body.prepend(tools);
+tools.querySelectorAll('button').forEach((button,index)=>{button.style='min-height:36px;padding:5px 10px;background:#fff;color:#241336;border-radius:5px';button.onclick=()=>{if(index===2){localStorage.setItem('flixie_fixture_fail','yes');button.textContent='Next save will fail';return;}for(const key of ['flixie_fixture_saved','flixie_fixture_signed_in','flixie_fixture_member','flixie_fixture_country'])localStorage.removeItem(key);sessionStorage.removeItem('flixie_signup_journey_v1');if(index===1)localStorage.setItem('flixie_fixture_member','yes');location.href='/movies/348';};});document.body.prepend(tools);
 await import('./src/main.tsx');
 `;
 await build({stdin:{contents:entry,resolveDir:process.cwd(),loader:'tsx'},bundle:true,format:'esm',platform:'browser',outfile:resolve(directory,'fixture.js'),jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':JSON.stringify({PROD:true,DEV:false,VITE_REGIONAL_SIGNUP:'true'})},plugins:[{name:'fictional-boundaries',setup(plugin){

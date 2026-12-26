@@ -5,7 +5,10 @@ export const countryPreferenceKey='flixie-cinema-country';
 const detectionKey='flixie-detected-country';
 type Source='account-fallback'|'account'|'manual'|'detected'|'fallback'|'loading';
 type Choice={owner:string;country:string;source:Source};
-function preference():string|null {try{return validDiscoveryCountry(localStorage.getItem(countryPreferenceKey));}catch{return null;}}
+export function guestCountryPreference():string|null {
+  try { return validDiscoveryCountry(window.localStorage.getItem(countryPreferenceKey)); }
+  catch { return null; }
+}
 function cachedCountry():string|null {
   try {const row=JSON.parse(sessionStorage.getItem(detectionKey)??'null');
     return row&&typeof row.at==='number'&&row.at<=Date.now()&&Date.now()-row.at<3600000?validDiscoveryCountry(row.country):null;
@@ -21,7 +24,7 @@ export function useBrowseCountry() {
     const version=++generation.current,controller=new AbortController();
     setChoice(null);setDetected(null);
     if(user||identity||loading)return ()=>controller.abort();
-    const manual=preference(),cached=cachedCountry();
+    const manual=guestCountryPreference(),cached=cachedCountry();
     if(manual)setChoice({owner,country:manual,source:'manual'});
     else if(cached)setDetected({owner,country:cached,source:'detected'});
     else void api.detectedCountry(controller.signal).then(country=>{

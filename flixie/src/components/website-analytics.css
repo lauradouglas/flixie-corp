@@ -128,3 +128,26 @@
   .fx-analytics-actions button { padding: 8px 12px; }
 }
 :is(.flixie-web, .corporate-site):has(.fx-analytics-panel) .fx-mobile-app-prompt { display: none; }
+
+.fx-analytics-copy details { display: none; }
+@media (max-width:680px), (max-width:1023px) and (max-height:500px) and (pointer:coarse) {
+  .fx-analytics-panel { padding: 8px 12px 12px; gap: 4px; }
+  .fx-analytics-copy > :is(h2,p) { display: none; }
+  .fx-analytics-copy details { display: block; }
+  .fx-analytics-copy summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    min-height: 44px; cursor: pointer; list-style: none; font-size: .875rem; line-height: 1.4; font-weight: 700;
+  }
+  .fx-analytics-copy summary::-webkit-details-marker { display: none; }
+  .fx-analytics-copy summary span { flex: none; max-width: 100%; color: var(--fx-purple); text-decoration: underline; text-underline-offset: .2em; }
+  .fx-analytics-copy details p { margin: 0 0 10px; }
+  .fx-analytics-actions { flex: 1 0 100%; gap: 8px; }
+  .fx-analytics-actions button, .fx-analytics-actions button:last-child {
+    flex: 1 1 7rem; min-height: 44px; padding: 8px 4px; font-size: .875rem;
+    color: var(--fx-ink); border-color: var(--fx-line); background: var(--fx-lift); border-radius: 9px;
+  }
+  .fx-analytics-actions button:is(:first-child,:last-child):hover { background: var(--fx-secondary-hover); }
+  .fx-analytics-space .fx-analytics-panel {
+    position: static; margin: 6px 0 12px; max-height: none; overflow: visible; box-shadow: none;
+  }
+}

@@ -358,6 +358,36 @@ test('analytics banner saves either choice and can be reopened from the member s
   }
 });
 
+test('the inline mobile choice explains analytics before consent and can be reviewed from the footer', async () => {
+  const {default: WebsiteAnalyticsChoice} = await import('../src/components/WebsiteAnalyticsChoice');
+  const dom = new JSDOM('<div id="slot"></div><div id="root"></div>', {url:'http://localhost/'});
+  const {document, localStorage} = dom.window;
+  Object.assign(globalThis, {window:dom.window, document, Element:dom.window.Element, IS_REACT_ACT_ENVIRONMENT:true});
+  const {createRoot} = await import('react-dom/client');
+  const root = createRoot(document.getElementById('root')!);
+  const inline = document.getElementById('slot')!;
+  try {
+    await act(async () => root.render(h(WebsiteAnalyticsChoice, {page:'home', inline})));
+    const details = inline.querySelector('details')!;
+    assert.equal(details.open, false);
+    await act(async () => details.querySelector('summary')!.click());
+    assert.equal(details.open, true);
+    assert.equal(details.querySelector('a')?.getAttribute('href'), '/privacy#website-analytics');
+    assert.equal(localStorage.length, 0);
+    await act(async () => inline.querySelector('button')!.click());
+    assert.equal(localStorage.getItem('flixie_website_analytics_v3'), 'declined');
+    assert.equal(inline.childElementCount, 0);
+    await act(async () => document.querySelector<HTMLButtonElement>('.fx-analytics-settings button')!.click());
+    assert.equal(document.activeElement, document.querySelector('#root .fx-analytics-panel'));
+    await act(async () => document.querySelector<HTMLButtonElement>('#root .fx-analytics-actions button:last-child')!.click());
+    assert.equal(localStorage.getItem('flixie_website_analytics_v3'), 'accepted');
+    assert.equal(document.querySelector('.fx-analytics-panel'), null);
+  } finally {
+    await act(async () => root.unmount());
+    dom.window.close();
+  }
+});
+
 test('the first-save welcome stays in memory for the new profile, independently of analytics', () => {
   let now = 1000;
   const data = storage();
@@ -382,4 +412,40 @@ test('the first-save welcome stays in memory for the new profile, independently 
   join();
   now += 24*60*60*1000;
   assert.equal(journey.takeFirstSaveWelcome('fictional:one'), false);
+});
+
+test('second-film measurement resumes only for a consenting new member and counts two distinct films once', () => {
+  let now = 1000;
+  const data = storage(), events:string[] = [];
+  const restore = () => new SignupJourney(data, () => now, name => events.push(name), () => true);
+  const join = () => {
+    const journey = restore();
+    journey.beginAuth('email','signup');
+    journey.profileCreated('fixture');
+    journey.profileReady('fixture','one');
+    return journey;
+  };
+  const owner = 'fixture:one';
+  const first = join();
+  first.recordSave(owner,{kind:'show',id:348});
+  first.recordSave(owner,selected);
+  const resumed = restore();
+  resumed.recordSave(owner,selected);
+  resumed.recordSave(owner,{kind:'show',id:77});
+  resumed.recordSave('other:two',{kind:'movie',id:77});
+  assert.equal(events.filter(e=>e==='website_first_action_completed').length,1);
+  assert(!events.includes('website_second_distinct_film_saved'));
+  resumed.recordSave(owner,{kind:'movie',id:77});
+  resumed.recordSave(owner,{kind:'movie',id:78});
+  assert.equal(restore().getSnapshot().firstSave,null);
+  for (const reset of ['expire','withdraw','switch','signOut']) {
+    const current = join();
+    current.recordSave(owner,selected);
+    if (reset === 'expire') now += 24*60*60*1000;
+    if (reset === 'withdraw') current.stopMeasuring();
+    if (reset === 'switch') current.identityChanged('other');
+    if (reset === 'signOut') current.signOut();
+    restore().recordSave(owner,{kind:'movie',id:77});
+  }
+  assert.equal(events.filter(e=>e==='website_second_distinct_film_saved').length,1);
 });

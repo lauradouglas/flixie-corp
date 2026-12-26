@@ -22,7 +22,9 @@ interface JourneyState {
   entryPoint: SignupEntry;
   pending: PendingSave | null;
   auth: AuthAttempt | null;
-  firstSave: { owner: string; expiresAt: number } | null;
+  // Undefined before the first save, null after a TV-only save, then the
+  // first film's public ID. This local comparison key never leaves the tab.
+  firstSave: { owner: string; expiresAt: number; firstMovieId?: number | null } | null;
 }
 const key = 'flixie_signup_journey_v1';
 const entries = new Set<SignupEntry>(['home','catalog','movie_detail','show_detail','picks_article','picks_index','navigation','unknown']);
@@ -82,7 +84,11 @@ export class SignupJourney {
         this.state.auth = { method:auth.method, mode:auth.mode, createdUid:auth.createdUid, expiresAt:auth.expiresAt, started:auth.started === true };
       }
       const first = value.firstSave;
-      if (this.canMeasure() && first && ownerString(first.owner) && first.expiresAt > now() && first.expiresAt <= now()+24*60*60*1000) this.state.firstSave = {owner:first.owner,expiresAt:first.expiresAt};
+      if (this.canMeasure() && first && ownerString(first.owner) && first.expiresAt > now() && first.expiresAt <= now()+24*60*60*1000) {
+        const id = first.firstMovieId;
+        if (id === undefined || id === null || (Number.isSafeInteger(id) && id > 0 && id <= 2147483647))
+          this.state.firstSave = {owner:first.owner, expiresAt:first.expiresAt, firstMovieId:id};
+      }
     } catch { /* Corrupt or unavailable browser storage never prevents signup. */ }
   }
   getSnapshot = () => this.state;
@@ -143,6 +149,7 @@ export class SignupJourney {
     if (!uid || !this.welcome?.owner.startsWith(uid+':')) this.welcome = undefined;
     const owner = this.state.pending?.owner;
     if (owner && (!uid || !owner.startsWith(uid+':'))) this.update({ ...this.state, pending:null, firstSave:null });
+    else if (this.state.firstSave && (!uid || !this.state.firstSave.owner.startsWith(uid+':'))) this.stopMeasuring();
   }
   claim(owner: string): PendingSave | null {
     const pending = this.state.pending;
@@ -162,15 +169,24 @@ export class SignupJourney {
   saved(id: string, owner: string, alreadySaved = false): boolean {
     if (this.state.pending?.id !== id || this.state.pending.owner !== owner) return false;
     this.event('website_intent_completed', { action:'watchlist_add', outcome:alreadySaved ? 'already_saved' : 'saved' });
-    if (!alreadySaved) this.firstSaved(owner);
+    if (!alreadySaved) this.recordSave(owner, this.state.pending.film);
     this.clear(); return true;
   }
-  firstSaved(owner: string) {
-    if(!this.canMeasure()){this.stopMeasuring();return;}
+  recordSave(owner: string, item: Pick<Film, 'kind' | 'id'>) {
     const first = this.state.firstSave;
-    if (!first || first.owner !== owner || first.expiresAt <= this.now()) return;
-    this.event('website_first_action_completed', { action:'watchlist_add' });
-    this.update({ ...this.state, firstSave:null });
+    if (!first || first.owner !== owner) return;
+    if (!this.canMeasure() || first.expiresAt <= this.now()) {
+      this.stopMeasuring();
+      return;
+    }
+    if (first.firstMovieId === undefined) this.event('website_first_action_completed', {action:'watchlist_add'});
+    if (item.kind === 'movie' && first.firstMovieId != null) {
+      if (item.id === first.firstMovieId) return;
+      this.track('website_second_distinct_film_saved', {});
+      this.stopMeasuring();
+    } else if (item.kind === 'movie' || first.firstMovieId === undefined) {
+      this.update({...this.state, firstSave:{...first, firstMovieId:item.kind === 'movie' ? item.id : null}});
+    }
   }
 }
 let ownerWindow: Window | undefined, instance: SignupJourney | undefined;

@@ -1,5 +1,6 @@
 import {stableDiscoverySelection} from '../src/web/publicDiscovery';
 import {account,film} from '../src/web/models';
+import {websiteAnalytics} from '../src/websiteAnalytics';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
@@ -319,6 +320,8 @@ test('mobile guest search previews matching films and shows, links to the full q
   }, async ({dom, render}) => {
     await render({});
     const doc = dom.window.document;
+    const used:string[] = [];
+    websiteAnalytics().capture = name => { used.push(name); };
     const field = doc.querySelector<HTMLInputElement>('.fx-home-mobile input[type=search]')!;
     assert.equal(field.form?.getAttribute('action'),'/app/search');
     assert.equal(doc.querySelector('.fx-home-join a')?.getAttribute('href'),'/app/join?next=%2Fapp%2Fwatchlist');
@@ -330,6 +333,12 @@ test('mobile guest search previews matching films and shows, links to the full q
     await type('  Alien & Earth ');
     await act(async () => {await new Promise(resolve => setTimeout(resolve, 350));});
     assert.deepEqual(queries,['Alien & Earth']);
+    assert.deepEqual(used,['website_home_search_used']);
+    await type('Alien & Earth 2');
+    await act(async () => {await new Promise(resolve => setTimeout(resolve, 350));});
+    await type('Alien & Earth');
+    await act(async () => {await new Promise(resolve => setTimeout(resolve, 350));});
+    assert.deepEqual(used,['website_home_search_used'],'editing a query is one search interaction');
     assert.deepEqual([...doc.querySelectorAll('.fx-home-matches a')].map(link=>link.getAttribute('href')),
       ['/movies/348','/shows/348','/app/search?q=Alien%20%26%20Earth']);
     await type('');

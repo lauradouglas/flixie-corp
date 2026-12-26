@@ -66,7 +66,7 @@ test('filter metadata transport is authenticated, account-bound and rejects an u
 
 const output=resolve(`.impeccable/review/watchlist-tests-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review'),{recursive:true});
-const compiled=await build({stdin:{contents:`export {default as WatchlistPage} from './src/web/Watchlist';export {SessionContext} from './src/web/auth';export {ConnectedApp} from './src/web/WebApp';export {ApiError} from './src/web/api';export {signupJourney} from './src/web/signupJourney';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
+const compiled=await build({stdin:{contents:`export {default as WatchlistPage} from './src/web/Watchlist';export {SessionContext} from './src/web/auth';export {ConnectedApp} from './src/web/WebApp';export {ApiError} from './src/web/api';export {signupJourney} from './src/web/signupJourney';export {websiteAnalytics} from './src/websiteAnalytics';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
 await writeFile(output,compiled.outputFiles[0].contents);const runtime=await import(pathToFileURL(output).href);after(()=>unlink(output));
 async function setup(){
   const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'http://127.0.0.1/app/watchlist'});
@@ -1441,4 +1441,96 @@ test('desktop, returning accounts and already saved films retain the usual confi
       assert.equal(t.writes.length, options.duplicate ? 0 : 1);
     } finally { await t.close(); }
   }
+});
+
+test('mobile visitors can leave consent undecided through signup without covering the form or starter films', async () => {
+  const t = await firstSaveFixture();
+  try {
+    const {window} = t.dom;
+    const member = t.session.user;
+    Object.assign(t.session.api, {signupCountries:async () => [], discovery:async () => [t.alien]});
+    async function visit(path: string) {
+      await act(async () => {
+        window.history.pushState(null, '', path);
+        window.dispatchEvent(new window.PopStateEvent('popstate'));
+      });
+    }
+    Object.assign(t.session, {user:null});
+    await visit('/app/join');
+    assert(t.doc.querySelector('#fx-first-name'));
+    assert(t.doc.querySelector('main > .fx-analytics-space .fx-analytics-panel'));
+    t.session.user = member;
+    await visit('/app/watchlist');
+    assert(t.doc.querySelector('.fx-starter-films + .fx-analytics-space .fx-analytics-panel'));
+    await t.click('.fx-analytics-actions button:first-child');
+    assert(!t.doc.querySelector('.fx-analytics-panel'));
+    assert.equal(t.doc.querySelectorAll('.fx-starter-films button').length, 3);
+    assert.deepEqual(t.writes, []);
+  } finally { await t.close(); }
+});
+
+test('mobile empty Watchlist can save a popular film, retry a suggestion and count each outcome once', async () => {
+  const t = await firstSaveFixture();
+  try {
+    const events:string[] = [];
+    const analytics = runtime.websiteAnalytics();
+    await analytics.choose('accepted');
+    analytics.capture = (name:string) => events.push(name);
+    Object.assign(t.session.api, {discovery: async () => [
+      t.alien,film({id:77,title:'Memento',posterPath:'/memento.jpg'}),
+      film({id:157336,title:'Interstellar',posterPath:'/space.jpg'}),
+    ]});
+    await act(async () => t.join());
+    assert(t.doc.querySelector('.fx-starter-list input[type=search]'));
+    assert.equal(t.doc.querySelectorAll('.fx-starter-films article').length,3);
+    assert.deepEqual(t.writes,[]);
+    t.fail(true);
+    await t.click('.fx-starter-films button');
+    assert(!t.doc.querySelector('.fx-first-save'));
+    assert(!events.includes('website_first_save_suggestions_shown'));
+    t.fail(false);
+    await t.click('.fx-starter-films button');
+    assert.equal(t.doc.querySelector('.fx-starter-films'),null);
+    await t.render();
+    t.fail(true);
+    await t.click('.fx-first-save li button');
+    assert(!events.includes('website_suggested_film_saved'));
+    t.fail(false);
+    await t.click('.fx-first-save li button');
+    assert.deepEqual(events.filter(name => /first_action|suggest|second_distinct/.test(name)), [
+      'website_first_action_completed','website_first_save_suggestions_shown',
+      'website_suggested_film_saved','website_second_distinct_film_saved',
+    ]);
+    assert.equal(t.doc.querySelectorAll('#watchlist-results article').length,2);
+  } finally { await t.close(); }
+});
+
+test('empty Watchlist search is separate from homepage search and skipping suggestions counts once', async () => {
+  const t = await firstSaveFixture();
+  try {
+    const events:string[] = [];
+    const analytics = runtime.websiteAnalytics();
+    await analytics.choose('accepted');
+    analytics.capture = (name:string) => events.push(name);
+    Object.assign(t.session.api, {discovery:async () => [t.alien],searchCatalogue:async () => ({items:[t.alien],page:1,totalPages:1})});
+    await act(async () => t.join());
+    const films = Array.from(t.doc.querySelectorAll<HTMLAnchorElement>('.fx-starter-films article a'));
+    assert.equal(new Set(films.map(link => link.href)).size, 3);
+    assert.equal(films[0].pathname, '/movies/348');
+    assert.equal(t.doc.querySelector('.fx-starter-list h3')?.textContent, 'Films to try');
+    const input = t.doc.querySelector('.fx-starter-list input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(t.dom.window.HTMLInputElement.prototype,'value')!.set!.call(input,'Alien');
+      input.dispatchEvent(new t.dom.window.Event('input',{bubbles:true}));
+    });
+    await act(async () => {await new Promise(resolve => setTimeout(resolve,350));});
+    assert(t.doc.querySelector('.fx-home-matches a[href="/movies/348"]'));
+    await t.click('.fx-starter-list button[type=submit]');
+    await t.click('.fx-search-results button[aria-label="Save Alien to watchlist"]');
+    await t.click('.fx-first-save .fx-primary');
+    assert.deepEqual(events.filter(name => /home_search|suggest|second_distinct/.test(name)),[
+      'website_first_save_suggestions_shown','website_first_save_suggestions_skipped',
+    ]);
+    assert.deepEqual(t.writes,[348]);
+  } finally { await t.close(); }
 });

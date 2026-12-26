@@ -71,7 +71,7 @@ export function usePendingSave(library: { data?: Film[] | ReadonlySet<string>; l
     void (exists ? Promise.resolve() : api.save(user.id,film,true)).then(() => {
       if (current.current !== owner) return;
       const completed=journey.saved(claimed.id,owner,exists);
-      if(!completed&&!exists)journey.firstSaved(owner);
+      if(!completed&&!exists)journey.recordSave(owner,film);
       callback.current(film,exists);
     }).catch(() => {
       if (current.current===owner) journey.failed(claimed.id,owner);

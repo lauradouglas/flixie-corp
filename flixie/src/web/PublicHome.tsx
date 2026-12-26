@@ -1,7 +1,8 @@
 import {useEffect,useState} from 'react';
 import {ArrowRight,ArrowUpRight,BookmarkCheck,BookmarkPlus,ChevronDown,ChevronRight,Clapperboard,Flame,Globe,Smile} from 'lucide-react';
 import Footer from '../components/Footer';
-import WebsiteAnalyticsChoice from '../components/WebsiteAnalyticsChoice';
+import {useMobileTask} from './useMobileTask';
+import WebsiteAnalyticsChoice, {AnalyticsPlacement, AnalyticsSpace} from '../components/WebsiteAnalyticsChoice';
 import {useSession} from './auth';
 import {Link,Poster,Loading} from './components';
 import {useLoad} from './hooks';
@@ -93,6 +94,7 @@ export function PublicHomeContent({snapshotOnly=false,movies=discoverySnapshot.m
       <div className="fx-discovery-join"><Link {...joinProps} className="fx-button fx-primary">Start my watchlist <ArrowRight size={18} aria-hidden="true"/></Link><a href="#public-films" className="fx-text-button">Explore films first</a></div>
       {countryControl}
     </div><aside className="fx-example-watchlist" aria-label="Example watchlist"><span className="fx-small fx-muted">A watchlist for your next film night</span><div>{exampleWatchlist.map(film=><Link key={film.id} to={titlePath(film.id,film.kind)}><Poster film={film}/><strong>{film.title}</strong></Link>)}</div><p>Save it now. Find it when you’re choosing.</p><span className="fx-small fx-muted">Example watchlist</span></aside></div>
+    <AnalyticsSpace/>
     <aside className="fx-discovery-benefit"><img src="/web/pip-hoodie.png" alt="" width={44} height={58}/><div><strong>Useful on your own. Better with your people.</strong><p>Start with your films and shows. Add friends to see what they recommend.</p></div></aside>
     </>}
     <section id="public-films" className="fx-discovery-section" aria-labelledby="public-films-heading"><div className="fx-discovery-heading"><h2 id="public-films-heading">Popular films</h2>
@@ -128,7 +130,9 @@ export function PublicHomeContent({snapshotOnly=false,movies=discoverySnapshot.m
   </>;
 }
 export function PublicHomeShell() {
-  return <><PublicBrowseHeader returnTo="/"/><div className="fx-guest-layout"><main id="web-main" className="fx-main fx-discovery-main"><PublicHomeContent snapshotOnly/></main></div><Footer year={new Date().getFullYear()} compact/><WebsiteAnalyticsChoice page="home" authenticated="pending" /></>;
+  const mobile = useMobileTask();
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  return <><PublicBrowseHeader returnTo="/"/><div className="fx-guest-layout"><main id="web-main" className="fx-main fx-discovery-main"><AnalyticsPlacement.Provider value={mobile ? setSlot : null}><PublicHomeContent snapshotOnly/></AnalyticsPlacement.Provider></main></div><Footer year={new Date().getFullYear()} compact/><WebsiteAnalyticsChoice inline={slot} page="home" authenticated="pending" /></>;
 }
 export default function PublicHomePage({actions}:{actions:PageActions}) {
   const {api,user}=useSession();

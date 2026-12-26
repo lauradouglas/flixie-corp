@@ -17,10 +17,11 @@ const member = account(
   { id: "fictional-member", externalId: identity.uid, username: "film_friend" },
   identity.uid,
 );
-async function setup(initialJoin = true, transport?: typeof fetch, language = 'en-GB') {
+async function setup(initialJoin = true, transport?: typeof fetch, language = 'en-GB', guestCountry?: string) {
   const dom = new JSDOM('<!doctype html><div id="test"></div>', {
     url: "http://localhost/app/join",
   });
+  if (guestCountry) dom.window.localStorage.setItem('flixie-cinema-country', guestCountry);
   Object.defineProperty(dom.window.navigator, 'language', { value: language });
   Object.assign(globalThis, {
     window: dom.window,
@@ -452,4 +453,35 @@ test('provider success hands off to the branded profile loading state without fl
     await t.render();
     assert.equal(t.dom.window.document.body.textContent,'Member home');
   } finally { await t.close(); }
+});
+
+test('signup prefers the guest’s country, supports overriding it and uses the browser for unavailable countries', async () => {
+  const paths: string[] = [];
+  const t = await setup(true, async url => {
+    const path = new URL(String(url)).pathname;
+    paths.push(path);
+    if (path === '/utils/countries') return reply(countries);
+    return reply({countryId:2, region:'CA', watchProviders:[{id:230,providerName:'Crave'}]});
+  }, 'en-GB', 'CA');
+  try {
+    const doc = t.dom.window.document;
+    const select = doc.querySelector('select')!;
+    assert.equal(select.value,'2');
+    await act(async () => doc.querySelector<HTMLButtonElement>('.fx-signup-toggle')!.click());
+    assert.deepEqual(paths, ['/utils/countries','/utils/streaming-providers/2']);
+    assert.match(doc.querySelector('.fx-signup-services')!.textContent!, /Crave/);
+    await act(async () => {
+      select.value='3';
+      select.dispatchEvent(new t.dom.window.Event('change',{bubbles:true}));
+    });
+    let profile: Record<string,unknown> = {};
+    t.session.join = async (_, __, data) => { profile = data; };
+    await t.render();
+    await t.fill();
+    await t.submit();
+    assert.equal(profile.countryId,3);
+  } finally { await t.close(); }
+  const fallback = await setup(true, async () => reply(countries), 'en-GB', 'PH');
+  try { assert.equal(fallback.dom.window.document.querySelector('select')!.value,'1'); }
+  finally { await fallback.close(); }
 });

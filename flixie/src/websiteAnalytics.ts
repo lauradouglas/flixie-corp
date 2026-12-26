@@ -6,7 +6,12 @@ export type AnalyticsChoice = 'accepted' | 'declined' | 'unknown';
 const choiceKey = 'flixie_website_analytics_v3';
 const previousChoiceKeys = ['flixie_website_analytics_v2', 'flixie_website_analytics_v1'];
 const campaignKey = 'flixie_website_campaign_v1';
-export type SignupEvent = 'website_join_cta_clicked' | 'website_signup_viewed' | 'website_signup_started' | 'website_signup_completed' | 'website_signin_completed' | 'website_intent_completed' | 'website_intent_failed' | 'website_first_action_completed';
+const activationEvents = new Set([
+  'website_home_search_used', 'website_first_save_suggestions_shown',
+  'website_suggested_film_saved', 'website_first_save_suggestions_skipped',
+  'website_second_distinct_film_saved',
+]);
+export type SignupEvent = 'website_second_distinct_film_saved' | 'website_join_cta_clicked' | 'website_signup_viewed' | 'website_signup_started' | 'website_signup_completed' | 'website_signin_completed' | 'website_intent_completed' | 'website_intent_failed' | 'website_first_action_completed';
 export interface SignupProperties {
   entry_point?: 'home' | 'catalog' | 'movie_detail' | 'show_detail' | 'picks_article' | 'picks_index' | 'navigation' | 'unknown';
   intent?: 'save' | 'browse';
@@ -17,13 +22,14 @@ export interface SignupProperties {
 }
 const signupEvents = new Set<SignupEvent>(['website_join_cta_clicked','website_signup_viewed','website_signup_started','website_signup_completed','website_signin_completed','website_intent_completed','website_intent_failed','website_first_action_completed']);
 const registrationEvents = new Set(['website_signup_viewed', 'website_signup_started', 'website_signup_completed']);
-const events = new Set(['website_page_viewed', 'website_campaign_landed', 'website_store_clicked', ...signupEvents]);
+const events = new Set(['website_page_viewed', 'website_campaign_landed', 'website_store_clicked', ...signupEvents, ...activationEvents]);
 const controlled: Record<string, readonly string[]> = {
   signup_platform:['web'],
   entry_point:['home','catalog','movie_detail','show_detail','picks_article','picks_index','navigation','unknown'],
   intent:['save','browse'], auth_method:['email','google','apple'], action:['join','watchlist_add'], reason:['save_failed'], outcome:['saved','already_saved'], store:['ios','android'],
 };
-const safeProperties = new Set(['token', 'distinct_id', '$device_id', '$session_id', '$window_id', '$lib', '$lib_version', '$insert_id', '$process_person_profile', 'page', 'store', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', ...Object.keys(controlled)]);
+const sdkProperties = new Set(['token', 'distinct_id', '$device_id', '$session_id', '$window_id', '$lib', '$lib_version', '$insert_id', '$process_person_profile']);
+const safeProperties = new Set([...sdkProperties, 'page', 'store', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', ...Object.keys(controlled)]);
 const details = new Map([
   ['movie_detail', { kind: 'movie', key: 'movie_id', label: 'movie_title', screen: 'Movie Detail' }],
   ['show_detail', { kind: 'show', key: 'show_id', label: 'show_title', screen: 'Show Detail' }],
@@ -49,6 +55,12 @@ function pageView(page: PageId, pathname: string): PageView {
   return { page };
 }
 function sanitized(event: string, properties: Record<string, unknown>) {
+  // These milestones need no search, title, account, URL or campaign data.
+  // Apply the same allowlist before capture and after SDK enrichment.
+  if (activationEvents.has(event)) {
+    const sdk = Object.entries(properties).filter(([key]) => sdkProperties.has(key));
+    return {...Object.fromEntries(sdk), signup_platform:'web'};
+  }
   const clean = Object.fromEntries(Object.entries(properties).filter(([key,value]) => safeProperties.has(key) && (!controlled[key] || controlled[key].includes(String(value)))));
   if (event === 'website_page_viewed' && typeof clean.page === 'string') {
     if (typeof properties.is_authenticated === 'boolean') clean.is_authenticated = properties.is_authenticated;
