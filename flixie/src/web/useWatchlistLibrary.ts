@@ -23,7 +23,6 @@ export interface WatchlistLibrary {
 }
 
 const watchlistFreshMs = 60_000;
-const requestSignal = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(15000)]);
 
 export function useWatchlistLibrary(user: Account | null, owner: string, revision: number, onWatchlist: boolean, onHome: boolean) {
   const {api} = useSession();
@@ -31,14 +30,14 @@ export function useWatchlistLibrary(user: Account | null, owner: string, revisio
   const slot = useMemo(() => feed<Snapshot>(), [owner]);
   const result = useMemberFeed<Snapshot>(slot, owner, async signal => {
     if (!user) return {items: []};
-    if (!onHome && !onWatchlist && !slot.snapshot?.data.details) return {items: await api.watchlist(user.id, requestSignal(signal))};
+    if (!onHome && !onWatchlist && !slot.snapshot?.data.details) return {items: await api.watchlist(user.id, signal)};
     try {
       const items = await api.watchlistDetails(user.externalId, user.id, signal);
       return {items, details: 'included'};
     } catch (error) {
       if (signal.aborted || accessLost(error) || slot.snapshot?.data.details === 'included') throw error;
       // Keep saved titles usable if optional metadata cannot be supplied.
-      const items = await api.watchlist(user.id, requestSignal(signal));
+      const items = await api.watchlist(user.id, signal);
       return {items, details: 'unavailable', detailError: errorMessage(error)};
     }
   }, revision);

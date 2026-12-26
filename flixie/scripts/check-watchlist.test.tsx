@@ -1162,6 +1162,28 @@ function savedClient(read: (path:string, index:number)=>Response|Promise<Respons
   return {identity,requests,api,load:()=>api.watchlistDetails('fixture-uid','fixture-owner')};
 }
 
+test('searching the Watchlist finds a title after 500 saves without loading more cards first', async () => {
+  const {first} = watchlistPages();
+  const movies = first.movieWatchlistWithWatchedStatus;
+  const client = savedClient(path => Response.json({
+    ...first,
+    nextCursor: path === savedPath ? 'movie:399' : null,
+    movieWatchlistWithWatchedStatus: path === savedPath ? movies : movies.slice(0,102).map((row,i) => ({
+      ...row, movieId: i+400, movie: {...row.movie, id: i+400, title: i===101 ? 'Obsession' : 'Film '+(i+400)}
+    })),
+    showWatchlistWithWatchedStatus: [],
+  }));
+  const t = await setupConnectedWatchlist('/app/watchlist',false,undefined,client.api.watchlistDetails.bind(client.api));
+  try {
+    assert.deepEqual(client.requests, [savedPath, savedPath+'&cursor=movie%3A399']);
+    assert.equal(t.doc.querySelectorAll('#watchlist-results .fx-film').length,24);
+    await t.set('Search your watchlist','Obsession');
+    const result = t.doc.querySelector('#watchlist-results .fx-film-title');
+    assert.equal(result?.textContent,'Obsession');
+    assert.equal(result?.getAttribute('href'),'/movies/501');
+  } finally { await t.close(); }
+});
+
 test('400 and 401 mixed saves preserve legacy scores, sources, watched state, genres, searches and recent order', async()=>{
   const {first,last,legacy}=watchlistPages();
   for (const paged of [false,true]) {

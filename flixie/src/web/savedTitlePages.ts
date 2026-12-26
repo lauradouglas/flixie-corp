@@ -1,3 +1,4 @@
+import {collectionPages, watchlistFields} from './collectionPages';
 import {mediaKey, object, watchlist, type Film, type JsonObject} from './models';
 
 const unavailable = 'Watchlist filter details are not available yet. Please try again later.';
@@ -38,7 +39,8 @@ export async function savedTitlePages(owner: string, read: (path: string) => Pro
     const raw = object(await read(path + query + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')));
     // Pre-paging servers ignore view=saved. The first compact API supports
     // cursors but omits rating counts, so it needs one legacy detail read.
-    if (!cursor && raw.detailsIncluded === true) return completeList(raw, owner);
+    if (!cursor && raw.detailsIncluded === true)
+      return completeList(object(await collectionPages(path + query, read, {fields: watchlistFields}, raw)), owner);
     if (raw.ownerId !== owner || !('nextCursor' in raw)) throw new Error(unavailable);
     const next = continuation(raw.nextCursor, cursors);
     const movies = raw.movieWatchlistWithWatchedStatus;
@@ -46,7 +48,7 @@ export async function savedTitlePages(owner: string, read: (path: string) => Pro
     if (!Array.isArray(movies) || !Array.isArray(shows) || movies.length + shows.length > 400 ||
         (next !== null && !movies.length && !shows.length)) throw new Error(incomplete);
     if (!cursor && raw.ratingsIncluded === undefined)
-      return completeList(object(await read(path + '?includeDetails=true')), owner);
+      return completeList(object(await collectionPages(path + '?includeDetails=true', read, {fields: watchlistFields})), owner);
     if (raw.ratingsIncluded !== true) throw new Error(incomplete);
     for (const [rows, kind] of [[movies, 'movie'], [shows, 'show']] as const) {
       for (const item of rows) {
