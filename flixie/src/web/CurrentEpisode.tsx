@@ -11,6 +11,10 @@ interface Props {
   onJump: (episode: ShowEpisode) => void;
 }
 
+export function EpisodePosition({season, episode}: {season: number; episode: number}) {
+  return <>You’re on <span>season {season},</span> <span>episode {episode}</span></>;
+}
+
 export default function CurrentEpisode({next, scheduled, reveal, busy, onWatch, onJump}: Props) {
   if (!next) {
     return <div className="fx-current-episode" aria-live="polite">
@@ -27,7 +31,7 @@ export default function CurrentEpisode({next, scheduled, reveal, busy, onWatch, 
     <div className="fx-current-info" aria-live="polite" aria-atomic="true">
       {art && <img src={art} alt="" loading="lazy"/>}
       <div>
-        <h3>You’re on <span>season {next.season},</span> <span>episode {next.number}</span></h3>
+        <h3><EpisodePosition season={next.season} episode={next.number}/></h3>
         {(title || !!next.runtime) && <p className="fx-small fx-muted">
           {title}{title && !!next.runtime && ' · '}{!!next.runtime && <span>{next.runtime} min</span>}
         </p>}

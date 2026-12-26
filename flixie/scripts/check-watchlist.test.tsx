@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {JSDOM} from 'jsdom';
 import {act,createElement} from 'react';
-import {account,diaryEntry,film,plan,watchlist,type Film} from '../src/web/models';
+import {account,continued,diaryEntry,film,plan,watchlist,type Film} from '../src/web/models';
 import {FlixieApi,SessionChanged} from '../src/web/api';
 import {defaultWatchlistFilters,mergeWatchlistDetails,selectWatchlist,watchlistOptions,type WatchlistFilters} from '../src/web/watchlistSelection';
 import type {Action} from '../src/web/actions';
@@ -530,6 +530,7 @@ test('returning Home keeps the selected film and every loaded section while pers
     assert.equal(firstSaved(), 'Spider-Man');
     assert.match(diary()!, /Alien/);
     assert.match(t.doc.querySelector('.fx-show-row')!.textContent!, /Next: S1 · E2/);
+    assert.equal(t.doc.querySelector('.fx-show-position')?.textContent, 'You’re on season 1, episode 2');
     assert.deepEqual(reads, {chart: 1, titles: 2, diary: 2, plans: 2, friends: 2, shows: 2, progress: 0});
     await act(async () => soon.resolve([titles[0]]));
     assert.equal(firstSaved(), 'Alien');
@@ -567,14 +568,50 @@ test('marking the next Home episode only refreshes Continue Watching and never f
     await t.navigate('/app');
     assert.ok(calls.includes('friends:3'));
     assert.ok(!calls.includes('full show'));
+    assert.equal(t.doc.querySelector('.fx-show-position')?.textContent, 'You’re on season 2, episode 1');
     calls.length = 0;
     await t.click('.fx-show-row button');
     assert.match(t.doc.querySelector('.fx-show-row')!.textContent!, /Next: S2 · E2/);
+    assert.equal(t.doc.querySelector('.fx-show-position')?.textContent, 'You’re on season 2, episode 2');
+    assert.match(t.doc.querySelector('.fx-show-row')!.textContent!, /2 of 8 episodes watched/);
     assert.deepEqual(calls.splice(0), ['mark','continued']);
     await t.click('.fx-show-row button');
     assert.equal(t.doc.querySelector('.fx-show-row button'), null);
+    assert.equal(t.doc.querySelector('.fx-show-position'), null);
+    assert.match(t.doc.querySelector('.fx-show-row')!.textContent!, /3 of 8 episodes watched/);
     assert.deepEqual(calls, ['mark','continued']);
     assert.deepEqual(t.reads, {library:0, details:1, terms:1});
+  } finally { await t.close(); }
+});
+
+test('Continue watching follows the confirmed episode gap, keeps it after failure and clears it on completion', async () => {
+  const t = await setupConnectedWatchlist();
+  const saved: number[] = [];
+  let complete = false;
+  Object.assign(t.session.api, {
+    continued: async () => complete ? [] : [continued({
+      showId: 15621, name: 'The Newsroom', watchedEpisodes: 9, totalEpisodes: 10,
+      lastWatchedEpisode: {seasonNumber: 1, episodeNumber: 10, title: 'Spoiler finale'},
+      quickProgress: {nextEpisode: {id: 107, seasonNumber: 1, episodeNumber: 7, airDate: '2024-01-01'}},
+    })],
+    markEpisode: async (_owner: string, _id: number, episode: number) => {
+      saved.push(episode);
+      if (saved.length === 1) throw Error('Please try again.');
+      complete = true;
+    },
+  });
+  try {
+    await t.navigate('/app');
+    const position = () => t.doc.querySelector('.fx-show-position')?.textContent;
+    assert.equal(position(), 'You’re on season 1, episode 7');
+    assert.doesNotMatch(t.doc.querySelector('.fx-show-row')!.textContent!, /Spoiler finale/);
+    const progress = t.doc.querySelector<HTMLProgressElement>('.fx-show-row progress')!;
+    assert.deepEqual([progress.value, progress.max], [9,10]);
+    await t.click('.fx-show-row button');
+    assert.equal(position(), 'You’re on season 1, episode 7');
+    await t.click('.fx-show-row button');
+    assert.deepEqual(saved, [107,107]);
+    assert.equal(t.doc.querySelector('.fx-show-row'), null);
   } finally { await t.close(); }
 });
 
@@ -1239,4 +1276,49 @@ test('an abandoned Watchlist read stops before the next cursor, even if the tran
   const client=savedClient(()=>{ controller.abort(); return Response.json(first); });
   await assert.rejects(client.api.watchlistDetails('fixture-uid','fixture-owner',controller.signal),{name:'AbortError'});
   assert.deepEqual(client.requests,[savedPath]);
+});
+
+test('switching feeds shares a reaction and keeps episode progress and spoilers private', async () => {
+  const t = await setupConnectedWatchlist('/app/watchlist');
+  const {reactionKey} = await import('../src/web/reactionState');
+  const author = {id:'maya', username:'Maya', firstName:'Maya', avatar:{}, profileBadges:[]};
+  const review = {id:'review', person:author, film:titles[2], kind:'movie-review', rating:9, createdAt:'2026-11-21',
+    review:{body:'Secret ending',spoiler:true}};
+  const started = {id:'episode', person:author, film:film({id:15621,title:'The Newsroom'},'show'),kind:'show_progress',
+    progress:{season:1,episode:1},rating:null,createdAt:'2026-11-21'};
+  let mine: string | null = null;
+  const writes: boolean[] = [];
+  let sharing = false;
+  const summary = () => ({mine, counts:mine ? {[mine]:1} : {}});
+  type Target = Parameters<typeof reactionKey>[0];
+  Object.assign(t.session.api, {
+    friends: async () => [started,review], profileFriends: async()=>[author], friendRequests:async()=>[],
+    communitySharing: async () => sharing,
+    setCommunitySharing: async (value:boolean) => sharing = value,
+    aroundFlixie: async () => [review],
+    activityReactions: async (targets:Target[]) => new Map(targets.map(target=>[reactionKey(target),summary()])),
+    reactToActivity: async (target:Target, value:string|null) => {
+      writes.push(target.community);
+      mine=value;
+      return summary();
+    },
+  });
+  try {
+    await t.navigate('/app/friends');
+    const feed = t.doc.querySelector('.fx-friends-feed')!;
+    assert.match(feed.textContent!,/started watching The Newsroom/);
+    await t.click('.fx-activity:last-child .fx-feed-reactions button');
+    await t.click('.fx-feed-reactions button[aria-label="Fire"]');
+    await t.click('.fx-feed-tabs button:last-child');
+    assert.doesNotMatch(feed.textContent!,/started watching/);
+    assert.equal(feed.querySelector<HTMLDetailsElement>('details.fx-feed-review')?.open,false);
+    await act(async () => feed.querySelector<HTMLElement>('.fx-feed-sharing summary')!.click());
+    assert.equal(feed.querySelector<HTMLInputElement>('.fx-feed-sharing input')!.checked,false);
+    await t.click('.fx-feed-sharing input');
+    assert.equal(sharing,true);
+    await t.click('.fx-feed-reactions button[aria-label="Fire, 1"][aria-pressed="true"]');
+    await t.click('.fx-feed-tabs button:first-child');
+    assert.equal(feed.querySelector('.fx-feed-reactions [aria-pressed=true]'),null);
+    assert.deepEqual(writes,[false,true]);
+  } finally { await t.close(); }
 });

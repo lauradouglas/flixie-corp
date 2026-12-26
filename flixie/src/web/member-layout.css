@@ -135,8 +135,48 @@
 .flixie-web .fx-diary-overview > .fx-diary-calendar { display: none; }
 .flixie-web .fx-friends-columns { display: grid; gap: 30px; }
 .flixie-web .fx-friends-columns > * { min-width: 0; }
-.flixie-web .fx-friends-feed .fx-activity { align-items: center; padding-block: 22px; gap: 16px; }
+.flixie-web .fx-friends-feed .fx-activity { align-items: flex-start; padding-block: 22px; gap: 16px; }
 .flixie-web .fx-friends-feed .fx-activity-poster, .flixie-web .fx-friends-feed .fx-activity-poster .fx-poster { width: 60px; height: 90px; }
+.flixie-web .fx-feed-sharing { font-size: .875rem; margin-top: 8px; }
+.flixie-web .fx-feed-sharing summary {
+  width: fit-content; padding-block: 12px; min-height: 44px;
+  cursor: pointer; color: var(--fx-purple); font-weight: 700;
+}
+.flixie-web .fx-feed-sharing p { max-width: 65ch; margin-block: 4px 8px; }
+.flixie-web .fx-feed-sharing label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.flixie-web .fx-feed-tabs {
+  display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 10px;
+  border-bottom: 1px solid var(--fx-line);
+}
+.flixie-web .fx-feed-tabs button {
+  padding: 10px 0; min-height: 46px; background: none; color: var(--fx-muted);
+  border: 0; border-bottom: 3px solid transparent; font-size: 1rem; font-weight: 750;
+}
+.flixie-web .fx-feed-tabs button[aria-pressed=true] { color: var(--fx-ink); border-color: var(--fx-purple); }
+.flixie-web .fx-feed-tabs button:hover { color: var(--fx-ink); }
+.flixie-web .fx-friends-feed .fx-feed-review {
+  margin-block: 8px; font-size: 1rem; white-space: pre-line; line-height: 1.55;
+}
+.flixie-web .fx-feed-review summary { cursor: pointer; color: var(--fx-muted); font-weight: 650; }
+.flixie-web .fx-feed-reactions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 6px; font-size: .875rem;
+}
+.flixie-web .fx-feed-reactions button, .flixie-web .fx-feed-reactions > span {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px;
+  justify-content: center; border-radius: 10px; padding: 6px 9px; background: var(--fx-surface);
+  font-weight: 650; color: var(--fx-ink); border: 1px solid transparent;
+}
+.flixie-web .fx-feed-reactions button:first-child { background: none; color: var(--fx-muted); }
+.flixie-web .fx-feed-reactions button:hover { background: var(--fx-lift); }
+.flixie-web .fx-feed-reactions button:is([aria-pressed=true],[aria-expanded=true]) {
+  background: var(--fx-lift); border-color: var(--fx-purple); color: var(--fx-ink);
+}
+@media (max-width: 520px) {
+  .flixie-web .fx-friends-feed .fx-activity { gap: 10px; }
+  .flixie-web .fx-friends-feed .fx-activity-poster, .flixie-web .fx-friends-feed .fx-activity-poster .fx-poster {
+    width: 40px; height: 60px;
+  }
+}
 .flixie-web .fx-friend-filters {
   display: flex; max-width: 100%; overflow-x: auto; width: fit-content;
   gap: 6px; padding: 4px; margin: 18px 0; background: var(--fx-surface); border-radius: 10px;

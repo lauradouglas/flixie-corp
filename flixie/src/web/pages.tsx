@@ -19,6 +19,7 @@ import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './
 import './community-rating.css';
 import { DeferredTitleSection, useTitleSection } from './DeferredTitleSection';
 import ShowSeasons from './ShowEpisodesSection';
+import { EpisodePosition } from './CurrentEpisode';
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -56,6 +57,7 @@ import {
   object,
   text,
   viewDate,
+  progressLabel,
   type Account,
   type Activity,
   type ContinuedShow,
@@ -64,6 +66,8 @@ import {
   type TitleReview,
 } from "./models";
 import { personPath, profilePath, titlePath } from "./routing";
+import { activityTarget, reactionKey, type ReactionSummary } from './reactionState';
+import { ActivityReactions } from './ActivityReactions';
 import FriendManager from './FriendManager';
 import { catalogTitle, catalogPath } from "../catalog";
 import { initial as initialSnapshot } from '../catalogData';
@@ -109,7 +113,10 @@ export function Shelf({
     </div>
   );
 }
-function activityVerb(kind: string) {
+function activityVerb({kind, progress, review}: Activity) {
+  if (review && kind.includes('watched')) return 'watched and reviewed';
+  if (progress) return progress.season === 1 && progress.episode === 1
+    ? 'started watching' : progressLabel(progress).toLowerCase() + ' of';
   if (kind.includes("rating")) return "rated";
   if (kind.includes("watchlist")) return "saved";
   if (kind.includes("favorite")) return "favourited";
@@ -117,18 +124,18 @@ function activityVerb(kind: string) {
   if (kind.includes("watched")) return "watched";
   return "shared";
 }
-export function ActivityRows({ items }: { items: Activity[] }) {
+export function ActivityRows({ items, actions }: { items: Activity[]; actions?: (item: Activity) => React.ReactNode }) {
   return (
     <div>
       {items
         .filter((item) => item.film)
         .map((item) => (
-          <div className="fx-activity" key={`${item.kind}:${item.id}`}>
+          <div className="fx-activity" key={`${item.person.id}:${item.kind}:${item.id}`}>
             <AvatarLink person={item.person} />
             <div>
               <p>
                 <Link to={profilePath(item.person.id)} className="fx-profile-name-link"><strong>{item.person.username}</strong></Link>{" "}
-                {activityVerb(item.kind)}{" "}
+                {activityVerb(item)}{" "}
                 <Link to={titlePath(item.film!.id, item.film!.kind)}>
                   <strong>{item.film!.title}</strong>
                 </Link>
@@ -136,7 +143,11 @@ export function ActivityRows({ items }: { items: Activity[] }) {
                   <span className="fx-score"> {item.rating}/10</span>
                 )}
               </p>
+              {actions && item.review && (item.review.spoiler
+                ? <details className="fx-feed-review"><summary>Show review with spoilers</summary><p>{item.review.body}</p></details>
+                : <p className="fx-feed-review">{item.review.body}</p>)}
               <time dateTime={item.createdAt}>{viewDate(item.createdAt)}</time>
+              {actions?.(item)}
             </div>
             <span className="fx-activity-poster" aria-hidden="true"><Poster film={item.film!}/></span>
           </div>
@@ -159,8 +170,8 @@ export function ContinueCard({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [marked, setMarked] = useState<number>();
-  const now = new Date();
-  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  // Use the same UTC release day as the show page and the Home summary.
+  const today = new Date().toISOString().slice(0, 10);
   const next = show.next && show.next.airDate <= today && show.next.id !== marked ? show.next : null;
   async function mark() {
     if (!next || busy) return;
@@ -188,20 +199,22 @@ export function ContinueCard({
           <h3>
             <Link to={titlePath(show.showId, "show")}>{show.title}</Link>
           </h3>
-          <p>
-            {next
-              ? `Next: S${next.seasonNumber} · E${next.episodeNumber}`
-              : `${show.watched} of ${show.total} episodes watched`}
-          </p>
+          <div aria-live="polite" aria-atomic="true">
+            {next && <p className="fx-show-position">
+              <EpisodePosition season={next.seasonNumber} episode={next.episodeNumber}/>
+            </p>}
+            <p>{show.watched} of {show.total} episodes watched</p>
+          </div>
           <progress
             value={show.watched}
             max={show.total || 1}
             aria-label={`${show.title} progress`}
           />
           {next && (
-            <button className="fx-text-button" disabled={busy} onClick={mark}>
-              <Check size={14} />
+            <button type="button" className="fx-text-button" disabled={busy} onClick={mark}>
+              <Check size={16} aria-hidden="true"/>
               {busy ? "Saving…" : "Mark watched"}
+              <span className="fx-visually-hidden"> (Next: S{next.seasonNumber} · E{next.episodeNumber})</span>
             </button>
           )}
         </div>
@@ -421,6 +434,67 @@ export function DiaryPage({
     </>
   );
 }
+function SocialActivity({items, community, viewer}: {items: Activity[]; community: boolean; viewer: string}) {
+  const {api} = useSession();
+  const targets = items.flatMap(item => activityTarget(item, community) ?? []);
+  const state = useLoad(JSON.stringify([viewer, community, targets]),
+    signal => targets.length ? api.activityReactions(targets, signal) : Promise.resolve(new Map<string, ReactionSummary>()));
+  return <>
+    <ActivityRows items={items} actions={item => {
+      const target = activityTarget(item, community);
+      if (!target) return null;
+      const key = reactionKey(target);
+      const summary = state.data?.get(key);
+      return summary && <ActivityReactions target={target} summary={summary} viewer={viewer}
+        onChange={next => state.updateData(data => new Map(data).set(key, next))} />;
+    }} />
+    {state.error && <ErrorState message="Reactions could not be loaded." retry={state.retry} />}
+  </>;
+}
+
+function SharingChoice({viewer, onSaved}: {viewer: string; onSaved: () => void}) {
+  const {api} = useSession();
+  const setting = useLoad(viewer, signal => api.communitySharing(signal));
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function save(value: boolean) {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const confirmed = await api.setCommunitySharing(value);
+      setting.updateData(() => confirmed);
+      onSaved();
+    } catch {
+      setFailed(true);
+      setting.retry();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <details className="fx-feed-sharing">
+    <summary>Sharing settings</summary>
+    <p>Your ratings and reviews can appear in Around Flixie and your public lists on your community profile.
+      Episode progress stays in Friends.</p>
+    {setting.loading ? <span role="status">Loading your preference…</span> : setting.error ?
+      <ErrorState message="Sharing preference unavailable." retry={setting.retry} /> :
+      <label className="fx-check"><input type="checkbox" checked={setting.data === true}
+        disabled={busy} onChange={event => save(event.target.checked)} />Share on Around Flixie</label>}
+    {failed && <p role="alert">Couldn’t confirm your change. Check the setting and try again.</p>}
+  </details>;
+}
+
+function AroundFlixie({viewer}: {viewer: string}) {
+  const {api} = useSession();
+  const feed = useLoad(viewer, signal => api.aroundFlixie(signal));
+  return <>
+    <SharingChoice viewer={viewer} onSaved={feed.retry} />
+    {feed.loading ? <Loading layout="activity" label="Loading Around Flixie…" />
+      : feed.error ? <ErrorState message={feed.error} retry={feed.retry} />
+      : feed.data?.length ? <SocialActivity items={feed.data} community viewer={viewer} />
+      : <Empty title="No recent posts">Shared ratings and reviews will appear here.</Empty>}
+  </>;
+}
+
 export function FriendsPage({
   user,
   revision,
@@ -434,6 +508,7 @@ export function FriendsPage({
 }) {
   const { api } = useSession();
   const cache = useContext(MemberCache);
+  const [community, setCommunity] = useState(false);
   const result = useMemberFeed(cache?.activity, user.id, signal => api.friends(user.id, 20, signal), revision);
   const [filter, setFilter] = useState('');
   // A read already in flight must not put a removed friend's activity back on screen.
@@ -460,6 +535,11 @@ export function FriendsPage({
       <div className="fx-friends-columns">
         <section className="fx-friends-feed">
           <h2>Recent activity</h2>
+          <div className="fx-feed-tabs" role="group" aria-label="Activity feed">
+            <button aria-pressed={!community} onClick={() => setCommunity(false)}>Friends</button>
+            <button aria-pressed={community} onClick={() => setCommunity(true)}>Around Flixie</button>
+          </div>
+          {community ? <AroundFlixie key={user.id} viewer={user.id} /> : <>
           {people.length > 1 && <div className="fx-friend-filters" role="group" aria-label="Activity by friend">
             <button aria-pressed={!selected} onClick={()=>setFilter('')}>Everyone</button>
             {people.map(person => <button key={person.id} aria-pressed={selected===person.id}
@@ -470,13 +550,15 @@ export function FriendsPage({
           ) : result.error ? (
             <ErrorState message={result.error} retry={result.retry} />
           ) : activity?.length ? (
-            <ActivityRows items={activity.filter(item => !selected || item.person.id === selected)} />
+            <SocialActivity key={user.id} viewer={user.id} community={false}
+              items={activity.filter(item => !selected || item.person.id === selected)} />
           ) : (
             <Empty title="A film is better with someone to talk to">
               Your friends’ recent activity will appear here once you connect in
               Flixie.
             </Empty>
           )}
+          </>}
         </section>
         <FriendManager key={user.id} revision={revision} onChanged={() => {setRemoved([]);onChanged();}} onRemoved={removeActivity}/>
       </div>

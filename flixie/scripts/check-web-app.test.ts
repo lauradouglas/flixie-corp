@@ -597,3 +597,52 @@ test('only unsupported movie detail needs both original reads, and an unavailabl
   await assert.rejects(api.movieFriendDetails(348,'someone-else','owner',new AbortController().signal),SessionChanged);
   assert.equal(paths.length,1);
 });
+
+test('show progress belongs to friends and only shared ratings and reviews reach Around Flixie', async () => {
+  const {activityTarget, reactionKey} = await import('../src/web/reactionState');
+  const {progressLabel,activity} = await import('../src/web/models');
+  const linked = {id:'viewing', type:'watched_movie', userId:'maya', movie:{id:348, title:'Alien'},
+    review:{watchEntryId:'viewing',userId:'maya',movieId:348,body:'The ending',containsSpoilers:true}};
+  assert.deepEqual(activity(linked).review, {body:'The ending',spoiler:true});
+  assert.equal(activity({...linked,id:'separate-rewatch'}).review,undefined);
+  const progress = {seasonNumber: 2, episodeNumber: 4};
+  const author = {userId: 'maya', username: 'Maya', profileBadges: ['FOUNDER']};
+  const post = {...author, id: 'show', show: {id: 15621, title: 'The Newsroom'}};
+  const writes: [string, string | null][] = [];
+  const api = new FlixieApi(local, () => identity, async (url, init) => {
+    const path = String(url).slice(local.length);
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer current');
+    const data = JSON.parse(String(init?.body ?? '{}'));
+    if (path.startsWith('/friends/mine/activity-lists')) return reply([{...post, type:'show_progress', ...progress}]);
+    if (path === '/shows/friend-recommendations') return reply({items:[{showId:15621,
+      friends:[{...author, episodeProgress:progress}, {userId:'invalid',episodeProgress:{...progress,episodeNumber:0}}]}]});
+    if (path.startsWith('/community/activity?audience=discover')) return reply({items:[
+      {...post, type:'show_progress', ...progress}, {...post, type:'movie-list-added'},
+      {...post, type:'show_review', body:'Hidden', containsSpoilers:true}, {...post,id:'rating',type:'show-rating', rating:8}
+    ]});
+    if (path === '/community/activity-state') return reply({items:[
+      {...data.targets[0], reactions:{counts:{'🔥':2},mine:'🔥'}},
+      {...data.targets[1], community:false, reactions:{counts:{'🔥':9}}}
+    ]});
+    assert.equal(init?.method, 'PUT');
+    writes.push([path, data.reaction]);
+    return reply({counts:{},mine:data.reaction});
+  });
+  const opinions = await api.titleFriends(15621, 'show');
+  assert.equal(opinions.watchedCount, 0);
+  assert.equal(opinions.friends.length,1);
+  assert.equal(progressLabel(opinions.friends[0].progress!), 'Got to season 2, episode 4');
+  const [milestone] = await api.friends('mine');
+  assert.deepEqual(milestone.progress, opinions.friends[0].progress);
+  assert.equal(activityTarget(milestone, true), null);
+  const posts = await api.aroundFlixie();
+  assert.deepEqual(posts.map(p=>p.kind), ['show_review','show-rating']);
+  assert.equal(posts[0].review?.spoiler, true);
+  const targets = posts.map(post=>activityTarget(post, true)!);
+  const state = await api.activityReactions(targets);
+  assert.equal(state.size, 1);
+  assert.equal(state.get(reactionKey(targets[0]))?.mine, '🔥');
+  await api.reactToActivity(activityTarget(milestone,false)!, '❤️');
+  await api.reactToActivity(targets[0], null);
+  assert.deepEqual(writes, [['/friends/activity-reactions/maya','❤️'],['/community/reactions/maya/show-review/show',null]]);
+});
