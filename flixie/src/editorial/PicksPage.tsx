@@ -1,9 +1,10 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { SessionContext } from '../web/auth';
 import { posterGrid } from './posterGrid';
+import { ReaderPoll } from './ReaderPoll';
 import { GuideNavigation } from './GuideNavigation';
 import { usePublishedPicks } from './publishedPicks';
-import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Star } from 'lucide-react';
+import { ChartNoAxesColumn, ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Star } from 'lucide-react';
 import { Poster as PosterFallback } from '../web/components';
 import { PickActionsProvider, PickCollectionEntry, PickFilmActions } from './PickFilmActions';
 import Footer from '../components/Footer';
@@ -11,7 +12,7 @@ import WebsiteAnalyticsChoice from '../components/WebsiteAnalyticsChoice';
 import PublicBrowseHeader from '../web/PublicBrowseHeader';
 import { type PageId } from '../site';
 import {
-  flixiePicks,
+  flixiePicks, interstellarGuide, interstellarPath, pickDocumentTitle,
   pickCoverFilms,
   pickMediaPath,
   pickMediaKind,
@@ -163,6 +164,9 @@ export function PicksHomeCarousel({ items = flixiePicks, limit = 5 }: { items?: 
 }
 
 export function PickArticle({ pick }: { pick: FlixiePick }) {
+  const moments = pick.slug === interstellarGuide;
+  const filmName = 'Interstellar';
+  const highlight = moments ? pick.title.indexOf(filmName) : -1;
   const compactGrid = posterGrid(pick.films.length, 4);
   const wideGrid = posterGrid(pick.films.length, 8);
   const accent =
@@ -170,14 +174,16 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
       ? pick.titleAccent
       : '';
   return (
-    <article className="fx-pick-article">
+    <article className={moments ? "fx-pick-article fx-moments" : "fx-pick-article"}>
       <a href={picksPath} className="fx-picks-back">
         <ArrowLeft size={18} aria-hidden="true" />
         Flixie Picks
       </a>
       <header className="fx-pick-header">
         <h1>
-          {accent ? (
+          {highlight >= 0 ? <>
+            {pick.title.slice(0, highlight)}<em>{filmName}</em>{pick.title.slice(highlight + filmName.length)}
+          </> : accent ? (
             <>
               {pick.title.slice(0, -accent.length)}
               <span>{accent}</span>
@@ -186,13 +192,23 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
             pick.title
           )}
         </h1>
-        <p className="fx-pick-deck">{pick.deck}</p>
+        {!moments && <p className="fx-pick-deck">{pick.deck}</p>}
         <p className="fx-pick-byline">
           By <strong>{pick.byline}</strong>
         </p>
         <Metadata pick={pick} />
       </header>
-      {pick.films.length > 0 && (
+      {moments && <div className="fx-moments-lead">
+        {pick.intro.map((text,i) => <p key={i}>{text} {i === pick.intro.length-1 && 'Tap a poster to see why they go together.'}</p>)}
+        <h2 id="moments" tabIndex={-1}>Your next recommended watch</h2>
+        <nav className="fx-moments-grid" aria-label="Film recommendations">
+          {pick.films.map(film => <a key={film.id} href={`#pick-film-${film.id}`}>
+            <Poster film={film} eager/>
+            <strong>{film.title}</strong><span>{film.cue}</span>
+          </a>)}
+        </nav>
+      </div>}
+      {!moments && pick.films.length > 0 && (
         <div
           className="fx-pick-ribbon"
           aria-label="Titles in this pick"
@@ -218,14 +234,15 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
           ))}
         </div>
       )}
-      <PickCollectionEntry pick={pick}/>
+      <PickCollectionEntry pick={pick} compact={moments}/>
+      {pick.poll && <a className="fx-poll-link" href="#reader-poll"><ChartNoAxesColumn size={18} aria-hidden="true"/>{moments ? 'Vote for your favourite scene' : 'Reader poll'}<ArrowRight size={16} aria-hidden="true"/></a>}
       <div className="fx-pick-reading" id="pick-save-start">
-        <div className="fx-pick-intro">
+        {!moments && <div className="fx-pick-intro">
           {pick.intro.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
-        </div>
-        {pick.films.length > 0 && (
+        </div>}
+        {!moments && pick.films.length > 0 && (
           <details className="fx-pick-jump">
             <summary>
               Jump to a title
@@ -253,6 +270,7 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
             <section
               className="fx-pick-film"
               id={`pick-film-${film.id}`}
+              tabIndex={moments ? -1 : undefined}
               key={film.id}
               aria-labelledby={`pick-${film.id}-title`}
             >
@@ -265,6 +283,7 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
                   <Poster film={film} />
                 </a>
                 <div>
+                  {moments && <p className="fx-moment-label">{film.cue}</p>}
                   <h2 id={`pick-${film.id}-title`}>
                     <a href={pickMediaPath(film)}>{film.title}</a>
                   </h2>
@@ -283,7 +302,7 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
                 {film.paragraphs.map((paragraph) => (
                   <p key={paragraph}>{paragraph}</p>
                 ))}
-                <p className="fx-pick-cue" hidden={!film.cue}>
+                {!moments && <p className="fx-pick-cue" hidden={!film.cue}>
                   <strong>
                     {pick.cueLabel ??
                       (pick.slug ===
@@ -293,7 +312,7 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
                     :
                   </strong>{' '}
                   {film.cue}
-                </p>
+                </p>}
                 <PickFilmActions
                   film={film}
                   returnTo={pickPath(pick) + `#pick-film-${film.id}`}
@@ -302,13 +321,19 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
                   View {film.title}
                   <ArrowRight size={17} aria-hidden="true" />
                 </a>
+                {moments && <a className="fx-picks-film-link" href="#moments">All 6 films</a>}
               </div>
             </section>
           ))}
         </div>
+        {pick.poll && <ReaderPoll key={pick.slug} pick={pick} poll={pick.poll}/>}
         <section className="fx-pick-close">
           <h2>{pick.closingTitle}</h2>
           <p>{pick.closing}</p>
+          {moments && <>
+            <PickCollectionEntry pick={pick} compact/>
+            <a className="fx-picks-film-link" href={interstellarPath}><ArrowLeft size={17} aria-hidden="true"/>Back to Interstellar</a>
+          </>}
           <GuideNavigation path={pickPath(pick)} />
           <a href={picksPath} className="fx-picks-film-link">
             All Flixie Picks
@@ -389,7 +414,7 @@ export default function PicksPage({
       : 'picks';
   useEffect(() => {
     if (pick) {
-      document.title = pick.title + ' | Flixie Picks';
+      document.title = pickDocumentTitle(pick);
     }
   }, [pick]);
   return (
@@ -399,7 +424,7 @@ export default function PicksPage({
       </a>
       <PickActionsProvider slug={pick?.slug} onRated={result.retry}>
       <PublicBrowseHeader returnTo={path} fullPageNavigation />
-      <main id="picks-main" className="fx-picks-main">
+      <main id="picks-main" className={pick?.slug === interstellarGuide ? "fx-picks-main fx-moments-main" : "fx-picks-main"}>
         {result.error && (
           <p className="fx-pick-action-error" role="alert">
             {result.error}{' '}

@@ -442,6 +442,18 @@ export class FlixieApi {
     const castCount = hasMoreCast ? undefined : number(raw.castCount) ?? cast.length;
     return { cast, directors: directorPeople(raw), castCount, hasMoreCast };
   }
+  async readerVote(uid:string, slug:string, filmId?:string, signal?:AbortSignal):Promise<string | null> {
+    this.assertIdentity(uid);
+    const raw = await this.request(`/users/me/picks/${encodeURIComponent(slug)}/poll`, {
+      ...(filmId !== undefined && { method:'PUT', body:{filmId} }), signal, timeout:15000,
+    });
+    this.assertIdentity(uid);
+    const choice = object(raw).filmId;
+    if ((choice !== null && (typeof choice !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(choice))) ||
+        (filmId !== undefined && choice !== filmId)) throw new ApiError('Your vote could not be confirmed.');
+    return choice as string | null;
+  }
+
   async pickReaderDetails(uid: string, slug: string, signal?: AbortSignal): Promise<PickReaderDetails> {
     this.assertIdentity(uid);
     const raw = await this.request(`/users/me/picks/${encodeURIComponent(slug)}/ratings?include=latest-watch`, { signal });

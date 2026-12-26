@@ -1,7 +1,7 @@
 import { initial } from '../catalogData';
 import { createContext } from "react";
 import { relatedTitles } from '../relatedTitles';
-import { GuideNavigation } from '../editorial/GuideNavigation';
+import { FilmPickTeaser, GuideNavigation } from '../editorial/GuideNavigation';
 import { Bookmark, ChevronLeft, Star } from 'lucide-react';
 import { Loading } from './Loading';
 import { saveSignupHref } from './signupJourney';
@@ -32,6 +32,7 @@ function InitialFilmActions({title}: {title:CatalogTitle}) {
       <div className="fx-provider-overview-heading"><h2>Where to watch</h2></div>
       <Loading layout="providers" label="Checking viewing options…"/>
     </section>
+    <FilmPickTeaser path={path}/>
   </div>;
 }
 

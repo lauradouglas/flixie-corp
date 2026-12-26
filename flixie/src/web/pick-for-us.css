@@ -42,10 +42,10 @@
 .flixie-web .fx-pick-footer-main { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .flixie-web .fx-pick-pass { display: flex; flex-wrap: wrap; gap: 12px; }
 .flixie-web .fx-pick-pass > .fx-button { flex: 1; }
-.flixie-web .fx-pick-film { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
-.flixie-web .fx-pick-film > .fx-poster { flex: none; width: 124px; height: 186px; object-fit: contain; }
-.flixie-web .fx-pick-film > div:not(.fx-poster) { flex: 1 1 10rem; min-width: 0; }
-.flixie-web .fx-pick-film h3 { font-size: var(--fx-type-section); overflow-wrap: anywhere; margin-bottom: 8px; }
+.flixie-web .fx-pick-one .fx-pick-film { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
+.flixie-web .fx-pick-one .fx-pick-film > .fx-poster { flex: none; width: 124px; height: 186px; object-fit: contain; }
+.flixie-web .fx-pick-one .fx-pick-film > div:not(.fx-poster) { flex: 1 1 10rem; min-width: 0; }
+.flixie-web .fx-pick-one .fx-pick-film h3 { font-size: var(--fx-type-section); overflow-wrap: anywhere; margin-bottom: 8px; }
 .flixie-web .fx-pick-offer { margin-top: 10px; padding: 10px 12px; background: var(--fx-lift); border-radius: 8px; }
 .flixie-web .fx-pick-reasons h4 { margin-top: 24px; }
 .flixie-web .fx-pick-reasons ul { padding: 0; list-style: none; display: grid; gap: 12px; }

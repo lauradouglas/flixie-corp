@@ -17,7 +17,7 @@ export function picksForPage(page: PageId): readonly FlixiePick[] {
   if (page.startsWith('pick-')) return flixiePicks.filter(pick => 'pick-' + pick.slug === page);
   if (page !== 'picks' && page !== 'home' && page !== 'webApp') return [];
   const items = page === 'picks' ? flixiePicks : flixiePicks.slice(0, 5);
-  return items.map(pick => ({
+  return items.map(({poll: _poll, ...pick}) => ({
     ...pick, intro: [], closing: '', closingTitle: '',
     mediaCount: pick.mediaCount ?? pick.films.length,
     hasShows: pick.hasShows || pick.films.some(film => pickMediaKind(film) === 'show'),

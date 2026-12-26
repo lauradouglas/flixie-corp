@@ -17,7 +17,14 @@ export interface PickFilm {
   yearSource?: string;
   yearNote?: string;
 }
+export const interstellarGuide = 'what-to-watch-after-interstellar';
+export const interstellarPath = '/movies/157336';
+export interface PickPoll {
+  question: string;
+  options: { filmId:string; label:string }[];
+}
 export interface FlixiePick {
+  poll?: PickPoll;
   slug: string;
   title: string;
   deck: string;
@@ -83,12 +90,15 @@ export function pickCoverFilms(pick: FlixiePick) {
   const ids = new Set([...pick.coverFilmIds, ...byId.keys()]);
   return [...ids].filter(id => byId.has(id)).slice(0, 4).map(id => byId.get(id)!);
 }
+export const pickDocumentTitle = (pick: FlixiePick) => pick.slug === interstellarGuide
+  ? 'What to Watch After Interstellar – 6 Films | Flixie Picks'
+  : `${pick.title} | Flixie Picks`;
 export const pickPages = Object.fromEntries(
   flixiePicks.map((pick) => [
     `pick-${pick.slug}`,
     {
       path: pickPath(pick),
-      title: `${pick.title} | Flixie Picks`,
+      title: pickDocumentTitle(pick),
       description: pick.deck,
       label: pick.title,
     },

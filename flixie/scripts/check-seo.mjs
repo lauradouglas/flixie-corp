@@ -47,6 +47,7 @@ for (const [key, page] of Object.entries(pages)) {
     const count = key === 'picks' ? flixiePicks.length : ['home','webApp'].includes(key) ? 5 : 0;
     assert.deepEqual(picks.map(p => p.slug), flixiePicks.slice(0, count).map(p => p.slug));
     for (const pick of picks) {
+      assert.equal(pick.poll, undefined, 'Only the reader needs the ballot');
       assert.equal(pick.intro.length, 0);
       assert.ok(pick.films.length <= 4 && pick.films.every(film => !film.paragraphs.length));
     }
@@ -149,6 +150,13 @@ for (const pick of flixiePicks) {
   const article = graph.find(entity => entity['@type'] === 'BlogPosting');
   assert.match(html, /property="og:type" content="article"/);
   assert.equal(article.headline, pick.title);
+  if (pick.slug === 'what-to-watch-after-interstellar') {
+    assert.equal(article.about.url, site.origin + '/movies/157336');
+    assert.match(html, /<title>What to Watch After Interstellar/);
+    assert.ok(html.includes('Your next recommended watch'));
+    for (const film of pick.films) assert.ok(html.includes('href="#pick-film-' + film.id + '"'));
+    if (pick.poll) assert.ok(html.includes('id="reader-poll"'));
+  }
   assert.equal(article.dateModified, pick.updatedAt);
   assert.equal(article.datePublished, pick.publishedAt);
   assert.ok(documents.get('/picks').includes('href="' + path + '"'), 'Hub must link to ' + path);
@@ -160,6 +168,7 @@ for (const [destination, sources] of [
   ['/picks/january-2027-movie-release-dates-uk-us', [
     decemberGuide, '/picks/2027-movie-release-dates-uk-us', '/picks/films-to-start-the-new-year-right',
   ]],
+  ['/picks/what-to-watch-after-interstellar', ['/movies/157336']],
   ['/picks/what-to-watch-before-avengers-doomsday', [decemberGuide, '/movies/1003596']],
 ]) {
   const guide = flixiePicks.find(post => '/picks/' + post.slug === destination);

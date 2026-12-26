@@ -1,4 +1,5 @@
 import {Bookmark, Share2, Star} from 'lucide-react';
+import {FilmPickTeaser} from '../editorial/GuideNavigation';
 import {AnalyticsSpace} from '../components/WebsiteAnalyticsChoice';
 import {websiteAnalytics} from '../websiteAnalytics';
 import {useSession} from './auth';
@@ -49,6 +50,7 @@ export default function MobileFilmActions({film, actions, rating, saved, checkin
         actions.open({type:'options', film, viewing});
       }}
       onSignIn={() => actions.open({type:'login'})}/>
+    <FilmPickTeaser path={`/movies/${film.id}`}/>
     <div className="fx-film-more">
       <TitleFavourite key={`${user?.id}:${film.id}`} film={film} actions={actions}/>
       <button type="button" className="fx-button fx-title-share" aria-label={`Share ${film.title}`} onClick={share}>
