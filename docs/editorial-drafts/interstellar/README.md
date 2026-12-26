@@ -35,6 +35,9 @@ browser. **New member demo** clears the fictional choices.
    released site. Archiving disables votes immediately. The next build
    removes the article and discovery links.
 
-The optional ballot is configured through editorial data. The existing
-Admin editor preserves it on copy edits. Member choices stay private and
-there is no public leaderboard.
+In Admin, use **Reader poll** to set up a title ballot or a question
+with film and TV recommendations. You can edit or remove an unpublished
+ballot. Publishing locks its question, options and matches. Readers only
+see aggregate results after confirming their own vote. The preview uses
+99 fictional votes plus the preview account, with no production requests
+to the voting API.

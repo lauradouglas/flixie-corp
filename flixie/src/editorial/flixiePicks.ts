@@ -19,7 +19,11 @@ export interface PickFilm {
 }
 export const interstellarGuide = 'what-to-watch-after-interstellar';
 export const interstellarPath = '/movies/157336';
+export const doomsdayGuide = 'what-to-watch-before-avengers-doomsday';
+export const castGuide = 'avengers-doomsday-cast-non-superhero-movies';
+export const doomsdayPath = '/movies/1003596';
 export interface PickPoll {
+  mode?: 'titles' | 'matches';
   question: string;
   options: { filmId:string; label:string }[];
 }
@@ -92,7 +96,9 @@ export function pickCoverFilms(pick: FlixiePick) {
 }
 export const pickDocumentTitle = (pick: FlixiePick) => pick.slug === interstellarGuide
   ? 'What to Watch After Interstellar – 6 Films | Flixie Picks'
-  : `${pick.title} | Flixie Picks`;
+  : pick.slug === castGuide
+    ? 'Avengers: Doomsday Cast in 6 Non-Superhero Films | Flixie Picks'
+    : `${pick.title} | Flixie Picks`;
 export const pickPages = Object.fromEntries(
   flixiePicks.map((pick) => [
     `pick-${pick.slug}`,

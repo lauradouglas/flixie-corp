@@ -9,7 +9,7 @@ import { PickArticle } from '../src/editorial/PicksPage';
 import { ReaderPoll } from '../src/editorial/ReaderPoll';
 import { guideLinksFor } from '../src/editorial/guideLinks';
 import { interstellarPath, pickDocumentTitle, pickMediaPath, pickPath } from '../src/editorial/flixiePicks';
-import { interstellarFixture } from './interstellar-fixture.mjs';
+import { interstellarFixture, castFixture, watchOrderPoll } from './interstellar-fixture.mjs';
 
 const pick = interstellarFixture();
 
@@ -86,7 +86,16 @@ test('guests can preview a match, members confirm and change one vote, and other
         writes.push(body.filmId);
         choices.set(owner, body.filmId);
       } else reads++;
-      return Response.json({ filmId: choices.get(owner) ?? null });
+      const filmId = choices.get(owner);
+      if (!filmId) return Response.json({ filmId: null });
+      return Response.json({
+        filmId,
+        totalVotes: 4,
+        results: pick.poll.options.map(({ filmId: id }: { filmId: string }) => ({
+          filmId: id,
+          percentage: (id === 'martian' ? 75 : 0) + (id === filmId ? 25 : 0),
+        })),
+      });
     },
   );
   const render = async (uid = '') => {
@@ -110,13 +119,17 @@ test('guests can preview a match, members confirm and change one vote, and other
   assert.equal(document.querySelector('.fx-poll-match strong')!.textContent, 'The Martian');
   assert.equal(document.querySelector('.fx-poll-match')!.getAttribute('href'), '#pick-film-martian');
   assert.equal(reads, 0);
+  assert.equal(document.querySelector('.fx-poll-shares'), null);
   await click('button[type=submit]');
   assert.ok(document.querySelector('dialog'));
   await render('sam');
   assert.equal(document.querySelector<HTMLInputElement>('input:checked')?.value, 'martian');
   assert.equal(writes.length, 0);
+  assert.equal(document.querySelector('.fx-poll-shares'), null);
   await click('button[type=submit]');
   assert.match(document.querySelector('[role=status]')!.textContent!, /Docking/);
+  const percentages = () => [...document.querySelectorAll('.fx-poll-shares b')].map((b) => b.textContent);
+  assert.deepEqual(percentages(), ['0%', '100%', '0%', '0%', '0%', '0%']);
   await click('.fx-poll-result button');
   await click('input[value=aftersun]');
   fail = true;
@@ -126,10 +139,13 @@ test('guests can preview a match, members confirm and change one vote, and other
   fail = false;
   await click('button[type=submit]');
   assert.equal(document.querySelector('.fx-poll-match strong')!.textContent, 'Aftersun');
+  assert.deepEqual(percentages(), ['25%', '75%', '0%', '0%', '0%', '0%']);
   await render('alex');
+  assert.deepEqual(percentages(), []);
   assert.equal(document.querySelector('input:checked, .fx-poll-result'), null);
   await render('sam');
   assert.match(document.querySelector('[role=status]')!.textContent!, /video messages/);
+  assert.deepEqual(percentages(), ['25%', '75%', '0%', '0%', '0%', '0%']);
   assert.deepEqual(writes, ['martian', 'aftersun']);
 });
 
@@ -143,4 +159,23 @@ test('a different vote receipt or changed account cannot confirm a ballot', asyn
   await assert.rejects(api.readerVote('sam', pick.slug, 'martian'), /could not be confirmed/);
   uid = 'alex';
   await assert.rejects(api.readerVote('sam', pick.slug, 'moon'), SessionChanged);
+});
+
+test('the cast guide contains six roles without a ballot and links to the Doomsday watch-order guide', () => {
+  const cast = castFixture();
+  const watch = { ...pick, slug: 'what-to-watch-before-avengers-doomsday', poll: watchOrderPoll() };
+  const links = guideLinksFor([watch, cast]);
+  assert.equal(links[0].feature?.path, '/movies/1003596');
+  assert.ok(links[0].from.includes(pickPath(cast)));
+  assert.ok(links[1].from.includes(pickPath(watch)));
+  assert.equal(watch.poll.options[1].filmId, 'show-84958');
+  const dom = new JSDOM(renderToStaticMarkup(<PickArticle pick={cast} />));
+  const doc = dom.window.document;
+  assert.equal(doc.querySelectorAll('.fx-moment-label').length, 6);
+  assert.equal(doc.querySelector('.fx-moments-grid strong')!.textContent, 'Chris Evans');
+  assert.equal(doc.querySelector('.fx-moments-grid span')!.textContent, 'Knives Out');
+  for (const link of doc.querySelectorAll('.fx-moments-grid a')) assert.ok(doc.querySelector(link.getAttribute('href')!));
+  assert.match(doc.querySelector('.fx-moment-label')!.textContent!, /Chris Evans/);
+  assert.equal(doc.querySelector('#reader-poll, .fx-poll-link'), null);
+  dom.window.close();
 });

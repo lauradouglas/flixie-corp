@@ -88,6 +88,11 @@ export interface PickWatchMemory {
   companions: Person[];
   externalName: string;
 }
+export interface ReaderVote {
+  filmId: string;
+  totalVotes: number;
+  results: {filmId: string; percentage: number}[];
+}
 export interface PickReaderDetails {
   ratings: Record<string, number>;
   watches: Record<string, PickWatchMemory>;
@@ -442,16 +447,27 @@ export class FlixieApi {
     const castCount = hasMoreCast ? undefined : number(raw.castCount) ?? cast.length;
     return { cast, directors: directorPeople(raw), castCount, hasMoreCast };
   }
-  async readerVote(uid:string, slug:string, filmId?:string, signal?:AbortSignal):Promise<string | null> {
+  async readerVote(uid: string, slug: string, filmId?: string, signal?: AbortSignal): Promise<ReaderVote | null> {
     this.assertIdentity(uid);
-    const raw = await this.request(`/users/me/picks/${encodeURIComponent(slug)}/poll`, {
-      ...(filmId !== undefined && { method:'PUT', body:{filmId} }), signal, timeout:15000,
+    const raw = object(await this.request(`/users/me/picks/${encodeURIComponent(slug)}/poll`, {
+      ...(filmId !== undefined && { method: 'PUT', body: {filmId} }), signal, timeout: 15000,
+    }));
+    this.assertIdentity(uid);
+    if (raw.filmId === null && filmId === undefined) return null;
+    const invalid = new ApiError('Your vote could not be confirmed.');
+    if (typeof raw.filmId !== 'string' || (filmId !== undefined && raw.filmId !== filmId) ||
+      typeof raw.totalVotes !== 'number' || !Number.isSafeInteger(raw.totalVotes) || raw.totalVotes < 1 ||
+      !Array.isArray(raw.results) || raw.results.length < 2 || raw.results.length > 12) throw invalid;
+    const seen = new Set<string>();
+    const results = raw.results.map(row => {
+      const {filmId, percentage} = object(row);
+      if (typeof filmId !== 'string' || seen.has(filmId) || typeof percentage !== 'number' ||
+        !Number.isInteger(percentage) || percentage < 0 || percentage > 100) throw invalid;
+      seen.add(filmId);
+      return {filmId, percentage};
     });
-    this.assertIdentity(uid);
-    const choice = object(raw).filmId;
-    if ((choice !== null && (typeof choice !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(choice))) ||
-        (filmId !== undefined && choice !== filmId)) throw new ApiError('Your vote could not be confirmed.');
-    return choice as string | null;
+    if (!seen.has(raw.filmId) || results.reduce((sum, row) => sum + row.percentage, 0) !== 100) throw invalid;
+    return {filmId: raw.filmId, totalVotes: raw.totalVotes, results};
   }
 
   async pickReaderDetails(uid: string, slug: string, signal?: AbortSignal): Promise<PickReaderDetails> {

@@ -2,8 +2,11 @@
 import { readFileSync } from 'node:fs';
 
 const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
-export function interstellarFixture() {
-  const { slug, content } = read('../../docs/editorial-drafts/interstellar/article.json');
+export const interstellarFixture = () => articleFixture('interstellar');
+export const castFixture = () => articleFixture('avengers-doomsday');
+export const watchOrderPoll = () => read('../../docs/editorial-drafts/avengers-doomsday/watch-order-poll.json');
+function articleFixture(directory) {
+  const { slug, content } = read('../../docs/editorial-drafts/' + directory + '/article.json');
   const { titles } = read('../src/catalog/titles.json');
   const films = content.films.map((film) => {
     const movie = titles.find((row) => row.kind === 'movie' && row.id === film.mediaId);
@@ -17,5 +20,5 @@ export function interstellarFixture() {
     };
   });
   const date = '2026-12-26T22:00:00.000Z';
-  return { ...content, slug, films, mediaCount: films.length, readMinutes: 4, publishedAt: date, updatedAt: date };
+  return { ...content, slug, films, mediaCount: films.length, readMinutes: directory === 'interstellar' ? 4 : 3, publishedAt: date, updatedAt: date };
 }

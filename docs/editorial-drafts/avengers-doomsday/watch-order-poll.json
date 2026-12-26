@@ -1,0 +1,30 @@
+{
+  "mode": "titles",
+  "question": "Which one would you rewatch before Avengers: Doomsday?",
+  "options": [
+    {
+      "filmId": "movie-299534",
+      "label": "Avengers: Endgame"
+    },
+    {
+      "filmId": "show-84958",
+      "label": "Loki"
+    },
+    {
+      "filmId": "movie-617126",
+      "label": "The Fantastic 4: First Steps"
+    },
+    {
+      "filmId": "movie-986056",
+      "label": "Thunderbolts*"
+    },
+    {
+      "filmId": "movie-822119",
+      "label": "Captain America: Brave New World"
+    },
+    {
+      "filmId": "movie-127585",
+      "label": "X-Men: Days of Future Past"
+    }
+  ]
+}

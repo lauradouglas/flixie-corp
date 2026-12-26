@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 
-import { interstellarFixture } from './interstellar-fixture.mjs';
+import { interstellarFixture, castFixture, watchOrderPoll } from './interstellar-fixture.mjs';
 
 const interstellar = process.argv.includes('--interstellar');
 const directory=resolve('.impeccable/review/', interstellar ? 'interstellar-preview' : 'signup-preview');
@@ -13,8 +13,10 @@ await mkdir(directory,{recursive:true});
 let feed = resolve('.generated/published-picks.json');
 if (interstellar) {
   const snapshot = JSON.parse(await readFile(feed, 'utf8'));
-  const article = interstellarFixture();
-  snapshot.posts = [article, ...snapshot.posts.filter(post => post.slug !== article.slug)];
+  const articles = [interstellarFixture(), castFixture()];
+  snapshot.posts = [...articles, ...snapshot.posts.filter(post=>!articles.some(a=>a.slug===post.slug))];
+  const guide = snapshot.posts.find(p=>p.slug==='what-to-watch-before-avengers-doomsday');
+  if (guide) guide.poll = watchOrderPoll();
   feed = resolve(directory, 'local-picks.json');
   await writeFile(feed, JSON.stringify(snapshot));
 }
@@ -121,7 +123,11 @@ window.fetch=async(input,init={})=>{
       if(!post.poll.options.some(o=>o.filmId===filmId))return respond({},400);
       localStorage.setItem(key,filmId);
     }
-    return respond({filmId:localStorage.getItem(key)});
+    const filmId=localStorage.getItem(key);
+    if(!filmId)return respond({filmId:null});
+    // Ninety-nine fictional readers plus the preview member.
+    const results=post.poll.options.map((o,i)=>({filmId:o.filmId,percentage:[26,32,16,12,5,8][i]+Number(o.filmId===filmId)}));
+    return respond({filmId,totalVotes:100,results});
   }
   if(path.startsWith('/users/me/picks/'))return respond({ratings:{},watches:{}});
   if(path.includes('/movies/id/')){
@@ -142,7 +148,7 @@ window.fetch=async(input,init={})=>{
 };
 const tools=document.createElement('aside');tools.style='padding:8px 16px;background:#302244;color:white;font:12px/1.5 system-ui;display:flex;gap:12px;align-items:center;flex-wrap:wrap';tools.setAttribute('aria-label','Local fictional fixture');
 tools.innerHTML='<span>Fictional local preview</span><button type="button">New member demo</button><button type="button">Returning member demo</button><button type="button">Fail next save</button>';
-tools.querySelectorAll('button').forEach((button,index)=>{button.style='min-height:36px;padding:5px 10px;background:#fff;color:#241336;border-radius:5px';button.onclick=()=>{if(index===2){localStorage.setItem('flixie_fixture_fail','yes');button.textContent='Next save will fail';return;}for(const key of ['flixie_fixture_vote_what-to-watch-after-interstellar','flixie_fixture_saved','flixie_fixture_log','flixie_fixture_signed_in','flixie_fixture_member','flixie_fixture_country'])localStorage.removeItem(key);sessionStorage.removeItem('flixie_signup_journey_v1');if(index===1)localStorage.setItem('flixie_fixture_member','yes');location.href='/movies/${interstellar?'157336':'348'}';};});document.body.prepend(tools);
+tools.querySelectorAll('button').forEach((button,index)=>{button.style='min-height:36px;padding:5px 10px;background:#fff;color:#241336;border-radius:5px';button.onclick=()=>{if(index===2){localStorage.setItem('flixie_fixture_fail','yes');button.textContent='Next save will fail';return;}for(const key of ['flixie_fixture_vote_what-to-watch-before-avengers-doomsday','flixie_fixture_vote_what-to-watch-after-interstellar','flixie_fixture_saved','flixie_fixture_log','flixie_fixture_signed_in','flixie_fixture_member','flixie_fixture_country'])localStorage.removeItem(key);sessionStorage.removeItem('flixie_signup_journey_v1');if(index===1)localStorage.setItem('flixie_fixture_member','yes');location.href='/movies/${interstellar?'157336':'348'}';};});document.body.prepend(tools);
 await import('./src/main.tsx');
 `;
 await build({stdin:{contents:entry,resolveDir:process.cwd(),loader:'tsx'},bundle:true,format:'esm',platform:'browser',outfile:resolve(directory,'fixture.js'),jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':JSON.stringify({PROD:true,DEV:false,VITE_REGIONAL_SIGNUP:'true'})},plugins:[{name:'fictional-boundaries',setup(plugin){

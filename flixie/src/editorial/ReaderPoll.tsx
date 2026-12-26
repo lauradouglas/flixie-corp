@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { ArrowUp, ChartNoAxesColumn, ChevronRight, CircleCheck } from 'lucide-react';
 import { SessionContext, type Session } from '../web/auth';
+import type { ReaderVote } from '../web/api';
 import AuthForm from '../web/AuthForm';
 import { Sheet } from '../web/components';
 import { useLoad } from '../web/hooks';
@@ -67,14 +68,19 @@ function Ballot({
   const locked = useRef(false);
   const result = useRef<HTMLDivElement>(null);
   const ballot = useRef<HTMLFieldSetElement>(null);
-  const vote = useLoad<string | null>(pick.slug, async (signal) => {
+  async function readVote(id?: string, signal?: AbortSignal) {
     if (!uid || !session) return null;
-    const id = await session.api.readerVote(uid, pick.slug, undefined, signal);
-    if (id && !poll.options.some((option) => option.filmId === id)) throw Error('Unknown poll answer');
-    return id;
-  });
-
-  const previous = poll.options.find((o) => o.filmId === vote.data);
+    const receipt = await session.api.readerVote(uid, pick.slug, id, signal);
+    if (
+      receipt &&
+      (receipt.results.length !== poll.options.length ||
+        !poll.options.every((o) => receipt.results.some((row) => row.filmId === o.filmId)))
+    )
+      throw Error('Unknown poll answer');
+    return receipt;
+  }
+  const vote = useLoad<ReaderVote | null>(pick.slug, (signal) => readVote(undefined, signal));
+  const previous = poll.options.find((o) => o.filmId === vote.data?.filmId);
   const confirmed = previous && !editing;
   const selected = confirmed ? previous.filmId : choice;
   const match = pick.films.find((f) => f.id === selected);
@@ -92,7 +98,8 @@ function Ballot({
     setBusy(true);
     setFailed(false);
     try {
-      const receipt = await session.api.readerVote(uid, pick.slug, choice);
+      const receipt = await readVote(choice);
+      if (!receipt) throw Error('Vote unavailable');
       vote.updateData(() => receipt);
       setEditing(false);
       requestAnimationFrame(() => result.current?.focus());
@@ -118,13 +125,14 @@ function Ballot({
     <a className="fx-poll-match" href={`#pick-film-${match.id}`}>
       {pickPosterPath(match) && <img src={pickPosterPath(match)} alt="" width="46" height="69" />}
       <span>
-        Your next recommended watch<strong>{match.title}</strong>
+        {poll.mode === 'titles' ? 'Your pick' : 'Your next recommended watch'}
+        <strong>{match.title}</strong>
       </span>
       <ChevronRight size={18} aria-hidden="true" />
     </a>
   );
 
-  if (confirmed)
+  if (confirmed && vote.data)
     return (
       <div ref={result} tabIndex={-1} className="fx-poll-result">
         <div role="status">
@@ -133,6 +141,27 @@ function Ballot({
             Your vote<strong>{previous.label}</strong>
           </div>
         </div>
+        <p className="fx-poll-note">
+          {vote.data.totalVotes.toLocaleString('en-GB')} {vote.data.totalVotes === 1 ? 'vote' : 'votes'}
+        </p>
+        <ul className="fx-poll-shares" aria-label="Poll results">
+          {poll.options.map((option) => {
+            const percentage = vote.data!.results.find((row) => row.filmId === option.filmId)!.percentage;
+            const mine = option.filmId === previous.filmId;
+            return (
+              <li key={option.filmId} data-mine={mine}>
+                <span>
+                  {mine && <CircleCheck size={15} aria-label="Your vote" />}
+                  {option.label}
+                </span>
+                <b>{percentage}%</b>
+                <div aria-hidden="true">
+                  <div style={{ width: percentage + '%' }} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
         {recommendation}
         <button
           className="fx-text-button"
@@ -191,7 +220,7 @@ function Ballot({
             Cancel
           </button>
         )}
-        <p className="fx-poll-note">One vote per account. You can change it any time.</p>
+        <p className="fx-poll-note">Vote to see the results. You can change your vote any time.</p>
       </form>
       {joining && !uid && (
         <Sheet

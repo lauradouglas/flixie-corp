@@ -1,5 +1,8 @@
 import {
   flixiePicks,
+  doomsdayGuide,
+  doomsdayPath,
+  castGuide,
   interstellarGuide,
   interstellarPath,
   pickCoverFilms,
@@ -17,7 +20,8 @@ const features: Record<string, string[]> = {
     '/picks/2027-movie-release-dates-uk-us',
     '/picks/films-to-start-the-new-year-right',
   ],
-  'what-to-watch-before-avengers-doomsday': [december, '/movies/1003596'],
+  [doomsdayGuide]: [december, doomsdayPath, '/picks/' + castGuide],
+  [castGuide]: [doomsdayPath, '/picks/' + doomsdayGuide],
 };
 
 // Include only published destinations. Keep the small navigation list available
@@ -28,8 +32,11 @@ export function guideLinksFor(posts: readonly FlixiePick[]) {
     .map((post) => ({
       href: pickPath(post),
       label: post.title,
-      ...(post.slug === interstellarGuide && {
-        feature: { path: interstellarPath, covers: pickCoverFilms(post).map(pickPosterPath).filter(Boolean) },
+      ...((post.slug === interstellarGuide || post.slug === doomsdayGuide) && {
+        feature: {
+          path: post.slug === interstellarGuide ? interstellarPath : doomsdayPath,
+          covers: pickCoverFilms(post).map(pickPosterPath).filter(Boolean),
+        },
       }),
       from: [...features[post.slug], ...post.films.map(pickMediaPath)],
     }));

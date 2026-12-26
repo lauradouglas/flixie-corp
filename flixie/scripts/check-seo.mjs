@@ -150,12 +150,19 @@ for (const pick of flixiePicks) {
   const article = graph.find(entity => entity['@type'] === 'BlogPosting');
   assert.match(html, /property="og:type" content="article"/);
   assert.equal(article.headline, pick.title);
+  if (pick.poll) {
+    assert.ok(html.includes('id="reader-poll"'));
+    assert.ok(!html.includes('class="fx-poll-shares"'));
+  }
+  if (pick.slug === 'avengers-doomsday-cast-non-superhero-movies') {
+    assert.equal(article.about.url, site.origin+'/movies/1003596');
+    assert.match(html, /<title>Avengers: Doomsday Cast/);
+  }
   if (pick.slug === 'what-to-watch-after-interstellar') {
     assert.equal(article.about.url, site.origin + '/movies/157336');
     assert.match(html, /<title>What to Watch After Interstellar/);
     assert.ok(html.includes('Your next recommended watch'));
     for (const film of pick.films) assert.ok(html.includes('href="#pick-film-' + film.id + '"'));
-    if (pick.poll) assert.ok(html.includes('id="reader-poll"'));
   }
   assert.equal(article.dateModified, pick.updatedAt);
   assert.equal(article.datePublished, pick.publishedAt);
@@ -169,7 +176,8 @@ for (const [destination, sources] of [
     decemberGuide, '/picks/2027-movie-release-dates-uk-us', '/picks/films-to-start-the-new-year-right',
   ]],
   ['/picks/what-to-watch-after-interstellar', ['/movies/157336']],
-  ['/picks/what-to-watch-before-avengers-doomsday', [decemberGuide, '/movies/1003596']],
+  ['/picks/what-to-watch-before-avengers-doomsday', [decemberGuide, '/movies/1003596', '/picks/avengers-doomsday-cast-non-superhero-movies']],
+  ['/picks/avengers-doomsday-cast-non-superhero-movies', ['/movies/1003596', '/picks/what-to-watch-before-avengers-doomsday']],
 ]) {
   const guide = flixiePicks.find(post => '/picks/' + post.slug === destination);
   for (const film of guide?.films ?? []) {

@@ -1,0 +1,90 @@
+{
+  "slug": "avengers-doomsday-cast-non-superhero-movies",
+  "content": {
+    "title": "You’ve seen them save the world",
+    "deck": "Six films starring the Avengers: Doomsday cast outside superhero roles. Try Chris Evans in Knives Out, Florence Pugh in Midsommar or a very different Robert Downey Jr.",
+    "byline": "Flixie",
+    "spoilerFree": true,
+    "cueLabel": "Who to look for",
+    "intro": [
+      "The first time Chris Evans opens his mouth in Knives Out, you can almost hear Steve Rogers asking him to mind his language.",
+      "If you came out of Avengers: Doomsday wanting a bit more time with the cast, here are six places to find them. Pick a face you like and see what they get up to on a day off from superheroes."
+    ],
+    "coverFilmIds": [
+      "movie-546554",
+      "movie-530385",
+      "movie-872585",
+      "movie-361743"
+    ],
+    "films": [
+      {
+        "id": "movie-546554",
+        "mediaKind": "movie",
+        "mediaId": 546554,
+        "paragraphs": [
+          "Chris Evans turns up late to a family gathering in a cream jumper and starts handing out insults. The family have just lost their grandfather, a very rich crime novelist, and Ransom is having a lovely time.",
+          "There’s a particular pleasure in watching someone so good at playing decent get to be this rude. Watch the faces round the room when he laughs. You can tell exactly how long some of these people have been putting up with him."
+        ],
+        "cue": "Chris Evans as Ransom Drysdale",
+        "source": "https://www.newyorker.com/culture/on-and-off-the-avenue/the-curious-case-of-chris-evanss-sweater"
+      },
+      {
+        "id": "movie-530385",
+        "mediaKind": "movie",
+        "mediaId": 530385,
+        "paragraphs": [
+          "Dani is having a terrible time and keeps apologising for it. Then her boyfriend and his friends take her to a midsummer festival in Sweden.",
+          "Florence Pugh can make you dread the next sentence of a phone call. Long before anything alarming happens in a field, you’re willing Dani to hang up. Save this one for someone who likes their horror in broad daylight and has a strong stomach."
+        ],
+        "cue": "Florence Pugh as Dani",
+        "source": "https://a24films.com/films/midsommar"
+      },
+      {
+        "id": "movie-361743",
+        "mediaKind": "movie",
+        "mediaId": 361743,
+        "paragraphs": [
+          "Keep an eye on the bloke with the glasses and the little bowl of snacks. In a bar full of aviators with names like Hangman and Phoenix, Lewis Pullman gets one of the best introductions in the film simply by being called Bob.",
+          "He’s a weapons systems officer, which means someone else gets the seat up front. Once the flying starts, listen for his voice. You’ll be glad he’s in the plane."
+        ],
+        "cue": "Lewis Pullman as Bob",
+        "source": "https://www.youtube.com/watch?v=LsHzITVwHUw"
+      },
+      {
+        "id": "movie-872585",
+        "mediaKind": "movie",
+        "mediaId": 872585,
+        "paragraphs": [
+          "A couple of men have a conversation by a pond. Lewis Strauss can see them, but he can’t hear a word. That leaves an awful lot of room for him to imagine what they might be saying.",
+          "Robert Downey Jr. makes the smallest slights feel enormous. Watch how long Strauss can keep a polite smile in place when he thinks someone has made a fool of him."
+        ],
+        "cue": "Robert Downey Jr. as Lewis Strauss",
+        "source": "https://www.youtube.com/watch?v=fU43oLToUTY"
+      },
+      {
+        "id": "movie-286217",
+        "mediaKind": "movie",
+        "mediaId": 286217,
+        "paragraphs": [
+          "Matt Damon gets the potatoes. Sebastian Stan gets the job of going outside the spaceship.",
+          "As the crew’s doctor, Beck spends much of the journey home in the company of people who’ve left a friend on Mars. Stan gives him the calm, practical manner you’d want from the person looking after you in an emergency. It makes the little glimpses of what he’s feeling all the sweeter."
+        ],
+        "cue": "Sebastian Stan as Chris Beck",
+        "source": "https://www.20thcenturystudios.com/movies/the-martian"
+      },
+      {
+        "id": "movie-120",
+        "mediaKind": "movie",
+        "mediaId": 120,
+        "paragraphs": [
+          "Before the mines, the bridge and the big booming voice, there’s a lovely moment when Frodo lands in Gandalf’s arms on a cart. Ian McKellen laughs so hard you get a whole friendship in a few seconds.",
+          "If it’s been years since you went back to the Shire, go for the first half hour. We accept no responsibility if it’s suddenly Sunday evening and you’re six discs in."
+        ],
+        "cue": "Ian McKellen as Gandalf",
+        "source": "https://www.mckellen.com/cinema/index0.htm"
+      }
+    ],
+    "closingTitle": "Who’s coming round?",
+    "closing": "With a group, put on Knives Out and make everyone commit to a suspect before the halfway mark. For a quiet night in, put the kettle on and head back to the Shire."
+  }
+}
