@@ -81,6 +81,27 @@ async page => {
   await chart.getByRole('button',{name:'Remove Alien from watchlist'}).click();
   await chart.getByRole('button',{name:'Save Alien to watchlist'}).click();
   await chart.getByRole('button',{name:'Remove Alien from watchlist'}).waitFor();
+  for (const title of ['The Odyssey', 'Spider-Man: No Way Home']) {
+    await click('Feature ' + title);
+    await chart.getByRole('heading', {name:title, exact:true}).waitFor();
+  }
+  // Measure the last line of text, not the bounding box of the entire heading.
+  for (const width of [1640, 390, 320]) {
+    await page.setViewportSize({width, height:840});
+    const placement = await chart.locator('.fx-spotlight-title').evaluate(row => {
+      const text = document.createRange();
+      text.selectNodeContents(row.querySelector('h2 a'));
+      const lines = [...text.getClientRects()];
+      const last = lines.at(-1);
+      const button = row.querySelector('button').getBoundingClientRect();
+      return {lines:lines.length, gap:button.left-last.right, width:button.width, height:button.height,
+        overlapsLine:button.top < last.bottom && button.bottom > last.top};
+    });
+    if (placement.lines < 2 || Math.abs(placement.gap - 12) > 1 || !placement.overlapsLine ||
+        placement.width < 44 || placement.height < 44)
+      throw Error(`Watchlist button misplaced at ${width}px: ${JSON.stringify(placement)}`);
+    await fit();
+  }
   await click('Pick for us tonight');
   await page.getByRole('heading',{name:'What do you fancy?'}).waitFor();
   await go('/app?noPlan&artwork&noTrends');
@@ -108,7 +129,11 @@ async page => {
   await page.locator('.fx-calendar-selection .fx-diary-entry').first().waitFor();
   await go('/app/friends');
   await click('Maya');
-  if (await page.locator('.fx-friends-feed .fx-activity').count() !== 3) throw Error('Friend filter failed');
+  // Maya has three watches plus a rating and an episode progress update.
+  const filtered = page.locator('.fx-friends-feed .fx-activity');
+  const maya = filtered.filter({has:page.locator('.fx-profile-link[href="/app/profiles/fictional-maya"]')});
+  if (await filtered.count() !== 5 || await maya.count() !== 5 ||
+      await maya.filter({hasText:'watched'}).count() !== 3) throw Error('Friend filter failed');
   await go('/app/profile');
   await click('OG member');
   await click('Choose your border');
