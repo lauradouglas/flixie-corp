@@ -4,7 +4,7 @@
 @media (max-width: 680px), (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
   .flixie-web .fx-cinematic-title .fx-film-detail .fx-film-initial + .fx-guest-title-actions,
   .flixie-web .fx-cinematic-title:has(.fx-film-initial) + .fx-initial-viewing { display: none; }
-  .flixie-web .fx-film-controls.fx-film-initial { display: block; }
+  .flixie-web .fx-film-initial { display: block; }
 }
 
 .flixie-web .fx-film-controls { grid-area: actions; container: film-controls / inline-size; min-width: 0; margin-top: 1rem; }
@@ -32,8 +32,9 @@
 .flixie-web .fx-film-more .fx-title-desktop-label { display: none; }
 .flixie-web .fx-film-more .fx-title-mobile-label { display: inline; }
 .flixie-web .fx-film-more .fx-favourite-feedback { grid-row: 2; grid-column: 1/-1; }
-.flixie-web .fx-film-controls .fx-film-viewing { min-block-size: 0; margin: 14px 0 0; padding: 0; border: 0; }
-.flixie-web .fx-film-controls .fx-analytics-space:not(:empty) { margin-top: 14px; }
+.flixie-web .fx-film-availability { grid-area: availability; container: film-controls / inline-size; min-width: 0; }
+.flixie-web .fx-film-availability .fx-film-viewing { min-block-size: 0; margin: 0; padding: 0; border: 0; }
+.flixie-web .fx-film-availability .fx-analytics-space:not(:empty) { margin-top: 14px; }
 .flixie-web .fx-film-viewing .fx-provider-overview-heading { gap: 0 6px; margin-bottom: 6px; min-height: 44px; }
 .flixie-web .fx-film-viewing h2 { font-size: 1.25rem; margin: 0; }
 .flixie-web .fx-film-country, .flixie-web .fx-film-source .fx-text-button {
