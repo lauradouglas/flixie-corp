@@ -39,7 +39,7 @@ export default function AuthForm({
   );
   const [name, setName] = useState(session.identity?.email ?? ""),
     [password, setPassword] = useState(""),
-    [firstName, setFirstName] = useState(""),
+    [displayName, setDisplayName] = useState(""),
     [username, setUsername] = useState(""),
     [accepted, setAccepted] = useState(false),
     [sharing, setSharing] = useState(true),
@@ -96,9 +96,8 @@ export default function AuthForm({
         if (!accepted)
           throw new Error("Please read and agree to the Terms of Use.");
         await session.join(email, password, {
-          firstName: firstName.trim(),
+          firstName: displayName.trim(),
           username: username.trim(),
-          lastName: "",
           communitySharing: sharing,
           termsAccepted: true,
           ...watching.fields,
@@ -141,7 +140,7 @@ export default function AuthForm({
         setJoin(false);
         setName("");
         setPassword("");
-        setFirstName("");
+        setDisplayName("");
         setUsername("");
         setAccepted(false);
         setSharing(true);
@@ -229,15 +228,15 @@ export default function AuthForm({
       <form onSubmit={submit} aria-busy={busy}>
         {isJoining && (
           <>
-            <label htmlFor="fx-first-name">First name</label>
+            <label htmlFor="fx-first-name">Display name</label>
             <input
               disabled={busy}
               id="fx-first-name"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
               required
               maxLength={100}
-              autoComplete="given-name"
+              autoComplete="nickname"
             />
             <label htmlFor="fx-username">Username</label>
             <input
