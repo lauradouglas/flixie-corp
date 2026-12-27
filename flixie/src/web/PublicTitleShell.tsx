@@ -1,7 +1,7 @@
 import { initial } from '../catalogData';
 import { createContext } from "react";
 import { relatedTitles } from '../relatedTitles';
-import { FilmPickTeaser, GuideNavigation } from '../editorial/GuideNavigation';
+import { TitlePickTeaser } from '../editorial/GuideNavigation';
 import { Bookmark, ChevronLeft, Heart, Share2, Star } from 'lucide-react';
 import { Loading } from './Loading';
 import { saveSignupHref } from './signupJourney';
@@ -46,7 +46,7 @@ function InitialFilmAvailability({path}: {path:string}) {
       <div className="fx-provider-overview-heading"><h2>Where to watch</h2></div>
       <Loading layout="providers" label="Checking viewing options…"/>
     </section>
-    <FilmPickTeaser path={path} initial/>
+    <TitlePickTeaser path={path} initial/>
   </div>;
 }
 
@@ -83,11 +83,15 @@ export function PublicTitleShell({ title }: { title: CatalogTitle }) {
           </div>
         </div>
         </div>
-        <div className="fx-cinematic-content fx-initial-viewing"><div className="fx-cinematic-watch"><ProviderOverviewLoading film={value}/></div></div>
+        <div className="fx-cinematic-content fx-initial-viewing">
+          <div className="fx-cinematic-watch">
+            <ProviderOverviewLoading film={value}/>
+            <TitlePickTeaser path={catalogPath(title)} initial/>
+          </div>
+        </div>
         <DownloadPrompt />
         <section className="fx-related">
           <h2>Keep exploring</h2>
-          <GuideNavigation path={catalogPath(title)} initial />
           <div className="fx-film-shelf">
             {(initial.related ?? relatedTitles(title, catalogTitles))
               .map((t) => (

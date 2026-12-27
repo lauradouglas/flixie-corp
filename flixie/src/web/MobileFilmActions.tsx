@@ -1,5 +1,5 @@
 import {Bookmark, Share2, Star} from 'lucide-react';
-import {FilmPickTeaser} from '../editorial/GuideNavigation';
+import {TitlePickTeaser} from '../editorial/GuideNavigation';
 import {AnalyticsSpace} from '../components/WebsiteAnalyticsChoice';
 import {websiteAnalytics} from '../websiteAnalytics';
 import {useSession} from './auth';
@@ -62,7 +62,7 @@ export function MobileFilmAvailability({film, actions}: Pick<Props, 'film' | 'ac
         actions.open({type:'options', film, viewing});
       }}
       onSignIn={() => actions.open({type:'login'})}/>
-    <FilmPickTeaser path={`/movies/${film.id}`}/>
+    <TitlePickTeaser path={`/movies/${film.id}`}/>
     <AnalyticsSpace/>
   </div>;
 }

@@ -28,6 +28,8 @@ export interface PickPoll {
 export interface FlixiePick {
   subjectMovieId?: number | null;
   subjectMovieTitle?: string;
+  subjectShowId?: number | null;
+  subjectShowTitle?: string;
   poll?: PickPoll;
   slug: string;
   title: string;
@@ -59,6 +61,13 @@ export const flixiePicks: readonly FlixiePick[] = catalog.posts.map((post) => ({
         : ('movie' as const),
   })),
 }));
+export function pickSubject(post: FlixiePick) {
+  if (post.subjectShowId)
+    return { path: '/shows/' + post.subjectShowId, name: post.subjectShowTitle, type: 'TVSeries' };
+  if (post.subjectMovieId)
+    return { path: '/movies/' + post.subjectMovieId, name: post.subjectMovieTitle, type: 'Movie' };
+}
+
 export const picksPath = '/picks';
 export const pickPath = (pick: FlixiePick) => `${picksPath}/${pick.slug}`;
 export const pickMediaId = (film: PickFilm) =>

@@ -3,7 +3,7 @@ import { catalogPerson } from "./peopleCatalog";
 import { imageUrl } from "./web/models";
 import { featureContent, isFeaturePage } from "./featureContent";
 import { isIndexable, pages, site, type PageId } from "./site";
-import {flixiePicks, pickForPath, pickPath, pickPosterPath, pickMediaPath, pickMediaKind, isPickPage} from './editorial/flixiePicks';
+import {flixiePicks, pickForPath, pickPath, pickPosterPath, pickMediaPath, pickMediaKind, pickSubject, isPickPage} from './editorial/flixiePicks';
 
 const escapeHtml = (value: string) =>
   value.replace(
@@ -77,10 +77,11 @@ export function renderHead(page: PageId) {
   ];
   if(isPickPage(page)){
     if(pick){
+      const subject = pickSubject(pick);
       graph.push({
         '@type':'BlogPosting', '@id':url+'#article', headline:pick.title,
-        ...(pick.subjectMovieId && {about:{
-          '@type':'Movie', name:pick.subjectMovieTitle, url:site.origin+'/movies/'+pick.subjectMovieId
+        ...(subject && {about:{
+          '@type':subject.type, name:subject.name, url:site.origin+subject.path
         }}),
         description:pick.deck, author:{'@id':site.origin+'/#organization'},
         publisher:{'@id':site.origin+'/#organization'},

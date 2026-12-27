@@ -1,35 +1,37 @@
 import { useEffect, useState } from 'react';
 import { makeConfig } from '../web/config';
-import { guideLinks, linksForPath, movieLinksFromIndex, type GuideLink } from './guideLinks';
+import { guideLinks, linksForPath, titleLinksFromIndex, type GuideLink, type TitleCollection } from './guideLinks';
 
-let pending: Promise<GuideLink[]> | undefined;
+const pending = new Map<TitleCollection, Promise<GuideLink[]>>();
 
-// The mobile card and desktop navigation share the same anonymous read.
-// Respect the API's short HTTP cache across subsequent movie visits.
-function publishedMovieLinks() {
-  if (pending) return pending;
+// Share in-flight requests within each ID space. The API controls HTTP freshness.
+function publishedLinks(collection: TitleCollection) {
+  const current = pending.get(collection);
+  if (current) return current;
   const api = makeConfig(import.meta.env ?? {}, window.location.hostname).apiUrl;
-  pending = fetch(api + '/picks/links/movies', { credentials: 'omit' })
+  const request = fetch(api + '/picks/links/' + collection, { credentials: 'omit' })
     .then(async (response) => {
       if (!response.ok) throw Error('Picks unavailable');
-      return movieLinksFromIndex(await response.json());
+      return titleLinksFromIndex(collection, await response.json());
     })
-    .finally(() => { pending = undefined; });
-  return pending;
+    .finally(() => pending.delete(collection));
+  pending.set(collection, request);
+  return request;
 }
 
 export function useGuideLinks(path: string, initial: boolean) {
-  const [published, setPublished] = useState<GuideLink[]>();
-  const movie = /^\/movies\/[1-9]\d*$/.test(path);
+  const [published, setPublished] = useState<{ collection: TitleCollection; links: GuideLink[] }>();
+  const collection = /^\/shows\/[1-9]\d*$/.test(path) ? 'shows'
+    : /^\/movies\/[1-9]\d*$/.test(path) ? 'movies' : undefined;
   useEffect(() => {
     // The transient public shell already carries the SEO snapshot.
     // Only the interactive title page should revalidate it.
-    if (!movie || initial) return;
+    if (!collection || initial) return;
     let active = true;
     function refresh() {
-      if (document.visibilityState === 'hidden') return;
-      void publishedMovieLinks()
-        .then((links) => { if (active) setPublished(links); })
+      if (document.visibilityState !== 'visible') return;
+      void publishedLinks(collection)
+        .then((links) => { if (active) setPublished({ collection, links }); })
         .catch(() => { /* Keep the last public snapshot during outages. */ });
     }
     refresh();
@@ -38,6 +40,6 @@ export function useGuideLinks(path: string, initial: boolean) {
       active = false;
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [path, movie, initial]);
-  return linksForPath(movie && published ? published : guideLinks, path);
+  }, [path, collection, initial]);
+  return linksForPath(collection && published?.collection === collection ? published.links : guideLinks, path);
 }

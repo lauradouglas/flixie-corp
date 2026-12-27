@@ -6,6 +6,24 @@ drafts in Admin → Flixie Picks, then explicitly publish a server-resolved snap
 Saving a draft preserves the live version; archive withdraws it from the public
 API without deleting the writing. The approved rewatch post is the first entry.
 
+## Picks on movie and TV pages
+
+On phones, tablets and desktop, matching articles appear below **Where to
+watch**. The featured card opens the leading guide. Other matching articles
+stay available as links below it. If nothing matches, the section disappears.
+
+Every title selected in a published post qualifies, including titles beyond
+the four cover posters. In Admin, **Set as subject** can also link a movie
+or series without recommending it. On each title page, guides about that
+specific title come first, then other mentions. Both groups use newest
+publication first.
+
+The initial HTML includes crawlable links from the published snapshot.
+Visible pages refresh anonymously from `/picks/links/shows` or
+`/picks/links/movies` on arrival and when returning to the tab. The two
+ID lists are independent. An empty response clears withdrawn links, while
+a failed request leaves the last working links available.
+
 ## Live content and static SEO
 
 `src/editorial/publishedPicks.ts` reads anonymous `/picks?page=1` summaries and

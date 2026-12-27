@@ -16,6 +16,7 @@ import {
   flixiePicks, castGuide, doomsdayGuide, interstellarGuide, pickDocumentTitle,
   pickCoverFilms,
   pickMediaPath,
+  pickSubject,
   pickMediaKind,
   pickPath,
   pickPosterPath,
@@ -165,6 +166,7 @@ export function PicksHomeCarousel({ items = flixiePicks, limit = 5 }: { items?: 
 }
 
 export function PickArticle({ pick }: { pick: FlixiePick }) {
+  const subject = pickSubject(pick);
   const moments = pick.slug === interstellarGuide;
   const cast = pick.slug === castGuide;
   const grid = cast || moments;
@@ -335,9 +337,9 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
           <h2>{pick.closingTitle}</h2>
           <p>{pick.closing}</p>
           {moments && <PickCollectionEntry pick={pick} compact/>}
-          {pick.subjectMovieId && pick.subjectMovieTitle && (
-            <a className="fx-picks-film-link" href={'/movies/' + pick.subjectMovieId}>
-              <ArrowLeft size={17} aria-hidden="true"/>Back to {pick.subjectMovieTitle}
+          {subject?.name && (
+            <a className="fx-picks-film-link" href={subject.path}>
+              <ArrowLeft size={17} aria-hidden="true"/>Back to {subject.name}
             </a>
           )}
           <GuideNavigation path={pickPath(pick)} />

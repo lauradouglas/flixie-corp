@@ -6,6 +6,7 @@ import {
   pickPosterPath,
   pickMediaPath,
   pickPath,
+  pickSubject,
   type FlixiePick,
 } from './flixiePicks';
 
@@ -27,7 +28,7 @@ function guideLink(post: FlixiePick, from: string[]) {
     href: pickPath(post),
     label: post.title,
     feature: {
-      path: post.subjectMovieId ? '/movies/' + post.subjectMovieId : undefined,
+      path: pickSubject(post)?.path,
       covers: pickCoverFilms(post).map(pickPosterPath).filter(Boolean),
     },
     publishedAt: post.publishedAt,
@@ -37,11 +38,14 @@ function guideLink(post: FlixiePick, from: string[]) {
 export type GuideLink = ReturnType<typeof guideLink>;
 
 export function guideLinksFor(posts: readonly FlixiePick[]) {
-  return posts.map((post) => guideLink(post, [
-    ...(post.subjectMovieId ? ['/movies/' + post.subjectMovieId] : []),
-    ...post.films.map(pickMediaPath),
-    ...(Object.hasOwn(relatedReading, post.slug) ? relatedReading[post.slug] : []),
-  ]));
+  return posts.map((post) => {
+    const subject = pickSubject(post);
+    return guideLink(post, [
+      ...(subject ? [subject.path] : []),
+      ...post.films.map(pickMediaPath),
+      ...(Object.hasOwn(relatedReading, post.slug) ? relatedReading[post.slug] : []),
+    ]);
+  });
 }
 
 declare const __GUIDE_LINKS__: GuideLink[];
@@ -56,18 +60,24 @@ export function publishedPickHref(post: FlixiePick) {
     : '/picks-reader?post=' + encodeURIComponent(post.slug);
 }
 
-export function movieLinksFromIndex(value: unknown): GuideLink[] {
+export type TitleCollection = 'movies' | 'shows';
+
+export function titleLinksFromIndex(collection: TitleCollection, value: unknown): GuideLink[] {
   if (!value || typeof value !== 'object' || !('items' in value) || !Array.isArray(value.items))
     throw Error('Invalid Picks index');
-  return value.items.map(({ movieIds, post }: { movieIds: number[]; post: FlixiePick }) => {
-    if (!Array.isArray(movieIds) || !movieIds.every((id) => Number.isSafeInteger(id) && id > 0) ||
+  const idField = collection === 'shows' ? 'showIds' : 'movieIds';
+  return value.items.map((item) => {
+    const ids = item?.[idField];
+    const post = item?.post;
+    if (!Array.isArray(ids) || !ids.every((id) => Number.isSafeInteger(id) && id > 0) ||
         typeof post?.slug !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.slug) ||
-        typeof post.title !== 'string' || !Array.isArray(post.films) || !Array.isArray(post.coverFilmIds))
+        typeof post.title !== 'string' || !Array.isArray(post.films) || !Array.isArray(post.coverFilmIds) ||
+        (post.publishedAt != null && typeof post.publishedAt !== 'string'))
       throw Error('Invalid Picks link');
-    // The API summary contains only cover films. Its movieIds also include
-    // recommendations beyond the first four, excluding shows.
+    // The typed ID list includes the subject and every recommendation.
+    // The compact post itself only contains the cover artwork.
     return {
-      ...guideLink(post, movieIds.map((id) => '/movies/' + id)),
+      ...guideLink(post, ids.map((id) => '/' + collection + '/' + id)),
       href: publishedPickHref(post),
     };
   });
@@ -75,11 +85,11 @@ export function movieLinksFromIndex(value: unknown): GuideLink[] {
 
 export function linksForPath(links: GuideLink[], path: string) {
   const matches = links.filter((link) => link.from.includes(path));
-  if (!path.startsWith('/movies/')) return matches;
+  if (!path.startsWith('/movies/') && !path.startsWith('/shows/')) return matches;
   return matches.sort((a, b) => {
     const primary = a.feature.path === path;
     if (primary !== (b.feature.path === path)) return primary ? -1 : 1;
-    // A new guide leads older guides about this film. A roundup never displaces one.
+    // A new guide leads older guides about this title. A roundup never displaces one.
     return (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '');
   });
 }
