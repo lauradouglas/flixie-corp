@@ -7,8 +7,8 @@ import {JSDOM} from 'jsdom';
 import PicksPage, {PicksHomeCarousel, PicksHomeSection, PickArticle, PickCard} from '../src/editorial/PicksPage';
 import PublicBrowseHeader from '../src/web/PublicBrowseHeader';
 import {flixiePicks,pickPath,pickPosterPath,pickCoverFilms} from '../src/editorial/flixiePicks';
-import {guideLinksFor, linksForPath, movieLinksFromIndex} from '../src/editorial/guideLinks';
-import { FilmPickTeaser, GuideNavigation } from '../src/editorial/GuideNavigation';
+import {guideLinksFor, linksForPath, titleLinksFromIndex} from '../src/editorial/guideLinks';
+import { TitlePickTeaser, GuideNavigation } from '../src/editorial/GuideNavigation';
 import {pageFromPath} from '../src/site';
 import {safeNext} from '../src/web/routing';
 import {renderHead} from '../src/seo';
@@ -160,7 +160,7 @@ test('any published title list links every film, including non-covers, with no s
     ['/picks/unexpected-seasonal-post','/picks/any-other-slug']);
   assert.deepEqual(linksForPath(links,'/shows/965150').map((link)=>link.href),['/picks/television']);
   assert.equal(linksForPath(links,'/movies/12').length,0);
-  assert.throws(()=>movieLinksFromIndex({items:[{movieIds:[123],post:{...pick,slug:'../broken'}}]}));
+  assert.throws(()=>titleLinksFromIndex('movies', {items:[{movieIds:[123],post:{...pick,slug:'../broken'}}]}));
 });
 
 test('movie pages lead with the newest direct subject, then other mentions newest first', () => {
@@ -170,7 +170,7 @@ test('movie pages lead with the newest direct subject, then other mentions newes
   const cast = {...watch,slug:'cast-films',title:'Other roles',publishedAt:'2026-12-28T00:00:00Z'};
   const other = {...roundup,slug:'another-film',title:'After Alien',subjectMovieId:348,publishedAt:'2026-12-23T00:00:00Z'};
   const posts = [other,watch,roundup,cast];
-  const live = movieLinksFromIndex({items:posts.map(post=>({movieIds:[1003596], post}))});
+  const live = titleLinksFromIndex('movies', {items:posts.map(post=>({movieIds:[1003596], post}))});
   for (const links of [guideLinksFor(posts),live]) {
     assert.deepEqual(linksForPath(links,'/movies/1003596').map(link=>link.label),
       [cast.title,watch.title,roundup.title,other.title]);
@@ -196,9 +196,9 @@ test('visiting a movie finds new Picks between builds and drops archived links o
   t.after(async()=>{ await act(async()=>root.unmount());Object.assign(globalThis,old);window.close(); });
   async function visit(id:number) {
     const path='/movies/'+id;
-    await act(async()=>{root.render(<><FilmPickTeaser path={path}/><GuideNavigation path={path}/></>);});
+    await act(async()=>{root.render(<><TitlePickTeaser path={path}/><GuideNavigation path={path}/></>);});
   }
-  await act(async()=>root.render(<><FilmPickTeaser path="/movies/965150" initial/><GuideNavigation path="/movies/965150" initial/></>));
+  await act(async()=>root.render(<><TitlePickTeaser path="/movies/965150" initial/><GuideNavigation path="/movies/965150" initial/></>));
   assert.equal(reads.length,0,'The static shell leaves the refresh to the interactive page');
   await visit(965150);
   assert.deepEqual(reads,['/picks/links/movies']);
@@ -212,4 +212,28 @@ test('visiting a movie finds new Picks between builds and drops archived links o
   await visit(965150);
   assert.equal(element.querySelector('a'),null);
   assert.equal(safeNext('/picks-reader?post=new-one#pick-film-arrival'),'/picks-reader?post=new-one#pick-film-arrival');
+});
+
+test('TV subject guides outrank mentions, including shows beyond the cover and films with the same ID', () => {
+  const loki = { ...pick.films[0], id:'loki', mediaKind:'show' as const, mediaId:84958, title:'Loki' };
+  const cover = pickCoverFilms(pick);
+  const guide = { ...pick, slug:'after-loki', title:'After Loki', subjectShowId:84958, subjectShowTitle:'Loki',
+    publishedAt:'2026-11-01T12:00:00Z', films:cover };
+  const older = { ...guide, slug:'loki-origins', title:'Loki origins', publishedAt:'2026-10-01T12:00:00Z' };
+  const roundup = { ...pick, slug:'time-travel', title:'Time travel', films:[...cover,loki],
+    subjectMovieId:84958, publishedAt:'2026-12-01T12:00:00Z' };
+  const posts = [older, roundup, guide];
+  const live = titleLinksFromIndex('shows', {items: posts.map(post => ({
+    showIds:[84958,84958], post:{...post, films:cover}
+  }))});
+  for (const links of [guideLinksFor(posts), live]) {
+    assert.deepEqual(linksForPath(links,'/shows/84958').map(link=>link.label),
+      [guide.title,older.title,roundup.title]);
+    assert.deepEqual(linksForPath(links,'/shows/348'),[]);
+  }
+  assert.deepEqual(linksForPath(live,'/movies/84958'),[]);
+  assert.throws(()=>titleLinksFromIndex('shows',{items:[{movieIds:[84958],post:guide}]}));
+  assert.throws(()=>titleLinksFromIndex('shows',{items:[{showIds:[0],post:guide}]}));
+  const doc = new JSDOM(renderToStaticMarkup(<PickArticle pick={guide}/>)).window.document;
+  assert.equal(doc.querySelector('.fx-pick-close a[href="/shows/84958"]')?.textContent, 'Back to Loki');
 });

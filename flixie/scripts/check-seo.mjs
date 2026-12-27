@@ -190,6 +190,7 @@ for (const [path, html] of documents) {
   if (!/^\/(movies|shows)\/\d+$/.test(path)) continue;
   for (const post of flixiePicks) {
     const included = (post.subjectMovieId && path === '/movies/' + post.subjectMovieId) ||
+      (post.subjectShowId && path === '/shows/' + post.subjectShowId) ||
       post.films.some((film) =>
         (film.mediaKind === 'show' || film.showId ? '/shows/' : '/movies/') +
           (film.mediaId ?? film.movieId ?? film.showId) === path);

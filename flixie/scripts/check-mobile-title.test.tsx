@@ -8,6 +8,7 @@ import { JSDOM } from 'jsdom';
 import { act, createElement } from 'react';
 import { account, film } from '../src/web/models';
 import { FlixieApi } from '../src/web/api';
+import { flixiePicks, pickCoverFilms } from '../src/editorial/flixiePicks';
 import { friendOpinions } from '../src/web/titleDetails';
 import type { Session } from '../src/web/auth';
 import type { Action } from '../src/web/actions';
@@ -348,6 +349,49 @@ test('mobile film members see both action rows and the app link before country-s
     assert.equal(t.session.user?.country, 'GB');
   } finally { await t.close(); }
 });
+
+for (const kind of ['show', 'movie'] as const) {
+  for (const mobile of [true, false]) {
+    test((mobile ? 'mobile' : 'desktop') + ' ' + kind + ' displays one live Picks card after viewing options', async () => {
+      const originalFetch = globalThis.fetch;
+      const t = await setup(kind, !mobile, null, false, mobile);
+      try {
+        const doc = t.dom.window.document;
+        const post = flixiePicks[0];
+        const reads: string[] = [];
+        const ids = kind === 'show' ? {showIds:[348]} : {movieIds:[348]};
+        let withdrawn = false;
+        globalThis.fetch = async (url, init) => {
+          assert.equal(init?.credentials, 'omit');
+          reads.push(new URL(String(url)).pathname);
+          return Response.json({ items: withdrawn ? [] : ['new-pick','also-featured'].map(slug => ({
+            ...ids, post:{...post, slug, title:slug, films:pickCoverFilms(post)}
+          })) });
+        };
+        Object.defineProperty(doc, 'visibilityState', { value:'visible' });
+        const refresh = () => act(async () => { doc.dispatchEvent(new t.dom.window.Event('visibilitychange')); });
+        await refresh();
+        assert.deepEqual(reads,[kind === 'show' ? '/picks/links/shows' : '/picks/links/movies']);
+        const section = doc.querySelector('nav[aria-label="Flixie Picks"]');
+        assert(section);
+        assert.equal(section.previousElementSibling?.getAttribute('aria-label'),'Where to watch');
+        assert.equal(doc.querySelectorAll('.fx-film-pick').length,1);
+        assert.equal(doc.querySelectorAll('.fx-related .fx-guide-navigation').length,0);
+        assert.equal(section.querySelectorAll('.fx-film-pick-art img').length,4);
+        assert.deepEqual([...section.querySelectorAll('a')].map(a=>a.getAttribute('href')),
+          ['/picks-reader?post=new-pick','/picks-reader?post=also-featured']);
+        if (kind === 'show') assert(doc.querySelector('#title-episodes'));
+        withdrawn = true;
+        await refresh();
+        assert.equal(doc.querySelector('.fx-film-picks'),null);
+        assert(doc.querySelector('[aria-label="Where to watch"]'));
+      } finally {
+        globalThis.fetch = originalFetch;
+        await t.close();
+      }
+    });
+  }
+}
 
 test('a mobile TV page retains its show rating and season actions', async () => {
   const t = await setup('show', false, 8, false, true);

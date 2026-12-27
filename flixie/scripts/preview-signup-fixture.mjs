@@ -112,6 +112,9 @@ window.fetch=async(input,init={})=>{
     if(id==='157336'&&region==='CA')return respond({stream:[{id:230,providerName:'Crave'}],rent:[],buy:[]});
     return respond({stream:[],rent:[],buy:[]});
   }
+  if(path==='/picks/links/shows')return respond({items:posts.posts.map(post=>({
+    post, showIds:[...new Set([post.subjectShowId,...post.films.filter(f=>f.mediaKind==='show'||f.showId).map(f=>f.mediaId??f.showId)].filter(Boolean))]
+  })).filter(item=>item.showIds.length)});
   if(path==='/picks/links/movies')return respond({items:posts.posts.map(post=>({
     post, movieIds:[...new Set([post.subjectMovieId,...post.films.filter(f=>f.mediaKind!=='show'&&!f.showId).map(f=>f.mediaId??f.movieId)].filter(Boolean))]
   }))});

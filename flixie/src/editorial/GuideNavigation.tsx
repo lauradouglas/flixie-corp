@@ -11,7 +11,7 @@ export function GuideNavigation({ path, initial = false }: Props) {
       {links.map(({ href, label }) => (
         <a
           key={href}
-          className={path.startsWith('/movies/') ? 'fx-text-button fx-guide-wide' : 'fx-text-button'}
+          className="fx-text-button"
           href={href}
         >
           {label}
@@ -22,7 +22,7 @@ export function GuideNavigation({ path, initial = false }: Props) {
   );
 }
 
-export function FilmPickTeaser({ path, initial = false }: Props) {
+export function TitlePickTeaser({ path, initial = false }: Props) {
   const [guide, ...others] = useGuideLinks(path, initial);
   if (!guide) return null;
   const covers = guide.feature.covers;
