@@ -1,3 +1,4 @@
+import type { Reminder, ReminderMode } from '../editorial/releaseSchedule';
 import { reactionSummary, reactionKey, opinionTypes, type ReactionTarget } from './reactionState';
 import { collectionPages, watchlistFields, type CollectionSpec } from './collectionPages';
 import { savedTitlePages } from './savedTitlePages';
@@ -447,6 +448,34 @@ export class FlixieApi {
     const castCount = hasMoreCast ? undefined : number(raw.castCount) ?? cast.length;
     return { cast, directors: directorPeople(raw), castCount, hasMoreCast };
   }
+  async guideReminders(uid: string, slug: string, signal?: AbortSignal) {
+    this.assertIdentity(uid);
+    const raw = object(await this.request('/shows/episode-reminders/' + encodeURIComponent(slug), { signal }));
+    this.assertIdentity(uid);
+    const invalid = new ApiError('Your reminders could not be loaded.');
+    if (raw.slug !== slug || !Array.isArray(raw.reminders)) throw invalid;
+    const active = new Map<number, Reminder>();
+    for (const item of raw.reminders) {
+      const {showId, mode, id} = object(item);
+      if (typeof showId !== 'number' || !Number.isSafeInteger(showId) || showId < 1 || active.has(showId) ||
+          typeof id !== 'string' || !id || (mode !== 'existing' && mode !== 'every' &&
+          mode !== 'premiere' && mode !== 'complete')) throw invalid;
+      active.set(showId, { showId, mode, id });
+    }
+    return active;
+  }
+
+  async setGuideReminder(uid: string, slug: string, showId: number, mode: ReminderMode | null, previousId: string | null): Promise<Reminder | null> {
+    this.assertIdentity(uid);
+    const raw = object(await this.request('/shows/episode-reminders/' + encodeURIComponent(slug) + '/' + showId,
+      { method: 'PUT', body: {mode, previousId}, timeout: 15000 }));
+    this.assertIdentity(uid);
+    if (raw.slug !== slug || raw.showId !== showId || raw.mode !== mode ||
+        (mode === null ? raw.id !== null : typeof raw.id !== 'string' || !raw.id))
+      throw new ApiError('Your reminder could not be confirmed.');
+    return mode && typeof raw.id === 'string' ? { showId, mode, id: raw.id } : null;
+  }
+
   async readerVote(uid: string, slug: string, filmId?: string, signal?: AbortSignal): Promise<ReaderVote | null> {
     this.assertIdentity(uid);
     const raw = object(await this.request(`/users/me/picks/${encodeURIComponent(slug)}/poll`, {

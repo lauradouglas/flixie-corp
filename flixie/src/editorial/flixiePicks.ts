@@ -26,6 +26,7 @@ export interface PickPoll {
   options: { filmId:string; label:string }[];
 }
 export interface FlixiePick {
+  releaseGuide?: import('./releaseSchedule').ReleaseGuide;
   subjectMovieId?: number | null;
   subjectMovieTitle?: string;
   subjectShowId?: number | null;
