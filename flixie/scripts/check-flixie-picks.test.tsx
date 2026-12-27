@@ -237,3 +237,17 @@ test('TV subject guides outrank mentions, including shows beyond the cover and f
   const doc = new JSDOM(renderToStaticMarkup(<PickArticle pick={guide}/>)).window.document;
   assert.equal(doc.querySelector('.fx-pick-close a[href="/shows/84958"]')?.textContent, 'Back to Loki');
 });
+
+test('an open challenge links to its app page, with an install option and no stale invitation', () => {
+  const challenge = {id:'ac040000-0000-4000-a000-000000000001', rewardPipKey:'redCarpet2026',
+    challengeEndsAt:'2099-01-01T00:00:00Z', joinDescription:'Watch four films for Red Carpet Pip.'};
+  const render = (link?: typeof challenge) =>
+    new JSDOM(renderToStaticMarkup(<PickArticle pick={{...pick, challenge:link}}/>)).window.document;
+  const invitation = render(challenge).querySelector('aside[aria-label="Watch challenge"]')!;
+  assert.ok(invitation.textContent?.includes(challenge.joinDescription));
+  assert.ok(invitation.querySelector(`a[href="flixie:///flixie-lists/${challenge.id}"]`));
+  assert.ok(invitation.querySelector('a[href="/download"]'));
+  assert.ok(invitation.querySelector('img[src="/pip-red-carpet-2026.png"]'));
+  for (const link of [undefined, {...challenge,id:'../../settings'}, {...challenge,challengeEndsAt:'2000-01-01'}])
+    assert.equal(render(link).querySelector('.fx-pick-challenge'), null);
+});

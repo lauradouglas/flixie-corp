@@ -22,7 +22,7 @@ const load = async path => {
   if (path.includes('?page=')) return page(Number(path.split('=').at(-1)));
   const slug = path.split('/').at(-1);
   return {slug, title:'December guide', publishedAt:updatedAt, updatedAt, intro:['The UK cinema dates.'],
-    films:[{title:'Movie',founderRating:9}], coverFilmIds:[]};
+    films:[{title:'Movie',founderRating:9}], coverFilmIds:[], challenge:{id:'active-only'}};
 };
 
 test('every published article across pages gets complete crawler content, including older articles',async()=>{
@@ -32,6 +32,7 @@ test('every published article across pages gets complete crawler content, includ
   assert.deepEqual(snapshot.posts.map(p=>p.slug),items.map(p=>p.slug));
   assert.equal(snapshot.posts[23].intro[0],'The UK cinema dates.');
   assert(!JSON.stringify(snapshot).includes('founderRating'));
+  assert(!JSON.stringify(snapshot).includes('active-only'));
 });
 test('unavailable, duplicate or concurrently edited results never replace the published snapshot',async()=>{
   await assert.rejects(publishedIndex(async path => path.endsWith('1') ? page(1) : {...page(2),items:[items[0]]}), /duplicate/);

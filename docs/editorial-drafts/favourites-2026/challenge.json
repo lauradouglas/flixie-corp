@@ -1,0 +1,39 @@
+{
+  "content": {
+    "title": "Flixie’s Favourite Movies of 2026",
+    "description": "The Odyssey — Homer’s story is a classic for a reason. Four watches in, we still ache for Odysseus to get home. Hoyte van Hoytema’s cinematography puts you on that ship. The wreck was deafening in IMAX, yet it’s the pluck of a bowstring that still gives us chills.\n\nYou Can See Everything — Nearly three hours flew by. The more we saw of Elizabeth Holmes’s life, the more we wondered how much she was choosing to show us.\n\nHoppers — Incredible animation and a cast of characters who kept us chuckling throughout. We loved King George learning everyone’s name and Diane, the most polite great white imaginable.\n\nGodzilla Minus Zero — With 24 trombones in Naoki Sato’s orchestra, you could feel Godzilla coming in IMAX. We didn’t expect to be quite so moved by the Shikishima family’s story.\n\nProject Hail Mary — James Ortiz gives Rocky so much personality that we could read his moods before we understood his language. His friendship with Grace won us over.\n\nObsession — Inde Navarrette is extraordinary in one of the year’s best horror films. Watch Nikki’s eyes when she smiles. It’s worrying that some still see this as a film about an obsessed woman. For us, the horror is about consent. Bear is so afraid of hearing no that he takes away her right to say it. Made for a reported $750,000, it grossed over $520 million worldwide.\n\nDigger — The criticism surprised us. Tom Cruise is brilliant as a man desperate to save the world from a disaster he caused. We loved the offbeat humour and we’re still thinking about that twist.\n\nResident Evil — As fans of the games, we knew the dread of counting every bullet. We didn’t expect Austin Abrams to make blind panic so funny.\n\nDune: Part Three — For the world-building alone. Linus Sandgren’s stark desert cinematography and the sound design, down to the silence as the wind drops, make Arrakis feel real.\n\nStill on our watchlist\nWe haven’t seen The Debut, The Invite, Wild Horse Nine or Club Kid yet. Which one should we watch first?",
+    "joinHeading": "Which four would you pick?",
+    "joinDescription": "Watch and rate any four of our nine favourites to unlock Red Carpet Pip. Films you’ve already logged and rated on Flixie count too.",
+    "theme": "STANDARD",
+    "coverUrl": "",
+    "completionMode": "COUNT",
+    "completionTarget": 4,
+    "movieIds": [
+      1368337,
+      1765072,
+      1327819,
+      1381071,
+      687163,
+      1339713,
+      1248832,
+      1423191,
+      1170608
+    ],
+    "promotionStarts": "",
+    "promotionEnds": "",
+    "challengeStarts": "",
+    "challengeEnds": "",
+    "reward": "PIP",
+    "rewards": [
+      {
+        "type": "PIP",
+        "key": "redCarpet2026"
+      }
+    ],
+    "watchRule": "ANY_WATCH",
+    "pickSlug": "flixies-favourite-movies-of-2026",
+    "rewardPipKey": "redCarpet2026"
+  },
+  "revision": 0,
+  "reason": "Prepare the nine-film 2026 favourites challenge with Red Carpet Pip and the linked Flixie Picks article. Leave dates unset for review."
+}

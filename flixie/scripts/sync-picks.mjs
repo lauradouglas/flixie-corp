@@ -66,7 +66,7 @@ export async function publishedSnapshot(index, load = getPublished) {
     }));
     posts.push(...group);
   }
-  return JSON.stringify({schemaVersion: 1, posts}, (key, value) => key === 'founderRating' ? undefined : value, 2) + '\n';
+  return JSON.stringify({schemaVersion: 1, posts}, (key, value) => key === 'founderRating' || key === 'challenge' ? undefined : value, 2) + '\n';
 }
 
 async function main() {
