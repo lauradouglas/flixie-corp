@@ -87,7 +87,7 @@ async function setup(initialJoin = true, transport?: typeof fetch, language = 'e
     ),
   ];
   const fill = async () => {
-    await type("fx-first-name", "Sam");
+    await type("fx-first-name", "Sam the Fan");
     await type("fx-username", "film_friend");
     await type("fx-email", identity.email!);
     await type("fx-password", "FictionalOnly1!");
@@ -238,6 +238,8 @@ test("email sign-up keeps one filled form and exactly two chosen checkboxes whil
     await t.fill();
     const form = t.dom.window.document.querySelector("form");
     const first = t.input("fx-first-name");
+    assert.equal(first.labels?.[0]?.textContent, "Display name");
+    assert.equal(first.autocomplete, "nickname");
     const original = t.checks();
     const pending = deferred();
     let calls = 0;
@@ -245,7 +247,8 @@ test("email sign-up keeps one filled form and exactly two chosen checkboxes whil
       calls++;
       assert.equal(email, identity.email);
       assert.equal(password, "FictionalOnly1!");
-      assert.equal(data.firstName, "Sam");
+      assert.equal(data.firstName, "Sam the Fan");
+      assert.equal("lastName" in data, false);
       assert.equal(data.username, "film_friend");
       assert.equal(data.communitySharing, false);
       assert.equal(data.termsAccepted, true);
@@ -262,7 +265,7 @@ test("email sign-up keeps one filled form and exactly two chosen checkboxes whil
       "Firebase loading must not unmount the active form",
     );
     assert.equal(t.input("fx-first-name"), first);
-    assert.equal(t.input("fx-first-name").value, "Sam");
+    assert.equal(t.input("fx-first-name").value, "Sam the Fan");
     assert.equal(t.input("fx-username").value, "film_friend");
     assert.equal(t.checks().length, 2);
     assert.equal(t.checks()[0], original[0]);
@@ -311,7 +314,7 @@ test("an immediate repeated submit creates one request; a failed signup preserve
     t.session.loading = false;
     await t.render();
     await act(async () => pending.reject(Error("Temporary problem")));
-    assert.equal(t.input("fx-first-name").value, "Sam");
+    assert.equal(t.input("fx-first-name").value, "Sam the Fan");
     assert.equal(t.input("fx-username").value, "film_friend");
     assert.equal(t.checks().length, 2);
     assert.equal(t.checks()[0].checked, false);

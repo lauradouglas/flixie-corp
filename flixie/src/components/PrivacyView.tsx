@@ -44,7 +44,7 @@ export default function PrivacyView() {
               <div className="bg-bg-card border border-border-custom p-4 rounded-xl space-y-2">
                 <h3 className="font-bold text-text-primary text-xs uppercase tracking-wider">Account and profile information</h3>
                 <ul className="list-disc pl-4 space-y-1 text-xs text-text-secondary">
-                  <li><strong>Account details:</strong> Your name, email address, username, selected country, account identifiers, and authentication status.</li>
+                  <li><strong>Account details:</strong> Your chosen display name, email address, username, selected country, account identifiers, and authentication status.</li>
                   <li><strong>Profile details:</strong> Your avatar, biography, profile badges, favourite movies, shows, people, genres, and watch providers.</li>
                   <li><strong>Authentication:</strong> Firebase Authentication manages your login credentials. Flixie does not receive or store your password in its application database.</li>
                   <li><strong>Registration platform:</strong> When your account is created, we record whether you registered on the website, iOS or Android to count registrations by platform. This private account record is separate from optional usage analytics and is removed with your account. Older registrations may have an unknown platform.</li>
@@ -124,7 +124,7 @@ export default function PrivacyView() {
           <section className="space-y-3">
             <h2 className="font-display font-bold text-base sm:text-lg text-text-primary">5. Profile Visibility and Social Sharing</h2>
             <p>
-              Flixie is a social service. Your username, avatar, badges, and information you make public may be visible to other Flixie users. Friends may see additional profile and activity information, including your first name, according to the app’s visibility rules.
+              Flixie is a social service. Your username, avatar, badges, and information you make public may be visible to other Flixie users. Friends may see additional profile and activity information, including your chosen display name, according to the app’s visibility rules.
             </p>
             <p>
               Lists can be private, friends-only, or public. Private lists are visible only to their members, friends-only lists are visible to eligible friends, and public lists may be visible to anyone viewing a profile. Messages and group content are visible to the relevant conversation or group participants. Reviews may be visible to other users, with spoiler content hidden until they choose to reveal it.
