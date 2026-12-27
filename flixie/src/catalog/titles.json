@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23",
+  "updatedAt": "2026-12-27",
   "coverage": {
     "mode": "weekly-popular",
     "maximumMovies": 300,
@@ -5614,6 +5614,259 @@
       "genres": [
         "Western",
         "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 815,
+      "kind": "show",
+      "title": "Peep Show",
+      "posterPath": "/6rdoQ0cTjsEQLIwEjhBV8U98oUm.jpg",
+      "releaseDate": "2003-09-19",
+      "runtime": 30,
+      "overview": "Peep Show follows the lives of two men from their twenties to thirties, Mark Corrigan, who has steady employment for most of the series, and Jeremy \"Jez\" Usbourne, an unemployed would-be musician.",
+      "tagline": "Welcome to the private world of Jeremy and Mark - two very ordinary weirdos.",
+      "genres": [
+        "Comedy"
+      ]
+    },
+    {
+      "id": 1435,
+      "kind": "show",
+      "title": "The Good Wife",
+      "posterPath": "/lasNCd45fpPLirlA7QxkuopWro.jpg",
+      "releaseDate": "2009-09-22",
+      "runtime": 43,
+      "overview": "Alicia Florrick boldly assumes full responsibility for her family and re-enters the workforce after her husband's very public sex and political corruption scandal lands him in jail.",
+      "tagline": "Don't let the name fool you.",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": 2947,
+      "kind": "show",
+      "title": "Veep",
+      "posterPath": "/cdd78fGdaA3EbK2ToZRWcaaB1fx.jpg",
+      "releaseDate": "2012-04-22",
+      "runtime": 46,
+      "overview": "A look into American politics, revolving around former Senator Selina Meyer who finds being Vice President of the United States is nothing like she expected and everything everyone ever warned her about.",
+      "tagline": "The buck stops somewhere near here.",
+      "genres": [
+        "Comedy",
+        "War & Politics"
+      ]
+    },
+    {
+      "id": 4589,
+      "kind": "show",
+      "title": "Arrested Development",
+      "posterPath": "/p4r4RD7RsNcJVoz0H6z3dBoTBtW.jpg",
+      "releaseDate": "2003-11-02",
+      "runtime": 48,
+      "overview": "The story of a wealthy family that lost everything, and the one son who had no choice but to keep them all together.",
+      "tagline": "Someone had to get the family back together.",
+      "genres": [
+        "Comedy"
+      ]
+    },
+    {
+      "id": 49010,
+      "kind": "show",
+      "title": "The Fall",
+      "posterPath": "/fm7nN3nUADA7JGgnFNlOWpXn1tf.jpg",
+      "releaseDate": "2013-05-12",
+      "runtime": 90,
+      "overview": "When the Police Service of Northern Ireland are unable to close a case after 28 days, Detective Superintendent Stella Gibson of the Metropolitan Police Service is called in to review the case. Under her new leadership, the local detectives must track down and stop a serial killer who is terrorising the city of Belfast.",
+      "tagline": "A killer within reach.",
+      "genres": [
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 67744,
+      "kind": "show",
+      "title": "MINDHUNTER",
+      "posterPath": "/fbKE87mojpIETWepSbD5Qt741fp.jpg",
+      "releaseDate": "2017-10-13",
+      "runtime": 74,
+      "overview": "An agent in the FBI's Elite Serial Crime Unit develops profiling techniques as he pursues notorious serial killers and rapists.",
+      "tagline": "History. Pattern. Profile.",
+      "genres": [
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 70453,
+      "kind": "show",
+      "title": "Sharp Objects",
+      "posterPath": "/1SGovj2qDdkJexvhFiXllj9EYfu.jpg",
+      "releaseDate": "2018-07-08",
+      "runtime": 63,
+      "overview": "Reporter Camille Preaker confronts the psychological demons from her past when she returns to her hometown to investigate the murders of two young girls.",
+      "tagline": "Welcome home.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Mystery"
+      ]
+    },
+    {
+      "id": 82782,
+      "kind": "show",
+      "title": "The Righteous Gemstones",
+      "posterPath": "/bKb54fgtMrS54VMMl8KdDIFlG3g.jpg",
+      "releaseDate": "2019-08-18",
+      "runtime": 62,
+      "overview": "The story of a world-famous televangelist family with a history of deviance, greed and, yes, charitable work, all in the name of Jesus.",
+      "tagline": "Raising holy hell one last time.",
+      "genres": [
+        "Comedy",
+        "Drama"
+      ]
+    },
+    {
+      "id": 99966,
+      "kind": "show",
+      "title": "All of Us Are Dead",
+      "posterPath": "/pTEFqAjLd5YTsMD6NSUxV6Dq7A6.jpg",
+      "releaseDate": "2022-01-28",
+      "runtime": 72,
+      "overview": "A high school becomes ground zero for a zombie virus outbreak. Trapped students must fight their way out — or turn into one of the rabid infected.",
+      "tagline": "Hope is the most painful torture for people who want to despair.",
+      "genres": [
+        "Drama",
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 114461,
+      "kind": "show",
+      "title": "Ahsoka",
+      "posterPath": "/eiJeWeCAEZAmRppnXHiTWDcCd3Q.jpg",
+      "releaseDate": "2023-08-22",
+      "runtime": 57,
+      "overview": "Former Jedi Knight Ahsoka Tano investigates an emerging threat to a vulnerable galaxy.",
+      "tagline": "Warrior. Outcast. Rebel. Jedi.",
+      "genres": [
+        "Action & Adventure",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 115004,
+      "kind": "show",
+      "title": "Mare of Easttown",
+      "posterPath": "/78aK4Msbr22A5PGa6PZV0pAvdwf.jpg",
+      "releaseDate": "2021-04-18",
+      "runtime": 66,
+      "overview": "A detective in a small Pennsylvania town investigates a local murder while trying to keep her life from falling apart.",
+      "tagline": "All truths come to light.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Mystery"
+      ]
+    },
+    {
+      "id": 155537,
+      "kind": "show",
+      "title": "Black Bird",
+      "posterPath": "/qu312pwM61NPTr7nexvovCClDNP.jpg",
+      "releaseDate": "2022-07-07",
+      "runtime": 64,
+      "overview": "As Jimmy Keene begins a 10-year prison sentence, he gets an incredible offer: If he can elicit a confession from suspected killer Larry Hall, Jimmy will be freed. Completing this mission becomes the challenge of a lifetime.",
+      "tagline": "One man's freedom hides in another man's darkness.",
+      "genres": [
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 215528,
+      "kind": "show",
+      "title": "Neuromancer",
+      "posterPath": "/iqgZcf5g0KfyAXqyANNun9k2Asg.jpg",
+      "releaseDate": "2027-01-21",
+      "runtime": 57,
+      "overview": "A disgraced superhacker and a razorgirl assassin are recruited for a high-stakes heist targeting a powerful corporate dynasty with untold wealth...and secrets they'd kill to protect.",
+      "tagline": "Jack in.",
+      "genres": [
+        "Mystery",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 248334,
+      "kind": "show",
+      "title": "Portraits of Delusion",
+      "posterPath": "/pOBcDKY0zUbLzz323iAfGm00fLK.jpg",
+      "releaseDate": "2027-01-06",
+      "runtime": null,
+      "overview": "In 1935 Gyeongseong, a painter is commissioned to paint a portrait of a captivating woman. As time passes, her true identity and a series of mysterious events are uncovered, and the painter finds himself completely entranced by his subject.",
+      "tagline": "Some art should never be finished.",
+      "genres": [
+        "Drama",
+        "Mystery",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 249037,
+      "kind": "show",
+      "title": "The Twin",
+      "posterPath": "/3CLcxocShDRiUk2X2HXzjLd7XYF.jpg",
+      "releaseDate": "2027-01-01",
+      "runtime": null,
+      "overview": "After a tragic accident, a desperate man turns to his estranged twin brother and sister-in-law for help, only to set off a devastating chain of events.",
+      "tagline": "",
+      "genres": [
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 249042,
+      "kind": "show",
+      "title": "Adolescence",
+      "posterPath": "/20i4nShZZg1g1VFHSB8xpaYM4r7.jpg",
+      "releaseDate": "2025-03-13",
+      "runtime": 66,
+      "overview": "When a 13-year-old is accused of the murder of a classmate, his family, therapist and the detective in charge are all left asking: what really happened?",
+      "tagline": "A child accused. Everyone left to answer.",
+      "genres": [
+        "Crime",
+        "Drama"
+      ]
+    },
+    {
+      "id": 292741,
+      "kind": "show",
+      "title": "Nocturne",
+      "posterPath": "/nyvXVcPnHEwVmqCdzjjCsu1jqhm.jpg",
+      "releaseDate": "2026-10-29",
+      "runtime": 62,
+      "overview": "When a victim of notorious serial killer Jurek Walter unexpectedly turns up alive, detective Jonah Lynn races against time to find the one person still missing, while his protégé Saga Bauer goes undercover to get answers from the killer himself.",
+      "tagline": "Outthink the killer. Outrun the lies.",
+      "genres": [
+        "Crime",
+        "Drama",
+        "Mystery"
+      ]
+    },
+    {
+      "id": 310295,
+      "kind": "show",
+      "title": "Poser",
+      "posterPath": "/dVOuIujcy4jQwlpKjWKniempVzy.jpg",
+      "releaseDate": "2027-01-07",
+      "runtime": null,
+      "overview": "Centered on two estranged former best friends, when one of them is given a chance to live the life she's long coveted, and maybe get answers as to why they fell out years ago, she finds herself in a psychological game of revenge, betrayal, and heartbreak — ultimately altering their lives, and the lives of those around them, forever.",
+      "tagline": "",
+      "genres": [
+        "Drama"
       ]
     }
   ]
