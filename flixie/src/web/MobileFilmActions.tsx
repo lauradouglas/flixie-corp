@@ -44,19 +44,25 @@ export default function MobileFilmActions({film, actions, rating, saved, checkin
         {retry ? 'Retry' : busy ? (saved ? 'Removing…' : 'Saving…') : saved ? 'Saved' : 'Watchlist'}
       </button>
     </div>
-    <ProviderOverview compact film={film}
-      onOptions={viewing => {
-        websiteAnalytics().capture('website_where_to_watch_opened', audience);
-        actions.open({type:'options', film, viewing});
-      }}
-      onSignIn={() => actions.open({type:'login'})}/>
-    <FilmPickTeaser path={`/movies/${film.id}`}/>
     <div className="fx-film-more">
       <TitleFavourite key={`${user?.id}:${film.id}`} film={film} actions={actions}/>
       <button type="button" className="fx-button fx-title-share" aria-label={`Share ${film.title}`} onClick={share}>
         <Share2 size={18} aria-hidden="true"/>Share
       </button>
     </div>
+  </div>;
+}
+
+export function MobileFilmAvailability({film, actions}: Pick<Props, 'film' | 'actions'>) {
+  const {user} = useSession();
+  return <div className="fx-film-availability">
+    <ProviderOverview compact film={film}
+      onOptions={viewing => {
+        websiteAnalytics().capture('website_where_to_watch_opened', {is_authenticated:Boolean(user)});
+        actions.open({type:'options', film, viewing});
+      }}
+      onSignIn={() => actions.open({type:'login'})}/>
+    <FilmPickTeaser path={`/movies/${film.id}`}/>
     <AnalyticsSpace/>
   </div>;
 }

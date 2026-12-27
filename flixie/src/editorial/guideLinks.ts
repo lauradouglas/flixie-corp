@@ -79,8 +79,7 @@ export function linksForPath(links: GuideLink[], path: string) {
   return matches.sort((a, b) => {
     const primary = a.feature.path === path;
     if (primary !== (b.feature.path === path)) return primary ? -1 : 1;
-    // The original subject guide leads related features. Otherwise newest first.
-    const order = (a.publishedAt ?? '').localeCompare(b.publishedAt ?? '');
-    return primary ? order : -order;
+    // A new guide leads older guides about this film. A roundup never displaces one.
+    return (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '');
   });
 }

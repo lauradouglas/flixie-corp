@@ -279,7 +279,22 @@ test('unrated activity and small groups stay readable without inventing a score'
   } finally { await t.close(); }
 });
 
-test('mobile film actions stay independent and put country-specific viewing options directly below', async () => {
+test('mobile film guests get favourite, share and a single app link before viewing options', async () => {
+  const t = await setup('movie', true, null, false, true);
+  try {
+    const doc = t.dom.window.document;
+    const order = ['.fx-film-pair','.fx-film-more','.fx-open-app','.fx-film-viewing'];
+    const rows = [...doc.querySelectorAll(order.join(','))];
+    assert.equal(rows.length, order.length);
+    order.forEach((selector, index) => assert(rows[index].matches(selector), selector));
+    assert.equal(doc.querySelector('.fx-open-app')!.getAttribute('href'), 'flixie:///movies/348?source=shared_link');
+    await t.click('.fx-film-more .fx-title-favourite');
+    assert.equal(t.opens.at(-1)?.type,'login');
+    assert.deepEqual(t.changes, []);
+  } finally { await t.close(); }
+});
+
+test('mobile film members see both action rows and the app link before country-specific viewing options', async () => {
   const t = await setup('movie', false, 9, false, true);
   try {
     const events:string[]=[];
@@ -296,9 +311,16 @@ test('mobile film actions stay independent and put country-specific viewing opti
     const pair = doc.querySelector('.fx-film-pair')!;
     assert.match(pair.firstElementChild!.textContent!, /Log & rate.*Your rating · 9\/10/);
     assert.equal(pair.lastElementChild!.textContent, 'Watchlist');
-    assert.equal(pair.nextElementSibling!.getAttribute('aria-label'), 'Where to watch');
+    const more = pair.nextElementSibling!;
+    assert(more.matches('.fx-film-more'));
+    assert(more.firstElementChild!.matches('.fx-title-favourite'));
+    assert(more.lastElementChild!.matches('.fx-title-share'));
+    const app = doc.querySelector('.fx-film-controls + .fx-open-app')!;
+    assert.equal(app.textContent, 'Open in the Flixie app');
+    const viewing = app.nextElementSibling!.querySelector('.fx-film-viewing')!;
+    assert.equal(viewing.getAttribute('aria-label'), 'Where to watch');
     assert.equal(doc.querySelectorAll('.fx-provider-overview').length, 1);
-    assert.match(pair.nextElementSibling!.textContent!, /No listings yet/);
+    assert.match(viewing.textContent!, /No listings yet/);
     await t.click('.fx-title-rate');
     assert.deepEqual(t.opens.at(-1), {type:'log',film:t.title});
     assert.deepEqual(t.changes, []);

@@ -168,7 +168,7 @@
   .flixie-web .fx-cinematic-title .fx-film-detail {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: none;
-    grid-template-areas: 'heading poster' 'actions actions' 'app app' 'about about' 'credits credits' 'rating rating' 'feedback feedback';
+    grid-template-areas: 'heading poster' 'actions actions' 'app app' 'availability availability' 'about about' 'credits credits' 'rating rating' 'feedback feedback';
     gap: 0 1rem;
     min-height: 0;
     padding-top: clamp(7rem, 28vw, 10rem);
@@ -217,7 +217,7 @@
 }
 
 @container (max-width: 18rem) {
-  .flixie-web .fx-cinematic-title .fx-film-detail { grid-template-columns: minmax(0,1fr); grid-template-areas: 'poster' 'heading' 'actions' 'app' 'about' 'credits' 'rating' 'feedback'; }
+  .flixie-web .fx-cinematic-title .fx-film-detail { grid-template-columns: minmax(0,1fr); grid-template-areas: 'poster' 'heading' 'actions' 'app' 'availability' 'about' 'credits' 'rating' 'feedback'; }
   .flixie-web .fx-cinematic-title .fx-film-detail > .fx-poster { width: min(32vw,7rem); justify-self: start; margin-bottom: 1rem; }
   .flixie-web .fx-cinematic-title .fx-film-detail h1 { margin-left: 0; }
 }

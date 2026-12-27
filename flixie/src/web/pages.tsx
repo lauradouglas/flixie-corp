@@ -6,7 +6,7 @@ import { GuideNavigation } from '../editorial/GuideNavigation';
 import { InitialTitle } from "./PublicTitleShell";
 import { CastSection, FriendsSection, PhotosSection } from "./TitleSections";
 import { ProviderOverview } from "./ProviderOverview";
-import MobileFilmActions from './MobileFilmActions';
+import MobileFilmActions, {MobileFilmAvailability} from './MobileFilmActions';
 import { DiaryRow, DiaryViews, PagedDiary } from "./Diary";
 import { ShowMore } from './ShowMore';
 import { useDiaryPage } from "./useDiaryPage";
@@ -745,6 +745,7 @@ export function TitlePage({
           </div>
           <div className="fx-detail-lower">
             {titleActions}<TitleAppLink href={appLink}/>
+            {mobileFilm && <MobileFilmAvailability film={f} actions={actions}/>}
             {f.overview && <section className="fx-title-about"><h2>About {kind === 'movie' ? 'the film' : 'the show'}</h2><p className="fx-synopsis">{f.overview}</p></section>}
             {(directors.length > 0 || cast.length > 0) && (
               <div className="fx-director">
