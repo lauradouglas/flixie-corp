@@ -1,3 +1,4 @@
+@import './release-article.css';
 /* Public editorial reading extends the current website palette and Manrope. */
 .flixie-web .fx-picks-main{max-width:1060px;margin-inline:auto;padding:32px 20px 48px;width:100%}
 .flixie-web .fx-picks-main h1{font-size:2.125rem;font-weight:800;line-height:1.15;letter-spacing:-.03em;max-width:24ch;text-wrap:balance;margin:0}

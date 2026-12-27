@@ -277,8 +277,10 @@ export function ConnectedPickActions({ children, slug, onRated, hasFilmActions =
 export function PickFilmActions({
   film,
   returnTo,
+  reminder,
 }: {
   film: PickFilm;
+  reminder?: ReactNode;
   returnTo: string;
 }) {
   const controls = useContext(PickActions);
@@ -295,7 +297,7 @@ export function PickFilmActions({
         ) : (
           <BookmarkPlus size={18} aria-hidden="true" />
         )}
-        {saved ? 'In Watchlist' : 'Save film'}
+        {saved ? 'In Watchlist' : reminder ? 'Watchlist' : 'Save film'}
       </>
     ) : (
       score != null ? <>
@@ -331,6 +333,7 @@ export function PickFilmActions({
           </a>
         )
       )}
+      {reminder}
     </div>
     {watch && <PickWatchDetails watch={watch} />}
     </>

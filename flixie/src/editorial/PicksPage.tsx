@@ -1,5 +1,7 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { SessionContext } from '../web/auth';
+import { ReleaseArticle } from './ReleaseArticle';
+import { releaseGuideFor } from './releaseSchedule';
 import { posterGrid } from './posterGrid';
 import { ReaderPoll } from './ReaderPoll';
 import { publishedPickHref } from './guideLinks';
@@ -185,7 +187,13 @@ function WatchChallenge({challenge}: Pick<FlixiePick, 'challenge'>) {
 }
 
 export function PickArticle({ pick }: { pick: FlixiePick }) {
-  const subject = pickSubject(pick);
+  const guide = releaseGuideFor(pick);
+  if (guide) return (
+    <ReleaseArticle key={pick.slug} pick={pick} guide={guide} Poster={Poster}>
+      <WatchChallenge challenge={pick.challenge} />
+      <PickClosing pick={pick} />
+    </ReleaseArticle>
+  );
   const moments = pick.slug === interstellarGuide;
   const cast = pick.slug === castGuide;
   const grid = cast || moments;
@@ -353,6 +361,17 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
           ))}
         </div>
         {pick.poll && <ReaderPoll key={pick.slug} pick={pick} poll={pick.poll}/>}
+        <PickClosing pick={pick} />
+      </div>
+    </article>
+  );
+}
+
+function PickClosing({ pick }: { pick: FlixiePick }) {
+  const subject = pickSubject(pick);
+  const moments = pick.slug === interstellarGuide;
+  return (
+    <>
         <section className="fx-pick-close">
           <h2>{pick.closingTitle}</h2>
           <p>{pick.closing}</p>
@@ -408,8 +427,7 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
             proportions.
           </p>
         </details>
-      </div>
-    </article>
+    </>
   );
 }
 

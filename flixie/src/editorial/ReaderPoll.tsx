@@ -6,11 +6,11 @@ import AuthForm from '../web/AuthForm';
 import { Sheet } from '../web/components';
 import { useLoad } from '../web/hooks';
 import { signupJourney } from '../web/signupJourney';
-import { interstellarGuide, pickPosterPath, type FlixiePick, type PickPoll } from './flixiePicks';
+import { interstellarGuide, pickPosterPath, type FlixiePick, type PickPoll, type PickFilm } from './flixiePicks';
 
-type Props = { pick: FlixiePick; poll: PickPoll };
+type Props = { pick: FlixiePick; poll: PickPoll; afterVote?: (film: PickFilm) => React.ReactNode };
 
-export function ReaderPoll({ pick, poll }: Props) {
+export function ReaderPoll({ pick, poll, afterVote }: Props) {
   const session = useContext(SessionContext);
   const owner = session?.user?.externalId;
   // Only the visitor's unsubmitted choice crosses the sign-in sheet. An
@@ -35,6 +35,7 @@ export function ReaderPoll({ pick, poll }: Props) {
         key={owner ?? 'guest'}
         pick={pick}
         poll={poll}
+        afterVote={afterVote}
         session={session}
         initial={owner ? joiningWith : ''}
         onJoin={setJoiningWith}
@@ -54,6 +55,7 @@ function Ballot({
   initial,
   session,
   onJoin,
+  afterVote,
 }: Props & {
   session: Session | null;
   initial: string;
@@ -163,6 +165,7 @@ function Ballot({
           })}
         </ul>
         {recommendation}
+        {match && afterVote?.(match)}
         <button
           className="fx-text-button"
           onClick={() => {
