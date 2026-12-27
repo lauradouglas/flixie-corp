@@ -83,6 +83,12 @@ test('film-later and external plans are explicit and never inherit auto-acceptan
   assert.equal(later.note,'Hello');assert.equal(later.arranged,false);assert.deepEqual(later.friendIds,[]);
   assert.equal(input.version,undefined);
 });
+test('compact plan lists distinguish omitted votes from a poll with no votes', () => {
+  const poll = {...receipt, revision: 1, selectedMovieId: null, films: [...receipt.films, {id:77, title:'Memento'}]};
+  assert.equal(plan(poll).votes, undefined);
+  assert.deepEqual(plan({...poll, votes:{}}).votes, {});
+});
+
 test('abstentions count and declined participants no longer contribute votes or consent',()=>{
   const value=plan({...receipt,revision:1,proposal:{id:'p',approvals:['alex','jamie']},votes:{alex:[],jamie:[348]},people:[{user:alex,response:'joined'},{user:jamie,response:'declined'}]});
   assert.deepEqual(value.votes,{alex:[]});assert.deepEqual(value.proposal?.approvals,['alex']);

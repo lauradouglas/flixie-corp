@@ -317,7 +317,10 @@ export function plan(value: unknown): Plan {
     id: text(row.id),
     ...(row.revision ? {revision:number(row.revision)??undefined,ownerId:text(row.ownerId),note:text(row.note),arranged:row.arranged===true,groupId:text(row.groupId),openInvite:row.openInvite===true,
       inviteExpiresAt:text(row.inviteExpiresAt),proposal,confirmedFor:list(row.confirmedFor).map(id=>text(id)),
-      votes:Object.fromEntries(Object.entries(object(row.votes)).filter(([id])=>active.has(id)).map(([id,picks])=>[id,list(picks).filter((n):n is number=>typeof n==='number')]))}:{}),
+      // Scoped list rows omit the vote map. An empty map is a fully loaded poll.
+      votes:row.votes == null ? undefined : Object.fromEntries(Object.entries(object(row.votes))
+        .filter(([id]) => active.has(id))
+        .map(([id,picks]) => [id,list(picks).filter((n):n is number => typeof n === 'number')]))}:{}),
     films: list(row.films).map((f) => film(f)),
     people,
     reportedMissed: [...new Set(Object.values(object(row.attendance)).flatMap(report => Object.entries(object(report)).filter(([, value]) => value === 'missed').map(([id]) => id)))],

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useSession } from './auth';
 import { PlanParticipation } from './PlanParticipation';
 import { ArrowRight, CalendarDays, Check, Clock3, MapPin, Users } from 'lucide-react';
-import { Avatar, AvatarLink, Link, Poster, Sheet } from './components';
+import { Avatar, AvatarLink, ErrorState, Link, Poster, Sheet } from './components';
+import { useLoad } from './hooks';
 import type { Plan } from './models';
 import { profilePath, titlePath } from './routing';
 import {
@@ -130,8 +131,19 @@ export function WatchPlanPreview({
   created?: boolean;
   onViewPlans?: () => void;
 }) {
-  const { user } = useSession();
-  const [plan, setPlan] = useState(initial);
+  const { api, user } = useSession();
+  const [saved, setPlan] = useState<Plan | null>(null);
+  const needsVotes = !!user && !!initial.revision && !initial.selectedMovieId &&
+    initial.films.length > 1 && initial.votes === undefined;
+  const poll = useLoad(`poll:${user?.id}:${initial.id}:${initial.revision}:${needsVotes}`, async (signal) => {
+    if (!needsVotes || !user) return null;
+    const full = await api.watchPlan(user.externalId, initial.id, signal);
+    if (!full.selectedMovieId && full.films.length > 1 && !full.votes) {
+      throw new Error('Could not load the votes. Please try again.');
+    }
+    return full;
+  });
+  const plan = saved ?? poll.data ?? initial;
   const film = planFilm(plan),
     when = planSchedule(plan);
   const viewer = plan.people.find((person) => person.id === user?.id);
@@ -230,9 +242,11 @@ export function WatchPlanPreview({
             </div>
           </section>
         )}
-        {user && plan.revision && (
+        {user && plan.revision && (needsVotes && !poll.data ? (
+          poll.error ? <ErrorState message={poll.error} retry={poll.retry} /> : <p role="status">Loading votes…</p>
+        ) : (
           <PlanParticipation plan={plan} replace={setPlan} repeat={onRepeat} changed={onChanged} />
-        )}
+        ))}
         <section className="fx-plan-members" aria-labelledby="plan-members-title">
           <h3 id="plan-members-title">
             <Users size={20} aria-hidden="true" />
