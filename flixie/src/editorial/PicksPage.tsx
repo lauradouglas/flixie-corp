@@ -165,6 +165,25 @@ export function PicksHomeCarousel({ items = flixiePicks, limit = 5 }: { items?: 
   </section>;
 }
 
+function WatchChallenge({challenge}: Pick<FlixiePick, 'challenge'>) {
+  if (!challenge || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(challenge.id)
+      || !(Date.parse(challenge.challengeEndsAt) > Date.now()) || !challenge.joinDescription) return null;
+  return <aside className="fx-pick-challenge" aria-label="Watch challenge">
+    {challenge.rewardPipKey === 'redCarpet2026' &&
+      <img src="/pip-red-carpet-2026.png" width="100" height="100" alt="" loading="lazy" />}
+    <div>
+      <h2>Watch challenge</h2>
+      <p>{challenge.joinDescription}</p>
+      <div className="fx-pick-challenge-actions">
+        <a className="fx-button fx-primary" href={`flixie:///flixie-lists/${challenge.id}`}>
+          View challenge in Flixie <ArrowRight size={18} aria-hidden="true" />
+        </a>
+        <a className="fx-picks-film-link" href="/download">Get the app</a>
+      </div>
+    </div>
+  </aside>;
+}
+
 export function PickArticle({ pick }: { pick: FlixiePick }) {
   const subject = pickSubject(pick);
   const moments = pick.slug === interstellarGuide;
@@ -248,6 +267,7 @@ export function PickArticle({ pick }: { pick: FlixiePick }) {
             <p key={paragraph}>{paragraph}</p>
           ))}
         </div>}
+        <WatchChallenge challenge={pick.challenge} />
         {!grid && pick.films.length > 0 && (
           <details className="fx-pick-jump">
             <summary>

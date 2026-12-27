@@ -307,3 +307,20 @@
 .flixie-web .fx-poll-shares li > div div { background: var(--fx-muted); border-radius: inherit; height: 100%; }
 .flixie-web .fx-poll-shares [data-mine=true] { color: var(--fx-purple); font-weight: 750; }
 .flixie-web .fx-poll-shares [data-mine=true] > div div { background: var(--fx-purple); }
+
+.flixie-web .fx-pick-challenge {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:16px;
+  padding:clamp(16px, 3vw, 24px);
+  background:var(--fx-lift);
+  border-radius:16px;
+  margin-block:24px;
+}
+.flixie-web .fx-pick-challenge > div { flex:1 1 20rem; min-width:0 }
+.flixie-web .fx-pick-challenge img { object-fit:contain; width:clamp(72px, 16vw, 108px); height:auto }
+.flixie-web .fx-pick-challenge h2 { font-size:1.25rem; line-height:1.3; font-weight:800; margin:0 }
+.flixie-web .fx-pick-challenge p { margin:8px 0 16px; line-height:1.55; font-size:1rem; color:var(--fx-muted) }
+.flixie-web .fx-pick-challenge-actions { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center }
+.flixie-web .fx-pick-challenge-actions a { white-space:normal; min-height:44px; height:auto; margin:0 }

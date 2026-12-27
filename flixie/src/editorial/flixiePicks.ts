@@ -31,6 +31,7 @@ export interface FlixiePick {
   subjectShowId?: number | null;
   subjectShowTitle?: string;
   poll?: PickPoll;
+  challenge?: { id: string; joinDescription: string; rewardPipKey?: string | null; challengeEndsAt: string };
   slug: string;
   title: string;
   deck: string;

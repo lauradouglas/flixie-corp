@@ -1,0 +1,118 @@
+{
+  "slug": "flixies-favourite-movies-of-2026",
+  "content": {
+    "title": "Flixie’s Favourite Movies of 2026",
+    "titleAccent": "2026",
+    "deck": "From the shipwreck in The Odyssey to the look in Nikki’s eyes in Obsession, here’s what made these nine films our favourites of 2026.",
+    "byline": "Flixie",
+    "spoilerFree": true,
+    "intro": [
+      "We saw The Odyssey four times, watched Obsession three times and somehow ended up with a soft spot for a great white shark called Diane. These are the nine films we kept talking about this year."
+    ],
+    "coverFilmIds": [
+      "the-odyssey",
+      "obsession",
+      "hoppers",
+      "project-hail-mary"
+    ],
+    "films": [
+      {
+        "id": "the-odyssey",
+        "mediaId": 1368337,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "Homer’s story is a classic for a reason. You can know every obstacle that lies between Odysseus and Ithaca and still spend the whole film willing him to get home.",
+          "Christopher Nolan took the cast out to sea on the Draken, where they learnt to row and sail. Cinematographer Hoyte van Hoytema shot the whole picture on 65mm IMAX film.",
+          "What we love about van Hoytema’s cinematography is how close he keeps us to the crew. You feel the weight of that ship as it rises and falls. When it starts to break apart, it feels as though you’re on deck with them. It was absolutely deafening in IMAX. And yet, four watches later, the sound that still gives us chills is the pluck of a single bowstring."
+        ],
+        "source": "https://www.kodak.com/en/motion/blog-post/the-odyssey/"
+      },
+      {
+        "id": "you-can-see-everything",
+        "mediaId": 1765072,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "At nearly three hours, this flew by. Elizabeth Holmes is a fascinating subject, particularly when she turns the questions back on the people filming her. Co-director Lance Oppenheim has spoken about how often Holmes and her partner drew Nathan Fielder into the conversation when he was meant to be behind the camera.",
+          "That’s what kept us watching. When someone gives a film crew this much access, how much of what we see is still on their terms? We came away wondering how much we’ll ever really know about what happened."
+        ],
+        "source": "https://www.gq-magazine.co.uk/article/you-can-see-everything-lance-oppenheim-interview-21-11-26"
+      },
+      {
+        "id": "hoppers",
+        "mediaId": 1327819,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "An incredible animated movie that had us chuckling from start to finish. King George makes a point of learning everyone’s name. Diane manages to be both a fearsome great white shark and the most polite character in the film. We could happily have spent another hour getting to know the inhabitants of that pond.",
+          "The quieter scenes with Mabel and her grandmother stayed with us too. Once you’ve seen what that little stretch of water means to them, you understand exactly why Mabel would go to such extraordinary lengths to protect it."
+        ],
+        "source": "https://www.pixar.com/hoppers"
+      },
+      {
+        "id": "godzilla-minus-zero",
+        "mediaId": 1381071,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "There’s a particular thrill to hearing that familiar theme start up in the cinema. Naoki Sato’s orchestra included 24 trombones, six tubas and 32 cellos. In IMAX you could feel those low notes in your chest.",
+          "Two years have passed for the Shikishima family since Godzilla Minus One. Seeing how hard they’ve fought for a little ordinary happiness made the prospect of losing it all again surprisingly emotional."
+        ],
+        "source": "https://godzilla.com/en-gb/blogs/news/bring-home-the-music-of-godzilla-minus-zero-on-cd-digital-and-exclusive-vinyl"
+      },
+      {
+        "id": "project-hail-mary",
+        "mediaId": 687163,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "How do you know when someone’s making a joke if you barely speak a word of their language? Watching Grace and Rocky work each other out was one of the great pleasures of this film.",
+          "James Ortiz voiced Rocky and worked with a team of puppeteers on set, giving Ryan Gosling someone to improvise with. You can feel that spontaneity in the pauses between them. By the time they’re teasing each other, you’ve learnt to read the mood of a creature without a face."
+        ],
+        "source": "https://www.wnycstudios.org/podcasts/all-of-it/articles/the-directors-of-project-hail-mary-on-creating-a-heartwarming-space-epic"
+      },
+      {
+        "id": "obsession",
+        "mediaId": 1339713,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "Three watches in, we think this is one of the best horror films of the year. The first time, we were frightened of what Nikki might do next. On the rewatch, we found ourselves watching her eyes.",
+          "Inde Navarrette is extraordinary. She’s spoken about how important it was to keep the real Nikki visible in her eyes, even when every other part of her was expressing devotion to Bear. You can be terrified of Nikki and desperately afraid for her in the very same shot.",
+          "We find it genuinely concerning that some people still come away thinking they’ve watched a film about a woman who’s obsessed with a man. Bear gets to make a wish. Nikki has to live with it. He’s so frightened of hearing her say no that he takes away her right to say it. That’s what makes it such a disturbing film about consent. What can her ‘yes’ possibly mean if she’s no longer free to refuse?",
+          "Then there’s what this little independent film achieved. Barker put the production budget at $750,000 at most. It went on to gross over $520 million worldwide. That’s an extraordinary audience for an original horror film made on that scale."
+        ],
+        "source": "https://smagazineofficial.com/art-culture/why-breakout-star-inde-navarrettes-defying-turn-in-obsession-is-just-the-beginning-0715629408"
+      },
+      {
+        "id": "digger",
+        "mediaId": 1248832,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "We were surprised by how much criticism Digger received. There’s something wonderfully strange about watching Tom Cruise, who’s spent much of his career saving the world, play a man desperate to be hailed as its saviour after causing the disaster himself.",
+          "Cruise is brilliant at selling just how seriously Digger takes himself. That’s what makes the absurdity work for us. And there’s a twist we’re still thinking about, which is as much as we’ll say about it here."
+        ],
+        "source": "https://www.timeout.com/buenos-aires/digger-interview-tom-cruise-alejandro-inarritu"
+      },
+      {
+        "id": "resident-evil",
+        "mediaId": 1423191,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "Anyone who’s played the games knows the sinking feeling of counting the bullets you have left and realising how far you still have to go. Zach Cregger wanted that anxiety to follow you into the cinema. It worked.",
+          "What took us by surprise was how funny it was. Austin Abrams plays Bryan’s panic so convincingly that we could see ourselves making exactly the same terrible decisions. The fact that Cregger cut so many of the jokes in the edit makes us very curious about that first cut."
+        ],
+        "source": "https://blog.playstation.com/?p=418124"
+      },
+      {
+        "id": "dune-part-three",
+        "mediaId": 1170608,
+        "mediaKind": "movie",
+        "paragraphs": [
+          "The world-building alone earned this a place on our list. Linus Sandgren’s cinematography gives the desert a harsh, almost painfully sharp quality. Denis Villeneuve chose to shoot much of the desert digitally because the film tests made it look too romantic.",
+          "The sound design is every bit as impressive. There are moments when even the wind disappears. With so much space on screen and so little to hear, you get a real sense of how small you’d feel standing out there on Arrakis."
+        ],
+        "source": "https://www.bfi.org.uk/sight-and-sound/interviews/gods-cinema-were-with-us-denis-villeneuve-crafting-dune-part-three"
+      }
+    ],
+    "closingTitle": "Still on our watchlist",
+    "closing": "We haven’t seen The Debut, The Invite, Wild Horse Nine or Club Kid yet. Which one should we watch first?"
+  },
+  "revision": 0,
+  "reason": "Prepare the 2026 favourites feature alongside the Red Carpet Pip watch challenge for editorial review."
+}
