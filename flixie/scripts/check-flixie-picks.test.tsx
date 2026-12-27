@@ -163,6 +163,20 @@ test('any published title list links every film, including non-covers, with no s
   assert.throws(()=>movieLinksFromIndex({items:[{movieIds:[123],post:{...pick,slug:'../broken'}}]}));
 });
 
+test('movie pages lead with the newest direct subject, then other mentions newest first', () => {
+  const movie = {...pick.films[0],mediaKind:'movie' as const,mediaId:1003596};
+  const roundup = {...pick,slug:'new-releases',title:'In cinemas',films:[movie],publishedAt:'2027-01-01T00:00:00Z'};
+  const watch = {...pick,slug:'watch-order',title:'Watch order',subjectMovieId:1003596,publishedAt:'2026-12-13T00:00:00Z'};
+  const cast = {...watch,slug:'cast-films',title:'Other roles',publishedAt:'2026-12-28T00:00:00Z'};
+  const other = {...roundup,slug:'another-film',title:'After Alien',subjectMovieId:348,publishedAt:'2026-12-23T00:00:00Z'};
+  const posts = [other,watch,roundup,cast];
+  const live = movieLinksFromIndex({items:posts.map(post=>({movieIds:[1003596], post}))});
+  for (const links of [guideLinksFor(posts),live]) {
+    assert.deepEqual(linksForPath(links,'/movies/1003596').map(link=>link.label),
+      [cast.title,watch.title,roundup.title,other.title]);
+  }
+});
+
 test('visiting a movie finds new Picks between builds and drops archived links on return', async (t) => {
   const dom = new JSDOM('<div id="root"></div>', {url:'https://www.flixie.co.uk/movies/965150', pretendToBeVisual:true});
   const {window} = dom;
