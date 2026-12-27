@@ -100,7 +100,10 @@ test('Diary indexes each date once, pages within a month and searches beyond the
   } finally { await t.close(); }
 });
 
-test('one consented view uses the matching public name, even with late navigation and session restoration', async () => {
+for (const show of [
+ {id:990012, name:'Fixture show', inCatalogue:false},
+ {id:215528, name:'Neuromancer', inCatalogue:true},
+]) test(`one consented view uses the matching public name, even with late navigation and session restoration (${show.name})`, async () => {
  const t = await setup('/movies/340666?secret=PRIVATE');
  runtime.views.length = 0;
  const pending = new Map<number, (item: unknown) => void>();
@@ -121,11 +124,17 @@ test('one consented view uses the matching public name, even with late navigatio
   await act(async () => t.doc.querySelector<HTMLButtonElement>('.fx-analytics-actions button:last-child')!.click());
   assert.deepEqual(runtime.views, [], 'wait for public data when consent arrives first');
   await act(async () => pending.get(340666)!(film({id:340666,title:'Nocturnal Animals'})));
-  await go('/shows/215528');
-  await render(true,false);
-  await act(async () => pending.get(215528)!(film({id:215528,name:'Neuromancer'},'show')));
+  // A catalogue title is available at navigation, before the API resolves.
+  // Start restoration before the first available title in both scenarios.
+  assert.equal(catalogTitles.some(t => t.kind === 'show' && t.id === show.id), show.inCatalogue);
+  if (show.inCatalogue) await render(true,false);
+  await go(`/shows/${show.id}`);
+  if (!show.inCatalogue) await render(true,false);
+  const resolveShow = () => act(async () => pending.get(show.id)!(film({id:show.id,name:show.name},'show')));
+  if (!show.inCatalogue) await resolveShow();
   assert.equal(runtime.views.length, 1, 'do not infer guest status during restoration');
   await render(false,true);
+  if (show.inCatalogue) await resolveShow();
   await go('/people/9273');
   await go('/movies/990011');
   await go('/movies/348');
@@ -133,7 +142,7 @@ test('one consented view uses the matching public name, even with late navigatio
   await act(async () => pending.get(348)!(film({id:348,title:'Alien'})));
   assert.deepEqual(runtime.views, [
    {page:'movie_detail',content_type:'movie',$screen_name:'Movie Detail',is_authenticated:false,movie_id:340666,movie_title:'Nocturnal Animals'},
-   {page:'show_detail',content_type:'show',$screen_name:'Show Detail',is_authenticated:true,show_id:215528,show_title:'Neuromancer'},
+   {page:'show_detail',content_type:'show',$screen_name:'Show Detail',is_authenticated:true,show_id:show.id,show_title:show.name},
    {page:'person_detail',content_type:'person',$screen_name:'Person Detail',is_authenticated:true,person_id:9273,person_name:'Amy Adams'},
    {page:'movie_detail',content_type:'movie',$screen_name:'Movie Detail',is_authenticated:true,movie_id:990011},
    {page:'movie_detail',content_type:'movie',$screen_name:'Movie Detail',is_authenticated:true,movie_id:348,movie_title:'Alien'},
