@@ -26,7 +26,7 @@ export interface SignupProperties {
 }
 const signupEvents = new Set<SignupEvent>(['website_join_cta_clicked','website_signup_viewed','website_signup_started','website_signup_completed','website_signin_completed','website_intent_completed','website_intent_failed','website_first_action_completed']);
 const registrationEvents = new Set(['website_signup_viewed', 'website_signup_started', 'website_signup_completed']);
-const events = new Set(['website_page_viewed', 'website_campaign_landed', 'website_store_clicked', ...signupEvents, ...activationEvents]);
+const events = new Set(['watch_plan_invite_preview','watch_plan_accepted','watch_plan_created','watch_plan_scheduled','watch_plan_voted','watch_plan_completed','watch_plan_logged','watch_plan_repeated','website_page_viewed', 'website_campaign_landed', 'website_store_clicked', ...signupEvents, ...activationEvents]);
 const controlled: Record<string, readonly string[]> = {
   signup_platform:['web'],
   entry_point:['home','catalog','movie_detail','show_detail','picks_article','picks_index','navigation','unknown'],

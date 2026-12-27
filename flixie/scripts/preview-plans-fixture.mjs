@@ -8,6 +8,8 @@ const directory = resolve('.impeccable/review/plans-preview');
 await mkdir(directory, { recursive: true });
 const entry = `
 import {createRoot} from 'react-dom/client';
+import {FlixieApi} from './src/web/api';
+import {useState} from 'react';
 import {ConnectedApp} from './src/web/WebApp';
 import {SessionContext} from './src/web/auth';
 import {plan} from './src/web/models';
@@ -25,11 +27,26 @@ if(scenario==='only-cancelled')plans=plans.filter(p=>p.status==='cancelled');
 if(scenario==='empty')plans=[];
 if(scenario==='long')plans=plans.map(p=>({...p,location:'The independent cinema with a very long venue name, followed by dinner on the other side of town',films:p.films.map(f=>({...f,title:'The Assassination of Jesse James by the Coward Robert Ford'})),people:[...p.people,person('fictional-robin','Robin',['OG_USER']).user]}));
 let reads=0;window.plansFixture={get reads(){return reads}};
+const localFetch=window.fetch.bind(window);
 window.fetch=async()=>{throw Error('Production network I/O is disabled in this fictional fixture.')};
 const api={terms:async()=>({accepted:true}),watchlist:async()=>[],inbox:async()=>({items:[],unreadCount:0,nextCursor:null}),plans:async()=>{reads++;if(scenario==='loading')await new Promise(()=>{});if(scenario==='error')throw Error('Plans could not be loaded. Please try again.');return structuredClone(plans)},watchPlan:async(_,id)=>plans.find(p=>p.id===id),profileFriends:async()=>[],pickerGroups:async()=>[],savedProviders:async()=>[],detectedCountry:async()=>'GB'};
 const user={...alex.user,externalId:'fictional-alex-uid',country:'GB',completedSetup:true};
 const session={user,identity:{uid:user.externalId},api,loading:false,error:'',local:false,signOut:async()=>{},signIn:async()=>{},join:async()=>{},provider:async()=>{},reset:async()=>{},reloadProfile:async()=>{}};
-createRoot(document.getElementById('root')).render(<SessionContext.Provider value={session}><div className="flixie-web"><ConnectedApp/></div></SessionContext.Provider>);
+function LocalJourney(){
+  const fixture=window.planTestAccount;
+  const [signedIn,setSignedIn]=useState(!!sessionStorage.getItem('fixtureSignedIn'));
+  const actor=signedIn?fixture:null;
+  const auth=actor?{uid:actor.externalId,token:async()=>'local-fixture'}:null;
+  const client=new FlixieApi('/__plan_api',()=>auth,(url,init)=>localFetch(url,init));
+  const signIn=async()=>{sessionStorage.setItem('fixtureSignedIn','1');setSignedIn(true);};
+  const data={...session,user:actor,identity:auth,signIn,join:signIn,provider:signIn,api:Object.assign(client,{
+    terms:api.terms,watchlist:api.watchlist,inbox:api.inbox,pickerGroups:api.pickerGroups,
+    profileFriends:async()=>window.planTestFriends??[],search:async(query)=>(window.planTestFilms??[]).filter(item=>item.title.toLowerCase().includes(query.toLowerCase())),
+    title:async(id)=>{const item=window.planTestFilms?.find(f=>f.id===id); if(!item)throw Error('Film unavailable'); return {...item,raw:item,genres:[],overview:item.overview??''}}
+  })};
+  return <SessionContext.Provider value={data}><div className="flixie-web"><ConnectedApp/></div></SessionContext.Provider>;
+}
+createRoot(document.getElementById('root')).render(window.planTestAccount?<LocalJourney/>:<SessionContext.Provider value={session}><div className="flixie-web"><ConnectedApp/></div></SessionContext.Provider>);
 `;
 await build({ stdin: { contents: entry, resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, external: ['/web/*'], format: 'esm', platform: 'browser', outfile: resolve(directory, 'fixture.js'), jsx: 'automatic', define: { 'import.meta.env': '{}' }, plugins: [{ name: 'fictional-boundaries', setup(plugin) {
   plugin.onResolve({filter: /(^|\/)auth$/}, args => args.path.includes('Signup') ? undefined : ({path:'session',namespace:'fixture'}));

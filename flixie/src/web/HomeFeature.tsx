@@ -22,10 +22,10 @@ function useFeaturedFilm(film: Film, index?: number) {
 }
 
 function FeatureArt({film}: {film: Film}) {
-  return <div className="fx-feature-art" aria-hidden="true">
+  return <Link className="fx-feature-art fx-plan-art-link" to={titlePath(film.id, film.kind)} aria-label={`View ${film.title}`}>
     <TitleArtwork film={film}/>
     <Poster film={film}/>
-  </div>;
+  </Link>;
 }
 
 function TicketDate({plan}: {plan: Plan}) {
@@ -59,7 +59,7 @@ export function PlanTicket({plan, owner, onOpen, home = false}: {
     <div className="fx-night-body">
       <FeatureArt film={film}/>
       <div className="fx-night-copy">
-        <Heading>{film.title}</Heading>
+        <Heading><Link to={titlePath(film.id,film.kind)}>{film.title}</Link></Heading>
         <p className="fx-night-fact"><MapPin size={16} aria-hidden="true"/>{planPlace(plan)}{!plan.dateOnly && ` · ${planSchedule(plan).time}`}</p>
         <div className="fx-night-guests">
           <div>{guests.slice(0,4).map(person => <AvatarLink key={person.id} person={person} small />)}</div>

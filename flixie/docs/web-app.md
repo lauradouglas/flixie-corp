@@ -963,3 +963,38 @@ http://127.0.0.1:4199 with fictional data, 700ms writes and 1800ms refreshes; al
 API I/O is replaced. The fixture uses a labelled generic cinema image and does not
 write to a database or real account. The user authorised website publication on
 5 December 2026; the exact release receipt is recorded after deployment.
+
+## Watch Plan participation — local update, 27 December 2026
+
+The Watch Plans hub offers a single film, a poll and a people/date-first start.
+Title and Pick for Us actions keep the selected film. Long Watch Plan tasks fill the visible phone
+viewport and stay centred on larger screens. The phone header keeps a single
+close control, with the receipt action retained after creation. The organiser can choose a title, manage links,
+invite current friends and confirm agreed details. Participants can vote,
+propose a change, agree, decline, deliberately rejoin, export a calendar event
+and save their own viewing. Leaving a date blank has no implied time.
+
+`/app/plans?invite=1` receives the secret only as a fragment. It is removed
+from the address bar at mount. The reply, votes, revision and account binding
+can survive refresh for 30 minutes in the same tab. Storage-disabled browsing
+keeps the live in-memory flow. Opening or authenticating never submits a reply.
+The user reviews their account and confirms. A suggested date opens the editor
+after joining. The final proposal requires a separate save. Guest preview hides
+the exact venue, message, other people and diary. A linked decline remains
+limited until rejoining. Closing or saving clears the saved intention.
+
+The API must support v2 reads, future links and actor-bound writes before this
+client is enabled. The sibling backend browser test drives the actual web
+components against guarded local PostgreSQL with a simulated signed-in profile.
+The existing noindex rule for app pages covers the invitation route.
+
+Already seen starts with a quick rating for today. The viewer can change the
+date, leave it unknown, add a note or set cinema attendance before saving.
+Log my watch keeps the existing detailed editor and starts without a date.
+Only the viewer’s diary is updated. Shared viewings move from planning to
+individual logging. Watching separately preserves the other viewers’ plans.
+
+Both ticket links and shortlist entries open the matching movie. The ticket
+and shortlisted films use the title page's trailer validation and player.
+The player loads only on request. Unavailable artwork keeps its accessible
+description without repeating the title in the narrow poster slot.

@@ -93,10 +93,16 @@ export interface ContinuedShow {
   next: { id: number; seasonNumber: number; episodeNumber: number; airDate: string } | null;
   last: { season: number; episode: number; title: string } | null;
 }
+export interface Arrangement {
+  id:string; approvals:string[]; at:string; dateOnly:boolean; kind:string; hostId:string|null; venue:string;
+}
 export interface Plan {
+  revision?:number; ownerId?:string; groupId?:string; arranged?:boolean; note?:string; openInvite?:boolean;
+  inviteExpiresAt?:string; proposal?:Arrangement|null; votes?:Record<string,number[]>; confirmedFor?:string[];
+
   id: string;
   films: Film[];
-  people: (Person & { response: "joined" | "pending" | "declined" | "included" | null; logged?: boolean; missed?: boolean })[];
+  people: (Person & { response: "joined" | "pending" | "declined" | "included" | null; logged?: boolean; missed?: boolean; recapRating?:number|null; watchedAt?:string; hasReview?:boolean; shareRating?:boolean; previewOnly?:boolean; canShareRating?:boolean })[];
   reportedMissed?: string[];
   date: string;
   dateOnly: boolean;
@@ -301,11 +307,17 @@ export function plan(value: unknown): Plan {
   const people = list(row.people).map((value) => {
     const participant = object(value), user = person(participant.user);
     const response = text(participant.response);
-    return { ...user, response: ["joined", "pending", "declined", "included"].includes(response) ? response as Plan["people"][number]["response"] : null, logged: participant.logged === true, missed: participant.missed === true };
+    return { ...user,...(row.revision ? {previewOnly:participant.previewOnly===true,recapRating:number(participant.recapRating),watchedAt:text(participant.watchedAt),shareRating:participant.shareRating===true,canShareRating:participant.canShareRating===true,hasReview:participant.hasReview===true}:{}), response: ["joined", "pending", "declined", "included"].includes(response) ? response as Plan["people"][number]["response"] : null, logged: participant.logged === true, missed: participant.missed === true };
   }).filter((user, index, all) => user.id && all.findIndex(p => p.id === user.id) === index);
+  const pending=object(row.proposal), proposedDate=object(pending.schedule), proposedPlace=object(pending.where);
+  const active=new Set(people.filter(p=>p.response==='included'||p.response==='joined').map(p=>p.id));
+  const proposal = text(pending.id) ? {id:text(pending.id), approvals:list(pending.approvals).map(id=>text(id)).filter(id=>active.has(id)),at:text(proposedDate.at),dateOnly:proposedDate.dateOnly===true,kind:text(proposedPlace.kind),hostId:text(proposedPlace.hostId)||null,venue:text(proposedPlace.venue)} : null;
   const date = text(schedule.date, text(schedule.at, text(schedule.dateTime)));
   return {
     id: text(row.id),
+    ...(row.revision ? {revision:number(row.revision)??undefined,ownerId:text(row.ownerId),note:text(row.note),arranged:row.arranged===true,groupId:text(row.groupId),openInvite:row.openInvite===true,
+      inviteExpiresAt:text(row.inviteExpiresAt),proposal,confirmedFor:list(row.confirmedFor).map(id=>text(id)),
+      votes:Object.fromEntries(Object.entries(object(row.votes)).filter(([id])=>active.has(id)).map(([id,picks])=>[id,list(picks).filter((n):n is number=>typeof n==='number')]))}:{}),
     films: list(row.films).map((f) => film(f)),
     people,
     reportedMissed: [...new Set(Object.values(object(row.attendance)).flatMap(report => Object.entries(object(report)).filter(([, value]) => value === 'missed').map(([id]) => id)))],

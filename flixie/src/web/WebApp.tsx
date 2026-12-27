@@ -1,8 +1,9 @@
+import PlanInvitation from './PlanInvitation';
 import './styles.css';
 import { StartupLoading } from "./Loading";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type CSSProperties } from "react";
 import {
-  Compass,
+  Compass, CalendarDays, Film as FilmIcon, ListChecks,
   Plus,
   LogOut,
   Search,
@@ -213,6 +214,10 @@ export function ConnectedApp() {
       )
       .forEach((node) => node.remove());
     document.head.append(template.content);
+    if(route.page==='plans'){
+      const robots=document.querySelector('meta[name="robots"]')??document.createElement('meta');
+      robots.setAttribute('name','robots');robots.setAttribute('content','noindex, nofollow, noarchive');document.head.append(robots);
+    }
     const appTitle = appRouteTitle(route);
     if (appTitle && window.location.pathname.startsWith('/app')) setPageTitle(appTitle);
   }, [JSON.stringify(route)]);
@@ -310,6 +315,7 @@ export function ConnectedApp() {
     }
   }
   function content() {
+    if(route.page==='plans' && new URLSearchParams(window.location.search).get('invite')==='1')return <PlanInvitation/>;
     if(['join','sign-in'].includes(route.page)&&!saveLink.ready)
       return saveLink.error ? <ErrorState message={saveLink.error} retry={saveLink.retry}/> : <StartupLoading/>;
     if(route.page==='home'&&session.loading&&!user)return <StartupLoading/>;
@@ -507,11 +513,20 @@ export function ConnectedApp() {
       )}
       {action?.type === 'rate-show' && user && <ShowRating key={`${user.id}:${action.film.id}`} film={action.film} onClose={() => setAction(null)} onSaved={() => { action.onSaved?.(); setAction(null); setHistoryRevision(n => n + 1); setToast('Your show rating has been saved'); }}/>}
       {action?.type === "plan-film" && user && (
-        <WatchPlanComposer key={user.id} film={action.film} context={{viewer:{type:'solo'},place:'undecided'}}
-          fromTitle onBack={() => setAction(null)} onClose={() => setAction(null)} onSaved={refreshPlans}
+        <WatchPlanComposer key={user.id} film={action.film} mode={action.mode} repeat={action.repeat} context={{viewer:{type:'solo'},place:'undecided'}}
+          fromTitle={!!action.film} onBack={() => setAction(action.mode?{type:'picker',planStart:true}:null)} onClose={() => setAction(null)} onSaved={refreshPlans}
           onViewPlans={() => { setAction(null); navigate('/app/plans'); }}/>
       )}
-      {action?.type === "picker" && user && (
+      {action?.type==='picker'&&action.planStart&&user&&
+        <Sheet title="Make a Watch Plan" presentation="modal" mobileFullScreen className="fx-plan-modal" onClose={()=>setAction(null)}>
+          <div className="fx-plan-content fx-plan-start">
+            <button className="fx-button" aria-label="I’ve picked a film" onClick={()=>setAction({type:'plan-film',mode:'one'})}><FilmIcon/><span>I’ve picked a film<small>Choose one film and invite someone.</small></span></button>
+            <button className="fx-button" aria-label="Help us decide" onClick={()=>setAction({type:'plan-film',mode:'poll'})}><ListChecks/><span>Help us decide<small>Shortlist up to five films and vote together.</small></span></button>
+            <button className="fx-button" aria-label="Let’s plan a night" onClick={()=>setAction({type:'plan-film',mode:'later'})}><CalendarDays/><span>Let’s plan a night<small>Start with the people or date. Pick a film later.</small></span></button>
+            <button className="fx-button" onClick={()=>setAction({type:'picker'})}>Pick for Us</button>
+          </div>
+        </Sheet>}
+      {action?.type === "picker" && !action.planStart && user && (
         <Picker
           key={user.id}
           initialMood={action.mood}
@@ -545,7 +560,10 @@ export function ConnectedApp() {
         </Sheet>
       )}
       {action?.type === "plan" && (
-        <WatchPlanPreview plan={action.plan} onClose={() => setAction(null)} />
+        <WatchPlanPreview key={user?.id+':'+action.plan.id} plan={action.plan}
+          onChanged={()=>{refreshPlans();setHistoryRevision(n=>n+1);}}
+          onRepeat={repeat=>setAction({type:'plan-film',mode:'later',repeat})}
+          onClose={() => setAction(null)} />
       )}
       {user && firstSave?.owner === memberOwner && (
         <FirstSaveScreen film={firstSave.film} saved={actions.saved}
