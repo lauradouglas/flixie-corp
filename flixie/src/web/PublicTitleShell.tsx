@@ -11,6 +11,8 @@ import { Poster } from "./components";
 import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './TitlePresentation';
 import CommunityRating from './CommunityRating';
 import {ProviderOverviewLoading} from './ProviderOverviewLoading';
+import {publishedFilmCredits} from '../peopleCatalog';
+import {TitleCredits} from './TitleCredits';
 import PublicBrowseHeader from './PublicBrowseHeader';
 import DownloadPrompt from "./DownloadPrompt";
 import Footer from "../components/Footer";
@@ -78,6 +80,7 @@ export function PublicTitleShell({ title }: { title: CatalogTitle }) {
             <GuestTitleActions film={value}/><TitleAppLink/>
             {title.kind === 'movie' && <InitialFilmAvailability path={catalogPath(title)}/>}
             <section className="fx-title-about"><h2>About {title.kind === 'movie' ? 'the film' : 'the show'}</h2><p className="fx-synopsis">{title.overview}</p></section>
+            <TitleCredits published={title.linkedCredits ?? publishedFilmCredits(title)}/>
             <CommunityRating film={value} compactOnMobile pending/>
             </div>
           </div>

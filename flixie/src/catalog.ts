@@ -11,6 +11,7 @@ export interface CatalogTitle {
   overview: string;
   tagline: string;
   genres: string[];
+  linkedCredits?: import('./peopleCatalog').LinkedCredits;
 }
 export const catalogTitles = snapshot.titles as CatalogTitle[];
 export const catalogDate = snapshot.updatedAt;

@@ -208,6 +208,23 @@ for (const [path, html] of documents) {
 const catalogHtml=documents.get('/films');
 for(const [key,page] of Object.entries(pages).filter(([key])=>key.startsWith('title-')))
   assert.ok(catalogHtml.includes(`href="${page.path}"`),`${key}: missing crawlable catalogue link`);
+// Check actual public anchors, excluding the catalogue, script payloads and
+// self-links. Report new additions without blocking the weekly refresh.
+const destinations = new Set();
+for (const [path, html] of documents) {
+  if (path === '/films' || !listed.includes(site.origin + path)) continue;
+  for (const [, href] of html.matchAll(/<a\b[^>]*href="(\/(?:movies|shows|people)\/\d+)"/g)) {
+    if (path !== href) destinations.add(href);
+  }
+}
+const detailPaths = listed.map(url => new URL(url).pathname).filter(path => /^\/(movies|shows|people)\/\d+$/.test(path));
+const missing = detailPaths.filter(path => !destinations.has(path));
+console.log(`Internal links beyond the catalogue reach ${detailPaths.length - missing.length}/${detailPaths.length} detail pages.`);
+if (missing.length) console.warn('Review internal links for', missing.join(', '));
+for (const id of [525, 1892, 1813]) {
+  const path = '/people/' + id;
+  if (documents.has(path)) assert.ok(documents.get('/movies/157336').includes('href="' + path + '"'), 'Interstellar → ' + path);
+}
 for (const [path, html] of documents) {
   for (const [, href] of html.matchAll(/<a\b[^>]*href="([^"?]+)"/g)) {
     if (!href.startsWith('/') && !href.startsWith('#')) continue;

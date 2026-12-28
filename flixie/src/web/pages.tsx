@@ -18,6 +18,7 @@ import TitleFavourite from './TitleFavourite';
 import TitleTrailer from './TitleTrailer';
 import CommunityRating from './CommunityRating';
 import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './TitlePresentation';
+import { TitleCredits } from './TitleCredits';
 import './community-rating.css';
 import { DeferredTitleSection, useTitleSection } from './DeferredTitleSection';
 import ShowSeasons from './ShowEpisodesSection';
@@ -67,7 +68,7 @@ import {
   type Film,
   type TitleReview,
 } from "./models";
-import { personPath, profilePath, titlePath } from "./routing";
+import { profilePath, titlePath } from "./routing";
 import { activityTarget, reactionKey, type ReactionSummary } from './reactionState';
 import { ActivityReactions } from './ActivityReactions';
 import FriendManager from './FriendManager';
@@ -668,9 +669,7 @@ export function TitlePage({
         retry={result.retry}
       />
     );
-  const f = title,
-    directors = credits.data?.directors ?? [],
-    cast = (credits.data?.cast ?? []).slice(0, 3);
+  const f = title;
   function shareTitle() {
     const url = 'https://www.flixie.co.uk' + titlePath(id,kind);
     if (navigator.share) void navigator.share({title:f.title,url}).catch(()=>{});
@@ -749,21 +748,7 @@ export function TitlePage({
             {titleActions}<TitleAppLink href={appLink}/>
             {mobileFilm && <MobileFilmAvailability film={f} actions={actions} viewing={viewing}/>}
             {f.overview && <section className="fx-title-about"><h2>About {kind === 'movie' ? 'the film' : 'the show'}</h2><p className="fx-synopsis">{f.overview}</p></section>}
-            {(directors.length > 0 || cast.length > 0) && (
-              <div className="fx-director">
-                {directors.length > 0 && (
-                  <>
-                    Directed by {directors.map((person, index) => <span key={person.id}>{index > 0 && ", "}<Link to={personPath(person.id)} className="fx-person-name">{person.name}</Link></span>)}
-                    <br />
-                  </>
-                )}
-                {cast.length > 0 && (
-                  <>
-                    With {cast.map((person, index) => <span key={person.id}>{index > 0 && ", "}<Link to={personPath(person.id)} className="fx-person-name">{person.name}</Link></span>)}
-                  </>
-                )}
-              </div>
-            )}
+            <TitleCredits published={snapshot?.linkedCredits} live={credits.data}/>
             <CommunityRating film={f} compactOnMobile pending={!result.data&&result.loading}/>
             {user && personalRating.error && <div className="fx-title-feedback"><ErrorState message="Your rating could not be loaded." retry={personalRating.retry}/></div>}
           </div>

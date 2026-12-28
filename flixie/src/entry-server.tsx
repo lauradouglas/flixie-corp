@@ -4,7 +4,7 @@ import { loadView } from './views';
 import type { PageId } from './site';
 import { flixiePicks, pickCoverFilms, pickMediaKind, type FlixiePick } from './editorial/flixiePicks';
 import { catalogTitle, catalogTitles } from './catalog';
-import { catalogPerson } from './peopleCatalog';
+import { catalogPerson, publishedFilmCredits } from './peopleCatalog';
 import { relatedTitles } from './relatedTitles';
 
 export { pages, isIndexable, site } from './site';
@@ -29,7 +29,7 @@ export function picksForPage(page: PageId): readonly FlixiePick[] {
 
 export function snapshotForPage(page: PageId) {
   const title = catalogTitle(page);
-  if (title) return { title, related: relatedTitles(title, catalogTitles).map(
+  if (title) return { title: {...title, linkedCredits: publishedFilmCredits(title)}, related: relatedTitles(title, catalogTitles).map(
     ({id, kind, title, posterPath, releaseDate, genres}) => ({id, kind, title, posterPath, releaseDate, genres})
   ) };
   const person = catalogPerson(page);
