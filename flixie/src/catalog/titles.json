@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-27",
+  "updatedAt": "2026-12-28",
   "coverage": {
     "mode": "weekly-popular",
     "maximumMovies": 300,
@@ -122,7 +122,10 @@
       1234139
     ],
     "automaticallyAddedIds": [
-      1551025
+      1551025,
+      1620334,
+      1623160,
+      755898
     ]
   },
   "titles": [
@@ -4206,6 +4209,49 @@
         "Action",
         "Adventure",
         "Science Fiction"
+      ]
+    },
+    {
+      "id": 1620334,
+      "kind": "movie",
+      "title": "Revenge",
+      "posterPath": "/ugJoeuCPhOXZaRhsgqv7bsUSuCx.jpg",
+      "releaseDate": "2026-12-23",
+      "runtime": 96,
+      "overview": "A detective agency run by women helps others accusing their partners of betrayal.",
+      "tagline": "",
+      "genres": [
+        "Comedy",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 1623160,
+      "kind": "movie",
+      "title": "Proxies",
+      "posterPath": "/3WZXLIvgxsz2S9DcGEgsg4mYa5l.jpg",
+      "releaseDate": "2026-12-11",
+      "runtime": 126,
+      "overview": "A man walks into a police station with a confession, but soon reveals a larger scheme that sets off a twisted game connected to an impossible murder.",
+      "tagline": "",
+      "genres": [
+        "Crime",
+        "Mystery",
+        "Thriller"
+      ]
+    },
+    {
+      "id": 755898,
+      "kind": "movie",
+      "title": "War of the Worlds",
+      "posterPath": "/yvirUYrva23IudARHn3mMGVxWqM.jpg",
+      "releaseDate": "2025-07-29",
+      "runtime": 91,
+      "overview": "Will Radford is a top analyst for Homeland Security who tracks potential threats through a mass surveillance program, until one day an attack by an unknown entity leads him to question whether the government is hiding something from him... and from the rest of the world.",
+      "tagline": "Your data is deadly.",
+      "genres": [
+        "Science Fiction",
+        "Thriller"
       ]
     },
     {
