@@ -1,8 +1,66 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { createPublicMovieReader, parseCatalogSnapshot, refreshPopularCatalog, type CatalogSnapshot } from './lib/weekly-catalog';
 import { publicTitle } from './lib/title-catalog';
 import { keepSavedTV } from './lib/saved-tv';
+
+test('building the weekly catalogue refreshes TV without editing tracked discovery data', async t => {
+  const cwd = await mkdtemp(join(tmpdir(), 'flixie-discovery-'));
+  t.after(() => rm(cwd, {recursive: true, force: true}));
+  const source = join(cwd, 'src/catalog/discovery.json');
+  const output = join(cwd, '.generated/discovery.json');
+  await mkdir(join(cwd, 'src/catalog'), {recursive: true});
+  const saved = {
+    updatedAt: '2026-11-15', region: 'GB', movies: [{id: 348, title: 'Alien'}],
+    showsUpdatedAt: '2026-12-11', showsSource: 'weekly-trending', shows: [{id: 1, title: 'Saved TV'}],
+  };
+  const original = JSON.stringify(saved);
+  await writeFile(source, original);
+
+  let status = 200;
+  const requests: string[] = [];
+  const server = createServer((request, response) => {
+    requests.push(request.url ?? '');
+    response.writeHead(status, {'Content-Type': 'application/json'});
+    response.end(JSON.stringify([{id: 2, name: 'New TV', reviews: ['PRIVATE']}]));
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  t.after(() => { server.close(); });
+  const address = server.address();
+  assert(address && typeof address !== 'string');
+  const sync = (...args: string[]) => promisify(execFile)(process.execPath, [
+    '--import', import.meta.resolve('tsx'), fileURLToPath(new URL('./sync-home-discovery.ts', import.meta.url)),
+    '--shows-only', ...args,
+  ], {cwd, env: {...process.env, FLIXIE_CATALOG_API_URL: 'http://127.0.0.1:' + address.port}});
+
+  await sync('--for-build');
+  assert.equal(await readFile(source, 'utf8'), original);
+  const fresh = JSON.parse(await readFile(output, 'utf8'));
+  assert.deepEqual(fresh.movies, saved.movies);
+  assert.equal(fresh.shows[0].title, 'New TV');
+  assert(!JSON.stringify(fresh).includes('PRIVATE'));
+
+  // A missing endpoint must replace any old build output with the dated fallback.
+  status = 404;
+  await sync('--for-build');
+  assert.equal(await readFile(source, 'utf8'), original);
+  assert.deepEqual(JSON.parse(await readFile(output, 'utf8')), saved);
+
+  status = 200;
+  await sync();
+  assert.equal(JSON.parse(await readFile(source, 'utf8')).shows[0].title, 'New TV');
+  assert.deepEqual(requests, Array(3).fill('/trending/show/week'));
+});
 
 test('only a missing TV-only refresh may keep the dated, complete weekly snapshot', () => {
   const saved = {shows:[{id:1, title:'Series'}], showsUpdatedAt:'2026-12-11', showsSource:'weekly-trending'};

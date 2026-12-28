@@ -36,6 +36,7 @@ export default defineConfig(({command, isSsrBuild}) => {
         } : {}),
         '@': path.resolve(__dirname, '.'),
         ...(command === 'build' ? {
+          '../catalog/discovery.json': path.resolve(__dirname, '.generated/discovery.json'),
           './flixie-picks.json': path.resolve(__dirname, browser
             ? 'src/editorial/picksData.browser.ts'
             : '.generated/published-picks.json'),

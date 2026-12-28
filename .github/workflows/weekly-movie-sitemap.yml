@@ -59,6 +59,8 @@ jobs:
 
       - name: Build and enforce Azure Free budgets
         working-directory: flixie
+        env:
+          VITE_REGIONAL_SIGNUP: 'true'
         run: npm run build
 
       - name: Check SEO and HTTP routes
