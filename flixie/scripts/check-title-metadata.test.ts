@@ -8,8 +8,22 @@ import { createRoot } from 'react-dom/client';
 import { usePublicPageMetadata } from '../src/web/publicPageMetadata';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { UkViewingNote } from '../src/web/UkViewingNote';
+import { providerOffers } from '../src/web/watchProviders';
 
 const alien = { kind: 'movie' as const, id: 348, title: 'Alien', releaseDate: '1979-05-25' };
+
+test('UK and US descriptions use regional public offers without changing film titles or claiming exclusivity', () => {
+  const shop = {id:10, providerName:'Amazon Video'};
+  const offers = providerOffers({stream:[], rent:[shop], buy:[shop]}, alien);
+  const us = titleMetadata(alien, {country:'US', offers, inCinemas:false});
+  assert.equal(us.title, titleMetadata(alien).title);
+  assert.equal(us.description, 'Where to watch Alien (1979) in the US. Rent or buy on Amazon Video.');
+  const gb = titleMetadata(alien, {country:'GB', inCinemas:true, offers:[]});
+  assert.equal(gb.title, us.title);
+  assert.equal(gb.description, 'Where to watch Alien (1979) in the UK. In cinemas.');
+  assert.doesNotMatch(titleMetadata(alien, {country:'GB', inCinemas:false}).description, /Amazon|unavailable|only/i);
+  assert.deepEqual(titleMetadata(alien, {country:'CA', offers, inCinemas:false}), titleMetadata(alien));
+});
 
 test('movie and show metadata keeps year, search intent and complete descriptions', () => {
   const metadata = titleMetadata(alien);

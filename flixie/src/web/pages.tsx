@@ -6,6 +6,7 @@ import { TitlePickTeaser } from '../editorial/GuideNavigation';
 import { InitialTitle } from "./PublicTitleShell";
 import { CastSection, FriendsSection, PhotosSection } from "./TitleSections";
 import { ProviderOverview } from "./ProviderOverview";
+import { useTitleViewing } from './useTitleViewing';
 import MobileFilmActions, {MobileFilmAvailability} from './MobileFilmActions';
 import { DiaryRow, DiaryViews, PagedDiary } from "./Diary";
 import { ShowMore } from './ShowMore';
@@ -656,7 +657,8 @@ export function TitlePage({
   const publicTitle = title?.kind === kind && title.id === id
     ? text(title.raw.title, text(title.raw.name)) : undefined;
   useCataloguePageView(titlePath(id, kind), publicTitle, waiting || result.loading);
-  const metadata = title ? titleMetadata(title) : undefined;
+  const viewing = useTitleViewing(title);
+  const metadata = title ? titleMetadata(title, viewing.ready ? viewing : undefined) : undefined;
   usePublicPageMetadata(titlePath(id, kind), metadata?.title, metadata?.description);
   if ((waiting || result.loading) && !title) return <Loading layout="title" label={kind === "show" ? "Loading the show…" : "Loading the film…"} />;
   if (!title)
@@ -714,7 +716,7 @@ export function TitlePage({
               </button>
               </div>
             </div>);
-  const viewingOptions = <ProviderOverview film={f} onOptions={() => actions.open({ type: "options", film: f })} onSignIn={() => actions.open({ type: "login" })} />;
+  const viewingOptions = <ProviderOverview film={f} viewing={viewing} onOptions={choice => actions.open({ type: "options", film: f, viewing: choice })} onSignIn={() => actions.open({ type: "login" })} />;
   const titleFriends = (<FriendsSection
         key={`friends:${user?.id ?? "guest"}:${kind}:${id}`}
         film={f}
@@ -745,7 +747,7 @@ export function TitlePage({
           </div>
           <div className="fx-detail-lower">
             {titleActions}<TitleAppLink href={appLink}/>
-            {mobileFilm && <MobileFilmAvailability film={f} actions={actions}/>}
+            {mobileFilm && <MobileFilmAvailability film={f} actions={actions} viewing={viewing}/>}
             {f.overview && <section className="fx-title-about"><h2>About {kind === 'movie' ? 'the film' : 'the show'}</h2><p className="fx-synopsis">{f.overview}</p></section>}
             {(directors.length > 0 || cast.length > 0) && (
               <div className="fx-director">

@@ -15,7 +15,13 @@ export default function CinemaStatus({
   const result = useLoad(`cinema:${id}:${region}`, (signal) =>
     api.cinemaStatus(id, region, signal),
   );
-  const current = currentCinemaStatus(result.data, region);
+  return <CinemaListing current={currentCinemaStatus(result.data, region)} countryName={countryName}/>;
+}
+
+export function CinemaListing({current, countryName}: {
+  current: ReturnType<typeof currentCinemaStatus>;
+  countryName: string;
+}) {
   if (!current) return null;
   return (
     <div className="fx-cinema-status">

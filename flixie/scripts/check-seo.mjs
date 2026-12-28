@@ -100,6 +100,13 @@ for (const [key, page] of Object.entries(pages)) {
     if (key.startsWith('title-')) {
       const type = key.startsWith('title-movie-') ? 'Movie' : 'TVSeries';
       assert.ok(graph['@graph'].some(entity => entity['@type'] === type && entity.name === page.label), key);
+      if (type === 'Movie') {
+        const webpage = graph['@graph'].find(entity => entity['@type'] === 'WebPage');
+        assert.deepEqual(webpage.hasPart, {'@type':'WebPageElement', name:'Where to watch', about:webpage.mainEntity});
+        assert.match(html, /<h2>Where to watch<\/h2>/);
+        assert.match(html, /<h3>Where to watch<\/h3>/);
+        assert.equal((html.match(/class="fx-loading fx-loading-providers"[^>]*data-nosnippet/g) ?? []).length, 2);
+      }
     }
     const organization = graph['@graph'].find(entity => entity['@type'] === 'Organization');
     assert.ok(organization, `${key}: brand organization is present`);

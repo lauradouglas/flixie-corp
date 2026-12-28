@@ -3,9 +3,8 @@ import {Check, ChevronDown, ChevronRight, Globe2, MonitorX, Ticket} from 'lucide
 import {websiteAnalytics} from '../websiteAnalytics';
 import {useSession} from './auth';
 import type {ViewingCountry} from './browseCountry';
-import {currentCinemaStatus} from './cinemaEvidence';
+import type {TitleViewing} from './useTitleViewing';
 import {Sheet} from './components';
-import {useLoad} from './hooks';
 import {Loading} from './Loading';
 import {imageUrl, type Film} from './models';
 import {discoveryCountries} from './publicDiscovery';
@@ -60,17 +59,14 @@ function OfferRow({label, offers, onOptions}: {label:string; offers:ProviderOffe
 }
 
 type Props = ViewingCountry & {
+  cinema: TitleViewing['cinema']; inCinemas: boolean;
   film:Film; countryName:string; ready:boolean; onOptions:()=>void;
   offers:ProviderOffer[]; matched:boolean; savedServices?:number;
   loading:boolean; error:string; retry:()=>void; serviceError:string; retryServices:()=>void;
 };
 
 export default function MobileFilmViewing({film, country, countryName, ready, chooseCountry, onOptions,
-  offers, matched, savedServices, loading, error, retry, serviceError, retryServices}:Props) {
-  const {api} = useSession();
-  const cinema = useLoad(`cinema:${film.id}:${country}:${ready}`, signal =>
-    ready ? api.cinemaStatus(film.id,country,signal) : Promise.resolve(null));
-  const inCinemas = currentCinemaStatus(cinema.data,country);
+  offers, matched, savedServices, loading, error, retry, serviceError, retryServices, cinema, inCinemas}:Props) {
   const waiting = loading || (!offers.length && cinema.loading);
   // Keep the overview compact. All options lists every service and price type.
   const rows = ['Stream', 'Rent or buy', 'Rent', 'Buy'].map(label =>
@@ -81,7 +77,7 @@ export default function MobileFilmViewing({film, country, countryName, ready, ch
       <h2>Where to watch</h2>
       {ready && <FilmCountry country={country} countryName={countryName} chooseCountry={chooseCountry}/>}
     </div>
-    <UkViewingNote film={film} country={country}/>
+    {ready && <UkViewingNote film={film} country={country}/>}
     {offers.length > 0 && (serviceError ? <p role="alert">Your services couldn’t be checked.{' '}
       <button type="button" className="fx-text-button" onClick={retryServices}>Retry your services</button></p> :
       matched ? <p>On your services</p> : savedServices ? <p>No matches for your saved services.</p> : null)}

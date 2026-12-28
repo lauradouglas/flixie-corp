@@ -6,6 +6,7 @@ import {useSession} from './auth';
 import {mediaKey, type Film} from './models';
 import type {PageActions} from './pages';
 import {ProviderOverview} from './ProviderOverview';
+import type {TitleViewing} from './useTitleViewing';
 import TitleFavourite from './TitleFavourite';
 
 type Props = {
@@ -53,10 +54,10 @@ export default function MobileFilmActions({film, actions, rating, saved, checkin
   </div>;
 }
 
-export function MobileFilmAvailability({film, actions}: Pick<Props, 'film' | 'actions'>) {
+export function MobileFilmAvailability({film, actions, viewing}: Pick<Props, 'film' | 'actions'> & {viewing: TitleViewing}) {
   const {user} = useSession();
   return <div className="fx-film-availability">
-    <ProviderOverview compact film={film}
+    <ProviderOverview compact film={film} viewing={viewing}
       onOptions={viewing => {
         websiteAnalytics().capture('website_where_to_watch_opened', {is_authenticated:Boolean(user)});
         actions.open({type:'options', film, viewing});

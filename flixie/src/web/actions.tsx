@@ -51,9 +51,15 @@ export function WatchOptions({
     (signal) => countryReady ? api.options(film, country, signal).then(value => providerOffers(value, film)) : Promise.resolve(null),
   );
   const offers = result.data ?? [];
+  function closeOptions() {
+    // Compare countries inside the dialog without refetching the page for
+    // every choice. Carry the final selection back to the film on close.
+    if (viewing && country !== viewing.country) viewing.chooseCountry(country);
+    onClose();
+  }
   return (
     <Sheet title="Watch options" description={film.title} headerArtwork={<Poster film={film} className="fx-options-poster"/>}
-      presentation="modal" className="fx-options-modal" onClose={onClose}>
+      presentation="modal" className="fx-options-modal" onClose={closeOptions}>
       <div className="fx-options-body">
       <div className="fx-options-country">
       <label htmlFor="fx-country"><Globe2 size={18} aria-hidden="true"/>Country</label>
@@ -64,7 +70,6 @@ export function WatchOptions({
           if (viewing && country !== e.target.value)
             websiteAnalytics().capture('website_viewing_country_changed', {is_authenticated:Boolean(user)});
           setCountry(e.target.value);
-          viewing?.chooseCountry(e.target.value);
         }}
       >
         {discoveryCountries.map(([id, name]) => (

@@ -217,6 +217,19 @@ test('cinema-only movies keep their listing in All options and follow the select
   await changeCountry('CA');
   assert.match(dialog.textContent!, /Viewing options could not be loaded/);
   assert.doesNotMatch(dialog.textContent!, /Netflix|No streaming/);
+  await changeCountry('US');
+  const title = t.doc.title;
+  await act(async () => dialog.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click());
+  assert.match(overview.textContent!, /United States.*Netflix/s);
+  assert.doesNotMatch(overview.textContent!, /United Kingdom|In cinemas/);
+  assert.equal(t.doc.title, title);
+  assert.equal(t.doc.querySelector('h1')?.textContent, 'Alien');
+  for (const selector of ['meta[name=description]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
+    const description = t.doc.querySelector(selector)!.getAttribute('content')!;
+    assert.match(description, /Where to watch Alien in the US\. Stream on Netflix/);
+    assert.doesNotMatch(description, /UK|In cinemas/);
+  }
+  assert.equal(t.dom.window.localStorage.getItem('flixie-cinema-country'), 'US');
  } finally { await t.close(); }
 });
 

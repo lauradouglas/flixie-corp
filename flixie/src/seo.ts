@@ -113,8 +113,12 @@ export function renderHead(page: PageId) {
         : {}),
     };
     graph.push(entity);
-    graph.find((entity) => entity["@type"] === "WebPage")!.mainEntity = {
-      "@id": url + "#title",
+    const pageEntity = graph.find(item => item["@type"] === "WebPage")!;
+    const mainEntity = {"@id": entity["@id"]};
+    pageEntity.mainEntity = mainEntity;
+    // Describe the existing section without claiming worldwide availability.
+    if (title.kind === "movie") pageEntity.hasPart = {
+      "@type": "WebPageElement", name: "Where to watch", about: mainEntity,
     };
   }
   if (person) {

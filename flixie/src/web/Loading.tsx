@@ -40,7 +40,8 @@ export function Loading({ label = 'Loading your films…', layout = 'collection'
   } else if (layout !== 'status') {
     content = <div className={`fx-skeleton-rows fx-skeleton-${layout}`}>{Array.from({length:total}, (_,i) => <div className="fx-skeleton-row" key={i}>{layout === 'diary' && <Block shape="date"/>}<Block shape={layout === 'activity' || layout === 'rows' ? 'avatar' : 'poster'}/><Copy/></div>)}</div>;
   }
-  return <div className={`fx-loading fx-loading-${layout}`} role="status" aria-live="polite">
+  return <div className={`fx-loading fx-loading-${layout}`} role="status" aria-live="polite"
+    data-nosnippet={layout === 'providers' ? '' : undefined}>
     <Label className="fx-loading-label"><span className="fx-loading-dot" aria-hidden="true"/>{label}</Label>
     {content && <div className="fx-loading-shapes" aria-hidden="true">{content}</div>}
   </div>;

@@ -9,6 +9,7 @@ const entry=`
 import {createRoot} from 'react-dom/client';
 import {DiaryViews} from './src/web/Diary';
 import {ProviderOverview} from './src/web/ProviderOverview';
+import {useTitleViewing} from './src/web/useTitleViewing';
 import {SessionContext} from './src/web/auth';
 import {film} from './src/web/models';
 import titles from './src/catalog/titles.json';
@@ -27,7 +28,8 @@ const more=new URLSearchParams(location.search).has('more');
 const watchUrl='https://www.themoviedb.org/movie/348-alien/watch?locale=GB';
 const offers={stream:[{id:337,providerName:'Disney Plus',logoPath:'/5eZ872CghnHFLB1j8grszbrx0dx.png',watchUrl}],rent:[{id:2,providerName:'Apple TV Store',logoPath:'/qdEGArH3lKfFnAtYXMkSYk5wxuG.png',watchUrl},{id:10,providerName:'Amazon Video',logoPath:'/jn6TLbtaTZntTRX9UYucHJvpQx1.png',watchUrl}],buy:[]};
 const session={user:{id:'fictional-diary-preview',externalId:'fictional-preview',country:'GB'},identity:{uid:'fictional-preview'},loading:false,api:{options:async()=>offers,savedProviders:async()=>more?[]:[{id:337,name:'Disney Plus'}],cinemaStatus:async()=>null,detectedCountry:async()=>'GB'}};
-createRoot(document.getElementById('root')).render(<SessionContext.Provider value={session}><div className="flixie-web"><main className="fx-main" style={{maxWidth:1200,margin:'0 auto',padding:'24px 16px'}}>{location.pathname==='/providers'?<section className="fx-cinematic-watch" style={{maxWidth:440}}><ProviderOverview film={movies[0]} onOptions={()=>{window.fixtureOptionsCount=(window.fixtureOptionsCount??0)+1;}} onSignIn={()=>{}}/></section>:<><h1>Film diary</h1><p>Local fictional diary · account writes disabled</p><DiaryViews entries={entries}/></>}</main></div></SessionContext.Provider>);
+function PreviewProviders(){return <ProviderOverview film={movies[0]} viewing={useTitleViewing(movies[0])} onOptions={()=>{window.fixtureOptionsCount=(window.fixtureOptionsCount??0)+1;}} onSignIn={()=>{}}/>;}
+createRoot(document.getElementById('root')).render(<SessionContext.Provider value={session}><div className="flixie-web"><main className="fx-main" style={{maxWidth:1200,margin:'0 auto',padding:'24px 16px'}}>{location.pathname==='/providers'?<section className="fx-cinematic-watch" style={{maxWidth:440}}><PreviewProviders/></section>:<><h1>Film diary</h1><p>Local fictional diary · account writes disabled</p><DiaryViews entries={entries}/></>}</main></div></SessionContext.Provider>);
 `;
 await build({stdin:{contents:entry,resolveDir:process.cwd(),loader:'tsx'},bundle:true,external:['/web/*'],format:'esm',platform:'browser',jsx:'automatic',outfile:resolve(directory,'fixture.js'),define:{'import.meta.env':'{"PROD":true}'}});
 const mime={'.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'};
