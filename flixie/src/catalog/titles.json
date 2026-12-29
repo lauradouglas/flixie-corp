@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28",
+  "updatedAt": "2026-12-29",
   "coverage": {
     "mode": "weekly-popular",
     "maximumMovies": 300,
@@ -5913,6 +5913,35 @@
       "tagline": "",
       "genres": [
         "Drama"
+      ]
+    },
+    {
+      "id": 135340,
+      "kind": "show",
+      "title": "Happiness",
+      "posterPath": "/tU1naKQs9Q0r5Uw9dy0PPUre0hq.jpg",
+      "releaseDate": "2021-11-05",
+      "runtime": null,
+      "overview": "When a deadly virus spreads through the city, the residents of a South Korean apartment block find themselves sealed inside. Old divisions between neighbours deepen as they try to keep one another safe.",
+      "tagline": "Trust disappears. Unbearable thirst. There's no going back.",
+      "genres": [
+        "Drama",
+        "Mystery",
+        "Sci-Fi & Fantasy"
+      ]
+    },
+    {
+      "id": 117488,
+      "kind": "show",
+      "title": "Yellowjackets",
+      "posterPath": "/xRnGrn7Z7SC0KIBodocoU1QgDZF.jpg",
+      "releaseDate": "2021-11-14",
+      "runtime": null,
+      "overview": "This equal parts survival epic, psychological horror story and coming-of-age drama tells the saga of a team of wildly talented high school girls soccer players who become the (un)lucky survivors of a plane crash deep in the remote northern wilderness. The series chronicles their descent from a complicated but thriving team to savage clans, while also tracking the lives they’ve attempted to piece back together nearly 25 years later.",
+      "tagline": "We hear the wilderness and it hears us.",
+      "genres": [
+        "Drama",
+        "Mystery"
       ]
     }
   ]
