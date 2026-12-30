@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { act, createElement } from 'react';
 import { FlixieApi } from '../src/web/api';
+import { catalogueSearchPage, featuredPerson, searchCredits } from '../src/web/catalogueSearch';
 import { talentCredits } from '../src/web/personDetails';
 import { sharedTitles } from '../src/web/sharedTitles';
 import { parseRoute } from '../src/web/routing';
@@ -66,8 +67,11 @@ async function setup() {
     if (control.failCredits) return reply({ error: 'Credits could not be loaded.' }, 500);
     return reply(path.pathname === '/people/11288/credits' ? first : path.pathname === '/people/525/credits' ? control.second : control.alternate);
   });
+  // Ordinary Search has separate public discovery panels on desktop.
+  api.detectedCountry = async () => 'GB';
+  api.discovery = async () => [];
   const { createRoot } = await import('react-dom/client'); const root = createRoot(document.getElementById('root')!);
-  const render = (visible = true, advanced = true) => act(async () => root.render(visible ? createElement(runtime.SessionContext.Provider, { value: { api, user: null } }, createElement(runtime.SearchPage, { query: '', advanced, actions: { saved: () => false, busyIds: new Set() } })) : null));
+  const render = (visible = true, advanced = true, query = '') => act(async () => root.render(visible ? createElement(runtime.SessionContext.Provider, { value: { api, user: null } }, createElement(runtime.SearchPage, { query, advanced, actions: { saved: () => false, busyIds: new Set() } })) : null));
   const buttons = () => [...document.querySelectorAll('button')];
   const button = (text: string) => buttons().find(button => button.textContent?.includes(text))!;
   const click = (element: HTMLElement) => act(async () => element.click());
@@ -188,4 +192,44 @@ test('scrolling bounds history writes and a title click preserves the latest scr
     assert.equal(history.state.fxAdvancedSearch.scroll, 525);
     assert.equal(history.state.fxAdvancedSearch.pair[0].name, 'Robert Pattinson');
   } finally { await ui.close(); }
+});
+
+test('All puts real directing work under the matched profile and keeps direct results on credits failure', async () => {
+  const ui = await setup();
+  try {
+    await ui.render(true, false, 'Nolan');
+    const section = document.querySelector('.fx-search-credits')!;
+    assert.equal(section.previousElementSibling?.querySelector('a')?.getAttribute('href'), '/people/525');
+    assert.equal(section.querySelector('h2')?.textContent, 'Directed by Nolan');
+    assert.deepEqual([...section.querySelectorAll('a')].map(a=>a.getAttribute('href')), ['/movies/11','/movies/12']);
+    await ui.click(ui.button('People'));
+    assert.equal(document.querySelectorAll('.fx-search-credits').length, 0);
+    ui.control.failCredits = true;
+    await ui.render(true, false, 'Robert Pattinson');
+    await ui.click(ui.button('All'));
+    assert.equal(document.querySelectorAll('.fx-search-credits').length, 0);
+    assert.equal(document.querySelector('.fx-search-person a')?.getAttribute('href'), '/people/11288');
+    assert.equal(document.querySelectorAll('[role=alert]').length,0);
+  } finally { await ui.close(); }
+});
+
+test('featured work matches one clear identity, respects media type, removes direct hits and ranks at most four', () => {
+  const {items} = catalogueSearchPage({results:[
+    {media_type:'movie',id:11,title:'Direct match'},
+    {...people[0],known_for:[{media_type:'tv',id:11,overview:'A public summary'}]}
+  ]}, 'all', 1);
+  assert.equal(featuredPerson('Pattinson',items), undefined);
+  const match = featuredPerson(' ROBERT PATTINSON ', items)!;
+  const result = searchCredits(match,talentCredits(credits([
+    row(11,'Direct match','movie',{popularity:500}),
+    row(12,'Fifth choice','movie',{popularity:1}),
+    row(11,'A show','tv',{popularity:90,voteAverage:8.2}),
+    row(13,'Third','movie',{popularity:20}),
+    row(14,'Fourth','movie',{popularity:10}),
+    row(15,'Second','movie',{popularity:25}),
+  ])),items);
+  assert.equal(result.heading, 'Known for');
+  assert.deepEqual(result.titles.map(item=>item.title),['A show','Second','Third','Fourth']);
+  assert.equal(result.titles[0].overview,'A public summary');
+  assert.equal(result.titles[0].score,8.2);
 });

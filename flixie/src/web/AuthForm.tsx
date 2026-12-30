@@ -315,6 +315,7 @@ export default function AuthForm({
             </label>
           </>
         )}
+        {isJoining && <p className="fx-small fx-muted">Already use Letterboxd or IMDb? You can import your ratings and watchlist after sign-up.</p>}
         {error && <ErrorState message={error} />}
         <button type="submit" className="fx-button fx-primary" disabled={busy}>
           {busy ? "Please wait…" : submitLabel}

@@ -18,11 +18,11 @@ import {
 export type Action =
   | { type: "login"; save?: Film; log?: Film }
   | { type: "choose-watch" }
-  | { type: "log"; film: Film }
+  | { type: "log"; film: Film; onSaved?:()=>void }
   | { type: 'rate-show'; film: Film; onSaved?: () => void }
   | { type: "options"; film: Film; viewing?: ViewingCountry }
-  | { type: "picker"; friendId?: string; mood?:'laugh'|'hooked' }
-  | { type: "plan-film"; film: Film }
+  | { type: "picker"; planStart?:boolean; together?:boolean; friendId?: string; mood?:'laugh'|'hooked' }
+  | { type: "plan-film"; film?: Film; mode?: "one"|"poll"|"later"; repeat?:string[] }
   | { type: "plan"; plan: Plan }
   | { type: "terms"; version: string };
 export { WatchLog } from "./WatchLog";

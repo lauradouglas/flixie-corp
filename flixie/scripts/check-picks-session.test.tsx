@@ -24,6 +24,9 @@ export const signInWithEmailAndPassword=async()=>{};
 export const createUserWithEmailAndPassword=async()=>{};
 export const signInWithPopup=async()=>{};
 export class OAuthProvider{}
+export const EmailAuthProvider = { credential: () => { throw Error('Unexpected account action'); } };
+export async function reauthenticateWithCredential(){throw Error('Unexpected account action');}
+export const reauthenticateWithPopup = reauthenticateWithCredential, updatePassword = reauthenticateWithCredential;
 export class GoogleAuthProvider{}
 `;
 let sequence = 0;

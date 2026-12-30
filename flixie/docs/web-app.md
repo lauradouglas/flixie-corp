@@ -10,6 +10,42 @@ Start the existing backend/database/Firebase emulators following the backend’s
 
 From this website run `npm ci` then `npm run dev`. Open http://127.0.0.1:5174/app and use the fictional `dev_web_alex` / `FlixieLocal1!` account. Jamie shares publicly; Robin is a private friend. Fixture changes stay local. Development refuses a non-loopback API and uses the emulator, independently of production environment variables.
 
+## Home, Search and Watchlist on desktop and phone
+
+The 30 December 2026 desktop design uses the same signed-in data as phone
+web. The next Watch Plan opens from the greeting. Trending stays immediately
+below it. If the chart is unavailable, one saved-film feature or a plan can
+take its place. Guest Home uses public popular films and weekly TV, including
+the prerendered page. The guest save flow still requires sign-in.
+
+Phone Trending and guest Popular now share the app layout. Keep the full
+portrait poster and line up the rating row with its lower edge. The synopsis
+starts 8px below. Only members see friends’ activity. The website uses its
+weekly chart and the guest’s regional film selection. Check the phone card
+with `/app?desktopDemo&artwork&spotlight&noPlan` and `scripts/check-member-home.js`.
+
+Members open Settings from their own profile or the desktop account menu.
+Settings links to the optional Letterboxd and IMDb import. The paged film
+diary keeps its search and calendar. Weekly & TV opens the combined diary
+with episode entries, date navigation and viewing edits. Test these screens
+with fictional accounts in `scripts/preview-responsive-fixture.mjs` using
+`?tools&artwork`. Add `&joined` to check the post-signup prompt.
+
+In All, the first page can feature a full-name match or a leading surname
+match. The public credits request is optional. It supplies up to four popular
+titles outside the direct results. Director matches require the Director job.
+Recent searches are opened results kept in memory for the current session.
+The Watchlist tabs share the existing filters, watch history and mutual
+Close Friends data. The group picker is beside Add title.
+
+For fictional data, start `node scripts/preview-responsive-fixture.mjs` and
+visit `http://127.0.0.1:4203/app?desktopDemo&artwork`. The desktop fixture
+includes a Watch soon shelf with enough titles to scroll, films, shows, a
+plan and reactions. After dismissing the optional analytics prompt, run
+`scripts/check-desktop-browse.js` with Playwright CLI against that local
+fixture. Search for Nolan to check profile placement, film links and saves.
+The corresponding phone fixture uses `?phoneDemo&artwork`.
+
 ## Connected scope
 
 - Email/username password sign-in; Google/Apple Firebase popup wiring (disabled locally; production readiness below); registration, reset email, current terms acceptance and sign-out.

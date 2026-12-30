@@ -1,3 +1,4 @@
+import {readMembership} from './closeMembership';
 import type { Reminder, ReminderMode } from '../editorial/releaseSchedule';
 import { reactionSummary, reactionKey, opinionTypes, type ReactionTarget } from './reactionState';
 import { collectionPages, watchlistFields, type CollectionSpec } from './collectionPages';
@@ -7,12 +8,12 @@ import { catalogueSearchPage, type SearchScope } from './catalogueSearch';
 import type { WatchedFilters } from './watchedLibrary';
 import { diaryParams, parseDiaryCalendar, parseDiaryPage, type DiaryFilters, type DiaryPageData } from './diaryPage';
 import { validPersonId } from './personDetails';
-import { friendRequests, inboxPage, peopleSearch } from './social';
-import {discoveryFilms, discoveryCountry, discoveryYear, validDiscoveryCountry} from './publicDiscovery';
+import { connectionState, friendRequests, inboxPage, peopleSearch } from './social';
+import {liveDiscoveryFilms, discoveryCountry, discoveryYear, validDiscoveryCountry} from './publicDiscovery';
 import { castMembers, friendOpinions, movieActivityOpinions, titlePhotos } from "./titleDetails";
 import { maxSavedProviders, savedProviders } from "./watchProviders";
 import { directorPeople, talent, talentCredits } from "./personDetails";
-import { userProfile, profilePosts, profileFriends } from './userProfiles';
+import { userProfile, profilePosts, profileFriends, visibleLists, canShowList, type UserProfile } from './userProfiles';
 import { rankedFavourites, sameFavouriteMembership, type RankedFavourite } from './favouriteRanking';
 import { showSeasons, type SeasonProgressChange, type ShowSeason } from './showSeasons';
 import { maxCatchUpEpisodes } from './episodeCatchUp';
@@ -99,6 +100,7 @@ export interface PickReaderDetails {
   watches: Record<string, PickWatchMemory>;
 }
 export interface MovieWatchInput {
+  watchEntryId?: string;
   movieId: number;
   watchedAt: string | null;
   companionIds?: string[];
@@ -144,23 +146,37 @@ export class FlixieApi {
     });
     const rows = list(raw).slice(0, 100).map(object).filter(row =>
       text(row.mediaType ?? row.media_type, 'movie').toLowerCase() === 'movie');
-    return discoveryFilms(rows, 'movie', rows.length).filter(item => item.posterPath).slice(0, trendingMovieLimit).map(item => {
+    return liveDiscoveryFilms(rows, 'movie', rows.length).filter(item => item.posterPath).slice(0, trendingMovieLimit).map(item => {
       // The cached weekly feed can supply a weekday-first date.
       const releaseDate = /^\d{4}-/.test(item.releaseDate) ? item.releaseDate : discoveryYear(item.releaseDate);
-      return film({...item.raw, releaseDate, overview: text(rows.find(row => row.id === item.id)?.overview)});
+      return {...item, releaseDate, raw: {...item.raw, releaseDate, overview: item.overview}};
     });
   }
-  async discovery(kind:MediaKind,signal?:AbortSignal,region='GB') {
-    if(!validDiscoveryCountry(region))throw new Error('Choose a supported country.');
-    return discoveryFilms(await this.request(kind==='movie'?`/movies/popular?region=${encodeURIComponent(discoveryCountry(region))}`:'/trending/show/week',{public:true,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):undefined}),kind);
+  async discovery(kind: MediaKind, signal?: AbortSignal, region = 'GB') {
+    if (!validDiscoveryCountry(region)) throw new Error('Choose a supported country.');
+    return liveDiscoveryFilms(
+      await this.request(
+        kind === 'movie'
+          ? `/movies/popular?region=${encodeURIComponent(discoveryCountry(region))}`
+          : '/trending/show/week',
+        { public: true, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : undefined },
+      ),
+      kind,
+    );
   }
   async detectedCountry(signal?:AbortSignal):Promise<string|null> {
     const raw=object(await this.request('/guest/country',{public:true,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(4000)]):AbortSignal.timeout(4000)}));
     return validDiscoveryCountry(raw.country);
   }
-  async cinemaDiscovery(region:string,signal?:AbortSignal) {
-    if(discoveryCountry(region)!==region)throw new Error('Choose a supported cinema country.');
-    return discoveryFilms(await this.request(`/movies/now_playing?region=${encodeURIComponent(region)}`,{public:true,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):undefined}),'movie');
+  async cinemaDiscovery(region: string, signal?: AbortSignal) {
+    if (discoveryCountry(region) !== region) throw new Error('Choose a supported cinema country.');
+    return liveDiscoveryFilms(
+      await this.request(`/movies/now_playing?region=${encodeURIComponent(region)}`, {
+        public: true,
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : undefined,
+      }),
+      'movie',
+    );
   }
   async request(
     path: string,
@@ -422,9 +438,289 @@ export class FlixieApi {
     this.assertIdentity(ownerUid);
     return this.request('/users/me/avatar-border',{method:'PATCH',body:{border}});
   }
-  async editProfile(ownerUid:string,owner:string,field:'username'|'bio',value:string) {
+  async editProfile(ownerUid: string, owner: string, field: 'username' | 'bio' | 'countryId', value: string | number) {
     this.assertIdentity(ownerUid);
-    return this.request(`/users/update/field/${encodeURIComponent(owner)}`,{method:'PUT',body:{[field]:value}});
+    return this.request(`/users/update/field/${encodeURIComponent(owner)}`, {
+      method: 'PUT',
+      body: { [field]: value },
+    });
+  }
+  async profileLists(owner: string, relationship: UserProfile['relationship'], signal?: AbortSignal) {
+    const rows = await this.request(`/users/${encodeURIComponent(owner)}/lists`, { signal });
+    return visibleLists(rows, owner, relationship);
+  }
+  async profileListItems(
+    owner: string,
+    relationship: UserProfile['relationship'],
+    id: string,
+    signal?: AbortSignal,
+  ) {
+    const data = object(
+      await this.request(`/users/${encodeURIComponent(owner)}/lists/${encodeURIComponent(id)}/items`, { signal }),
+    );
+    const details = object(data.list);
+    if (details.id !== id || !canShowList(details.visibility, relationship)) {
+      throw new ApiError('This list is no longer available.');
+    }
+    return list(data.items)
+      .map(object)
+      .filter((row) => !row.removed && (row.movie || row.show))
+      .map((row) => ({
+        ...(row.movie ? film(row.movie) : film(row.show, 'show')),
+        addedAt:text(row.createdAt),
+        addedBy:relationship==='self'&&object(row.addedBy).id?person(row.addedBy):undefined,
+      }));
+  }
+  async profileOverlap(id: string, signal: AbortSignal) {
+    const pair = object(await this.request(`/profiles/${encodeURIComponent(id)}/overlap`, { signal }));
+    return {
+      favourites: list(pair.favourites).map((v) => film(v)),
+      watchlist: list(pair.watchlist).map((v) => film(v)),
+      ratings: list(pair.ratings)
+        .map(object)
+        .map((r) => ({ film: film(r.movie), mine: number(r.mine), theirs: number(r.theirs) })),
+    };
+  }
+  async following(uid: string, id: string, following?: boolean, signal?: AbortSignal) {
+    this.assertIdentity(uid);
+    const result = object(
+      await this.request(
+        `/community/profiles/${encodeURIComponent(id)}/follow`,
+        following === undefined ? { signal } : { method: 'PUT', body: { following } },
+      ),
+    );
+    if (typeof result.following !== 'boolean' || (following !== undefined && result.following !== following))
+      throw new ApiError('Couldn’t confirm follow status.');
+    return result.following;
+  }
+  async closeMembership(uid: string, id: string, signal: AbortSignal) {
+    this.assertIdentity(uid);
+    const [membership, recipients] = await Promise.all([
+      this.closeDirectory(uid, signal),
+      this.request('/users/me/close-friends/recipients', { signal })
+    ]);
+    const mutual = membership.friends.some(f => f.id === id);
+    return { mine: mutual || membership.legacy.some(f=>f.id===id), mutual,
+      pending: membership.requests.find(r=>r.user.id===id),
+      canSend: list(object(recipients).friends).some(f => object(f).id === id) };
+  }
+  async closeDirectory(uid:string, signal:AbortSignal) {
+    this.assertIdentity(uid);
+    return readMembership(await this.request('/users/me/close-friends?requests=true',{signal}));
+  }
+  async inviteClose(uid:string, friendId:string) {
+    this.assertIdentity(uid);
+    const result=object(await this.request('/users/me/close-friends/requests',{method:'POST', body:{friendId}}));
+    if(!result.id || result.status!=='pending') throw new ApiError('The invitation could not be confirmed.');
+  }
+  async respondClose(uid:string, requestId:string, decision:'accept'|'decline'|'cancel'){
+    this.assertIdentity(uid);
+    const result = object(await this.request('/users/me/close-friends/requests/'+encodeURIComponent(requestId),{method:'PUT',body:{decision}}));
+    const expected = {accept:'accepted',decline:'declined',cancel:'cancelled'}[decision];
+    if(result.id!==requestId || result.status!==expected)throw new ApiError('Could not confirm this request. Refresh Close Friends.');
+  }
+  async setClose(uid: string, id: string, active: boolean) {
+    this.assertIdentity(uid);
+    const result = object(
+      await this.request('/users/me/close-friends/' + encodeURIComponent(id), { method: 'PUT', body: { active } }),
+    );
+    if (result.senderId !== id || result.active !== active)
+      throw new ApiError('The Close Friends change could not be confirmed.');
+  }
+  async pairCollection(uid: string, id: string, signal: AbortSignal) {
+    this.assertIdentity(uid);
+    const result = object(
+      await this.request('/users/me/close-friends/saved-for-us/' + encodeURIComponent(id), { signal }),
+    );
+    if (result.friendId !== id || !Array.isArray(result.items)) throw new ApiError('Collection unavailable.');
+    const title = (row: JsonObject) => film(row.title, object(row.title).type === 'show' ? 'show' : 'movie');
+    const rows = result.items.map(object);
+    return {
+      sharing: result.sharing === true,
+      matches: result.matches === true,
+      agreed: rows.filter((i) => i.agreed === true || i.category === 'agreed').map(title),
+      both: result.matches === true ? rows.filter((i) => i.category === 'both').map(title) : [],
+      together: list(result.together).map(object).map(title),
+      pending: list(result.pending)
+        .map(object)
+        .map((row) => ({
+          id: text(row.id),
+          mine: row.mine === true,
+          film: title(row),
+          note: text(row.note),
+          watchedOn: text(row.watchedOn),
+        })),
+    };
+  }
+  async changePair(
+    uid: string,
+    id: string,
+    change:
+      | { enabled: boolean }
+      | { film: Film; draft: string }
+      | { request: string; decision: 'accept' | 'decline' | 'cancel' },
+  ) {
+    this.assertIdentity(uid);
+    const root = '/users/me/close-friends/saved-for-us/' + encodeURIComponent(id);
+    if ('enabled' in change) {
+      const result = object(
+        await this.request(root + '/sharing', { method: 'PUT', body: { enabled: change.enabled } }),
+      );
+      if (result.enabled !== change.enabled) throw new ApiError('Could not confirm your sharing setting.');
+    } else if ('film' in change) {
+      const result = object(
+        await this.request(root + '/requests', {
+          method: 'POST',
+          body: { id: change.draft, type: change.film.kind, titleId: change.film.id },
+        }),
+      );
+      if (result.id !== change.draft) throw new ApiError('Could not confirm your invitation.');
+    } else {
+      const result = object(
+        await this.request(root + '/requests/' + encodeURIComponent(change.request), {
+          method: 'PUT',
+          body: { decision: change.decision },
+        }),
+      );
+      if (result.id !== change.request) throw new ApiError('Could not confirm this change.');
+    }
+  }
+  async recommend(uid: string, id: string, title: Film, note: string) {
+    this.assertIdentity(uid);
+    await this.request('/users/me/close-friends/recommendations', {
+      method: 'POST',
+      body: {
+        recipientId: id,
+        type: title.kind,
+        titleId: title.id,
+        ...(note.trim() ? { note: note.trim() } : {}),
+      },
+    });
+  }
+  async privateItems(uid: string, id: string, kind: 'recommendations' | 'episode-messages', signal: AbortSignal) {
+    this.assertIdentity(uid);
+    const items: JsonObject[] = [];
+    let cursor = '';
+    do {
+      const result = object(
+        await this.request(
+          '/users/me/close-friends/' + kind + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
+          { signal },
+        ),
+      );
+      items.push(
+        ...list(result.items)
+          .map(object)
+          .filter((i) =>
+            kind === 'recommendations'
+              ? object(i.sender).id === id && i.status === 'pending'
+              : object(i.friend).id === id,
+          ),
+      );
+      const next = text(result.nextCursor);
+      if (!next || cursor === next) break;
+      cursor = next;
+    } while (!signal.aborted);
+    return items;
+  }
+  async decideRecommendation(uid: string, id: string, decision: 'accept' | 'decline') {
+    this.assertIdentity(uid);
+    await this.request('/users/me/close-friends/recommendations/' + encodeURIComponent(id), {
+      method: 'PUT',
+      body: { decision },
+    });
+  }
+  async openEpisode(uid: string, id: string) {
+    this.assertIdentity(uid);
+    const result = object(
+      await this.request('/users/me/close-friends/episode-messages/' + encodeURIComponent(id) + '/open', {
+        method: 'POST',
+        body: {},
+      }),
+    );
+    if (result.id !== id) throw new ApiError('This conversation is unavailable.');
+    return list(result.items)
+      .map(object)
+      .map((row) => ({ text: text(row.text), mine: row.mine === true }))
+      .reverse();
+  }
+  async directChat(uid: string, owner: string, id: string, signal: AbortSignal) {
+    this.assertIdentity(uid);
+    const result = object(
+      await this.request('/conversations/direct', {
+        method: 'POST',
+        signal,
+        body: { userId: owner, otherUserId: id },
+      }),
+    );
+    const members = list(result.memberIds);
+    if (
+      !text(result.id) ||
+      result.type !== 'dm' ||
+      members.length !== 2 ||
+      !members.includes(id) ||
+      !members.includes(owner)
+    )
+      throw new ApiError('Chat unavailable.');
+    return text(result.id);
+  }
+  async messages(uid: string, owner: string, conversation: string, signal: AbortSignal) {
+    this.assertIdentity(uid);
+    const page = object(
+      await this.request(
+        `/conversations/${encodeURIComponent(conversation)}/messages?userId=${encodeURIComponent(owner)}&limit=40`,
+        { signal },
+      ),
+    );
+    return list(page.messages)
+      .map(object)
+      .map((item) => ({
+        id: text(item.id),
+        mine: item.senderId === owner,
+        text: item.type === 'text' ? text(item.text) : 'Shared an item in Flixie',
+      }));
+  }
+  async message(uid: string, owner: string, conversation: string, message: string) {
+    this.assertIdentity(uid);
+    await this.request(`/conversations/${encodeURIComponent(conversation)}/messages`, {
+      method: 'POST',
+      body: { senderId: owner, text: message.trim() },
+    });
+  }
+  async diaryEpisodes(uid: string, owner: string, signal?: AbortSignal): Promise<import('./models').DiaryEntry[]> {
+    this.assertIdentity(uid);
+    const row = object(await this.request('/users/me/diary-episodes', { signal }));
+    if (row.owner !== owner || !Array.isArray(row.items)) throw new ApiError('Episodes could not be loaded.');
+    return row.items.map((value) => {
+      const item = object(value);
+      return {
+        id: 'episode:' + text(item.id),
+        movie: film(item.show, 'show'),
+        episode: `S${item.seasonNumber} E${item.episodeNumber}`,
+        watchedAt: text(item.watchedAt) || null,
+        rating: number(item.rating),
+        notes: '',
+        watchedAtCinema: false,
+        review: null,
+      };
+    });
+  }
+  async editMemory(
+    uid: string,
+    owner: string,
+    id: string,
+    patch: { recommended?:boolean|null; watchedAtCinema?:boolean; watchedAt?: string; rating?: number | null; notes?: string | null },
+  ) {
+    this.assertIdentity(uid);
+    const saved = object(
+      await this.request(`/users/${encodeURIComponent(owner)}/movie/watches/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: patch,
+      }),
+    );
+    if (saved.id !== id || saved.userId !== owner)
+      throw new ApiError('Could not confirm this change. Refresh your diary.');
+    return diaryEntry(saved);
   }
   async importViewedItem(uid: string, kind: MediaKind | "person", id: number, signal: AbortSignal) {
     this.assertIdentity(uid);
@@ -801,10 +1097,18 @@ export class FlixieApi {
     const raw = object(await this.collection('/users/me/watch-soon', {}, {fields: ['items'], pageSize: 500}));
     return list(raw.items).map((row) => film(object(row).movie));
   }
+  diary(owner: string, latest?: false, signal?: AbortSignal): Promise<DiaryEntry[]>;
   diary(owner: string, latest: true, signal: AbortSignal): Promise<DiaryEntry[]>;
   diary(owner: string, latest: false, signal: AbortSignal, filters: DiaryFilters, cursor?: string): Promise<DiaryPageData | DiaryEntry[]>;
-  async diary(owner: string, latest: boolean, signal: AbortSignal, filters?: DiaryFilters, cursor?: string) {
-    if (!latest && !filters) throw new SessionChanged();
+  async diary(owner: string, latest = false, signal = new AbortController().signal, filters?: DiaryFilters, cursor?: string) {
+    if (!latest && !filters) {
+      const raw = await this.request('/users/'+encodeURIComponent(owner)+'/movie/watches',{signal});
+      return list(raw).filter(v => object(v).removed !== true && object(v).movie).map(entry => {
+        const ownerId = object(entry).userId;
+        if (ownerId && ownerId !== owner) throw new ApiError('Your diary could not be confirmed.');
+        return diaryEntry(entry);
+      });
+    }
     if (filters) this.assertIdentity(filters.uid);
     const params = filters ? diaryParams(filters, cursor) : 'preview=latest';
     const raw = await this.request(`/users/${encodeURIComponent(owner)}/movie/watches?${params}`,
@@ -850,11 +1154,9 @@ export class FlixieApi {
     this.assertIdentity(uid);
     return filmHistory(data, owner, movieId);
   }
-  async continued(owner: string, signal?: AbortSignal) {
+  async continued(owner: string, signal?: AbortSignal, limit: 1 | 4 = 1) {
     return list(
-      await this.request(
-        `/users/${encodeURIComponent(owner)}/shows/continue-watching?limit=1`, {signal},
-      ),
+      await this.request(`/users/${encodeURIComponent(owner)}/shows/continue-watching?limit=${limit}`, { signal }),
     ).map(continued);
   }
   async communitySharing(signal?: AbortSignal) {

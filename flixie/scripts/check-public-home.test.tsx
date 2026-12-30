@@ -1,4 +1,4 @@
-import {stableDiscoverySelection} from '../src/web/publicDiscovery';
+import {liveDiscoveryFilms,stableDiscoverySelection} from '../src/web/publicDiscovery';
 import {account,film} from '../src/web/models';
 import {websiteAnalytics} from '../src/websiteAnalytics';
 import {test} from 'node:test';
@@ -17,7 +17,7 @@ import type {PageActions} from '../src/web/pages';
 
 const row=(id:number,title=`Film ${id}`)=>({id,title,poster:'/poster.jpg',releaseDate:'13 Nov 2026'});
 
-test('fresh weekly TV replaces the saved first row in source order and Explore TV reveals the rest',async()=>{
+test('fresh weekly TV replaces the saved first row in source order and See all reveals the rest',async()=>{
   let finish!:(response:Response)=>void;
   const fresh=Array.from({length:6},(_,index)=>row(90001+index,`Current series ${index+1}`));
   await countryPage(async url=>{
@@ -27,14 +27,14 @@ test('fresh weekly TV replaces the saved first row in source order and Explore T
     await render({});
     const section=()=>dom.window.document.querySelector('#public-shows')!;
     assert.equal(section().querySelector('h2')?.textContent,'Popular TV this week');
-    assert.equal(section().querySelectorAll('.fx-discovery-film').length,Math.min(4,discoverySnapshot.shows.length));
+    assert.equal(section().querySelectorAll('.fxp-row').length,Math.min(2,discoverySnapshot.shows.length));
     const films=dom.window.document.querySelector('#public-films')!.innerHTML;
     await act(async()=>finish(Response.json(fresh)));
-    assert.deepEqual([...section().querySelectorAll('.fx-discovery-film h3')].map(heading=>heading.textContent),fresh.slice(0,4).map(show=>show.title));
-    assert.equal(section().querySelector('.fx-discovery-film a')?.getAttribute('href'),'/shows/90001');
+    assert.deepEqual([...section().querySelectorAll('.fxp-row h3')].map(heading=>heading.textContent),fresh.slice(0,2).map(show=>show.title));
+    assert.equal(section().querySelector('.fxp-row a')?.getAttribute('href'),'/shows/90001');
     assert.equal(dom.window.document.querySelector('#public-films')!.innerHTML,films,'TV refresh must not reorder the film shelf');
-    await act(async()=>section().querySelector<HTMLButtonElement>('.fx-discovery-heading button')!.click());
-    assert.equal(section().querySelectorAll('.fx-discovery-film').length,6);
+    await act(async()=>section().querySelector<HTMLButtonElement>('.fxd-heading button')!.click());
+    assert.equal(section().querySelectorAll('.fxp-row').length,6);
   });
 });
 
@@ -47,9 +47,9 @@ test('weekly TV has a dated saved fallback on failure, retries, and accepts an a
     await render({});
     const section=dom.window.document.querySelector('#public-shows')!;
     assert(section.textContent?.includes('Showing saved selections from'));
-    assert.equal(section.querySelectorAll('.fx-discovery-film').length,Math.min(4,discoverySnapshot.shows.length));
+    assert.equal(section.querySelectorAll('.fxp-row').length,Math.min(2,discoverySnapshot.shows.length));
     await act(async()=>section.querySelector<HTMLButtonElement>('.fx-discovery-refresh button')!.click());
-    assert.equal(section.querySelectorAll('.fx-discovery-film').length,0);
+    assert.equal(section.querySelectorAll('.fxp-row').length,0);
     assert(section.textContent?.includes('No shows are available right now.'));
     assert.equal(section.querySelector('.fx-discovery-refresh'),null);
   });
@@ -136,8 +136,8 @@ test('public film, TV and selected-country cinema feeds never read identity, sen
 test('server homepage has crawlable films/shows and working account/company/legal links, without a stale cinema claim',()=>{
   const {document}=new JSDOM(renderToStaticMarkup(<PublicHomeShell/>)).window;
   assert.equal(document.querySelectorAll('h1').length,1);
-  assert.equal(document.querySelector('h1')?.textContent,'Save the films you mean to watch.');
-  assert.equal(document.querySelectorAll('.fx-discovery-film').length,10);
+  assert.equal(document.querySelector('h1')?.textContent,'Find your next watch');
+  assert.equal(document.querySelectorAll('#public-films .fx-discovery-film, #public-shows .fxp-row').length,10);
   assert(document.querySelector('.fx-discovery-film a[href^="/movies/"]'));
   assert(document.querySelector('#public-shows a[href^="/shows/"]'));
   assert.equal(document.querySelectorAll('.fx-discovery-cinema-card').length,0);
@@ -178,7 +178,7 @@ test('changing cinema country clears old results, ignores a late earlier country
     await act(async()=>{pending.get('US')!(new Response(JSON.stringify([row(2,'Late US film')]),{status:200}));});
     assert(!dom.window.document.querySelector('#public-cinema')?.textContent?.includes('Late US film'));
     await act(async()=>{pending.get('IE')!(new Response(JSON.stringify([row(3,'Irish film')]),{status:200}));});
-    assert.equal(dom.window.document.querySelector('.fx-discovery-cinema-card')?.getAttribute('href'),'/movies/3');
+    assert.equal(dom.window.document.querySelector('#public-cinema .fxd-posters a')?.getAttribute('href'),'/movies/3');
     assert.equal(dom.window.localStorage.getItem('flixie-cinema-country'),'IE');
     const visibleId=Number(dom.window.document.querySelector('.fx-discovery-film a')!.getAttribute('href')!.split('/').pop());
     await act(async()=>{dom.window.document.querySelector<HTMLButtonElement>('.fx-discovery-save')!.click();});
@@ -346,4 +346,43 @@ test('mobile guest search previews matching films and shows, links to the full q
     await render({user:account({id:'fixture',externalId:'fixture',country:'GB'},'fixture')});
     assert.equal(doc.querySelector('.fx-home-mobile'),null);
   });
+});
+
+test('guest phone spotlight follows the selected film without looking up friends', async () => {
+  const reads:string[]=[];
+  const films=[row(348,'Alien'),row(557,'Spider-Man')];
+  await countryPage(async url=>{
+    const path=new URL(url).pathname;
+    reads.push(path);
+    if(path==='/movies/popular')return Response.json(films);
+    const selected=films.find(item=>path==='/movies/id/'+item.id);
+    return selected ? Response.json({...selected,posterPath:selected.poster,backdropPath:'/still.jpg',
+      tmdbVoteAverage:8.2,runtime:117,genres:['Science Fiction'],overview:'About '+selected.title}) : Response.json([]);
+  }, async ({dom,render})=>{
+    dom.window.matchMedia=query=>({matches:query.includes('max-width'),addEventListener(){},removeEventListener(){}}) as unknown as MediaQueryList;
+    await render({});
+    const section=dom.window.document.querySelector('.fxp-guest .fxp-feature')!;
+    assert.equal(section.querySelector('h2')?.textContent,'Popular now');
+    assert.equal(section.querySelector('.fxp-spotlight-link > p')?.textContent,'About Alien');
+    assert.match(section.querySelector('.fxp-backdrop img')!.getAttribute('src')!,/still.jpg$/);
+    assert.deepEqual([...section.querySelectorAll('.fxp-spotlight-meta > span')].map(el=>el.textContent),
+      ['8.2','2026','1h 57m','Sci-Fi']);
+    assert(!reads.includes('/movies/id/557'));
+    await act(async()=>section.querySelector<HTMLButtonElement>('button[aria-label="Feature Spider-Man"]')!.click());
+    assert.equal(section.querySelector('.fxp-spotlight-link')?.getAttribute('href'),'/movies/557');
+    assert.equal(section.querySelector('.fxp-spotlight-link > p')?.textContent,'About Spider-Man');
+    assert.equal(section.querySelector('.fxp-chart-friends'),null);
+    assert(!reads.some(path=>path.includes('friend')));
+  },'IE');
+});
+
+test('mobile cinema cards use valid public ratings and leave private fields out',()=>{
+  const [rated,missing]=liveDiscoveryFilms([
+    {id:348,title:'Alien',vote_average:8.2,overview:'A signal in space.',reviews:['PRIVATE']},
+    {id:557,title:'Spider-Man',vote_average:0,viewer:'PRIVATE'},
+  ],'movie');
+  assert.equal(rated.score,8.2);
+  assert.equal(rated.overview,'A signal in space.');
+  assert.equal(missing.score,null);
+  assert(!JSON.stringify([rated,missing]).includes('PRIVATE'));
 });

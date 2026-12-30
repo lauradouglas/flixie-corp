@@ -6,6 +6,13 @@ export const watchlistSorts = [
   ['ratingDesc', 'Highest rated'], ['yearDesc', 'Newest first'], ['yearAsc', 'Oldest first'],
 ] as const;
 export interface WatchlistFilters {
+  opportunity?:''|'cinema'|'services';
+  service?:string;
+  providers?:number[];
+  includeRentals?:boolean;
+  people?:'watched'|'recommended'|'';
+  sender?:string;
+  availableDate?:string;
   query: string;
   media: 'all' | MediaKind;
   sort: typeof watchlistSorts[number][0];
@@ -20,7 +27,7 @@ export const defaultWatchlistFilters: WatchlistFilters = {
   query: '', media: 'all', sort: 'recent', genre: '', year: '', minimumRating: '', maximumRuntime: '', release: '', watched: '',
 };
 export function watchlistFilterCount(filters: WatchlistFilters) {
-  return [filters.genre, filters.year, filters.minimumRating, filters.maximumRuntime, filters.release, filters.watched].filter(Boolean).length;
+  return [filters.opportunity,filters.service,filters.people,filters.sender,filters.availableDate,filters.genre, filters.year, filters.minimumRating, filters.maximumRuntime, filters.release, filters.watched].filter(Boolean).length;
 }
 export function mergeWatchlistDetails(library: Film[], details: Film[]) {
   const byTitle = new Map(details.map(item => [`${item.kind}:${item.id}`, item]));

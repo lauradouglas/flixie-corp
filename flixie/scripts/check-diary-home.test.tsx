@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { DiaryRow, DiaryViews, ReviewReader } from "../src/web/Diary";
+import { DiaryViews } from "../src/web/WeeklyDiary";
+import { DiaryRow, ReviewReader } from "../src/web/Diary";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -146,6 +147,39 @@ test('calendar stacks up to three posters for multiple watches and selecting the
       assert.equal(day.getAttribute('aria-pressed'),'true');
       assert.equal(dom.window.document.querySelectorAll('.fx-calendar-selection .fx-diary-entry').length,count);
     }
+    const previousMonth=dom.window.document.querySelector<HTMLButtonElement>('[aria-label="Previous month"]')!;
+    await act(async()=>previousMonth.click());
+    assert.equal(dom.window.document.querySelectorAll('.fx-calendar-selection .fx-diary-entry').length,0);
+    const nextMonth=dom.window.document.querySelector<HTMLButtonElement>('[aria-label="Next month"]')!;
+    await act(async()=>nextMonth.click());
+    assert.equal(dom.window.document.querySelectorAll('.fx-calendar-selection .fx-diary-entry').length,10);
+    const button=(name:string)=>[...dom.window.document.querySelectorAll('button')].find(b=>b.textContent===name||b.getAttribute('aria-label')===name)!;
+    const first=dom.window.document.querySelector<HTMLButtonElement>('.fx-calendar-day.fx-has-watches')!;
+    await act(async()=>first.click());
+    await act(async()=>button('Week').click());
+    assert.equal(dom.window.document.querySelectorAll('.fx-calendar-day').length,7);
+    const range=button('Jump to date').textContent;
+    const day=dom.window.document.querySelector<HTMLButtonElement>('.fx-calendar-day.fx-has-watches')!;
+    await act(async()=>day.click());
+    assert.equal(dom.window.document.querySelectorAll('.fx-diary-entry').length,1);
+    await act(async()=>button('Next week').click());
+    assert.notEqual(button('Jump to date').textContent,range);
+    await act(async()=>button('Previous week').click());
+    assert.equal(button('Jump to date').textContent,range);
+    const grid=dom.window.document.querySelector('.fx-month-grid')!;
+    const swipe=async(x:number,y:number)=>act(async()=>{
+      const touch={clientX:175,clientY:140};
+      grid.dispatchEvent(new dom.window.TouchEvent('touchstart',{bubbles:true,touches:[touch as Touch]}));
+      grid.dispatchEvent(new dom.window.TouchEvent('touchend',{bubbles:true,touches:[],changedTouches:[{clientX:x,clientY:y} as Touch]}));
+    });
+    await swipe(125,260);
+    assert.equal(button('Jump to date').textContent,range,'vertical scroll keeps the week');
+    await swipe(35,135);
+    assert.notEqual(button('Jump to date').textContent,range);
+    await swipe(285,148);
+    assert.equal(button('Jump to date').textContent,range);
+    await act(async()=>button('Month').click());
+    assert.equal(dom.window.document.querySelectorAll('.fx-diary-entry').length,10);
   } finally {
     await act(async()=>root.unmount());dom.window.close();
     for(const [key,descriptor] of previous)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);

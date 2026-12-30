@@ -111,6 +111,7 @@ async function setup(path = '/app/watchlist') {
     if (control.legacy && path.endsWith('/movies/watched')) return reply(data.movies);
     return reply(historyResponse(data, target, control.size));
   });
+  api.watchSoon = async () => [];
   api.terms = async () => ({accepted: true}); api.inbox = async () => ({items: [], nextCursor: null, unreadCount: 0});
   api.watchlist = async () => watchlist(fixture.library); api.watchlistDetails = async () => {control.detailedReads++; return watchlist(fixture.library);};
   api.userProfile = async id => userProfile({...fixture.profile, ...(id === 'me' ? {} : {id, relationship: 'friend'})});

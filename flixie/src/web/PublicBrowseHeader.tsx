@@ -1,5 +1,5 @@
 import {useContext, useEffect, useRef, useState, type FormEventHandler} from 'react';
-import {LogOut, Menu, Search} from 'lucide-react';
+import {House, LogOut, Menu, Search} from 'lucide-react';
 import { Avatar, Link, Wordmark } from './components';
 import { SessionContext } from './auth';
 import { signupEntry, signupJourney } from './signupJourney';
@@ -17,6 +17,7 @@ export default function PublicBrowseHeader({returnTo='/films',query,onQueryChang
   const session=useContext(SessionContext),user=session?.user;
   const next=encodeURIComponent(returnTo);
   const path=returnTo.split(/[?#]/,1)[0];
+  const browse=!authPage&&['/','/app','/app/search','/app/explore'].includes(path);
   const picksPage=path==='/picks'||path.startsWith('/picks/');
   const cataloguePage=path==='/films'||path==='/app/search'||/^\/(movies|shows|people)\//.test(path);
   const navigation=[
@@ -47,6 +48,10 @@ export default function PublicBrowseHeader({returnTo='/films',query,onQueryChang
     </details>
     <Wordmark to="/" reloadDocument={fullPageNavigation}/>
     <a className="fx-public-compact-brand-link" href="/" aria-label="Flixie Home"><img src="/web/flixie-f.png" alt="" width={32} height={32}/></a>
+    {browse&&<nav className="fxd-public-links" aria-label="Browse Flixie">
+      <Link to="/" aria-current={path==='/'||path==='/app'?'page':undefined}><House size={18}/>Home</Link>
+      <Link to="/app/search" aria-current={path==='/app/search'?'page':undefined}><Search size={18}/>Search</Link>
+    </nav>}
     <div className="fx-public-search-row" data-mobile-open={searchOpen}>
       <nav className="fx-public-nav" aria-label="Main navigation">
         {navigation.map(item=><a key={item.href} href={item.href} className={item.href==='/'?'fx-public-home':undefined} aria-current={item.active?'page':undefined}>{item.label}</a>)}
@@ -63,7 +68,7 @@ export default function PublicBrowseHeader({returnTo='/films',query,onQueryChang
         <Link to="/app/profile" reloadDocument={fullPageNavigation} className="fx-header-profile" aria-label="Your profile"><Avatar person={user}/></Link>
       </> : session?.loading ? <span className="fx-text-button" role="status">Checking account…</span> : session?.identity ? <Link to="/app" reloadDocument={fullPageNavigation} className="fx-text-button">Your account</Link> : <>
         <Link to={`/app/sign-in?next=${next}`} reloadDocument={fullPageNavigation} className="fx-text-button fx-guest-sign-in" aria-current={authPage==='sign-in'?'page':undefined}>Sign in</Link>
-        <Link to={`/app/join?next=${next}`} reloadDocument={fullPageNavigation} className="fx-button fx-primary fx-guest-join" aria-current={authPage==='join'?'page':undefined}>Start my watchlist</Link>
+        <Link to={`/app/join?next=${next}`} reloadDocument={fullPageNavigation} className="fx-button fx-primary fx-guest-join" aria-current={authPage==='join'?'page':undefined}><span className="fxp-signup-full">Start my watchlist</span>{browse&&<span className="fxp-signup-short">Join free</span>}</Link>
       </>}
       <a href="/download" className="fx-button fx-primary fx-public-use-app">Use app</a>
     </div>

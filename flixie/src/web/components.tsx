@@ -1,3 +1,4 @@
+import {useFilmScores} from './filmScores';
 import WordmarkArtwork from '../components/WordmarkArtwork';
 import { followMobileTaskViewport } from './mobileTaskViewport';
 import {
@@ -170,12 +171,13 @@ export function FilmCard({
   children,
 }: {
   film: Film;
-  saved: boolean;
   children?: ReactNode;
+  saved: boolean;
   onOpen?: (link: HTMLAnchorElement) => void;
   onSave: (film: Film, enabled: boolean) => void;
   busy?: boolean;
 }) {
+  const scores=useFilmScores();
   return (
     <article className="fx-film">
       <div className="fx-artwork">
@@ -203,7 +205,7 @@ export function FilmCard({
       </Link>
       <p className="fx-film-meta">
         {film.releaseDate.slice(0, 4)}
-        {film.score !== null && film.scoreSource && (
+        {scores.visible(film) && film.score !== null && film.scoreSource && (
           <span>
             {" "}
             · {film.score.toFixed(1)} <small>community</small>

@@ -19,7 +19,7 @@ function activityLabel(key: keyof typeof icons, n: number) {
   }
 }
 
-function FriendRows({ friends, close }: { friends: FriendOpinion[]; close?: () => void }) {
+export function FriendRows({ friends, close, hideScores }: { hideScores?:boolean; friends: FriendOpinion[]; close?: () => void }) {
   return (
     <ul className="fx-movie-people">
       {friends.map(f => (
@@ -36,7 +36,7 @@ function FriendRows({ friends, close }: { friends: FriendOpinion[]; close?: () =
                 {f.onWatchlist && <span><Bookmark size={14} />On watchlist</span>}
               </span>
             </span>
-            {f.rating !== null ? <span className="fx-friend-rating">{f.rating}<small>/10</small></span>
+            {hideScores ? null : f.rating !== null ? <span className="fx-friend-rating">{f.rating}<small>/10</small></span>
               : <span className="fx-movie-unrated">Unrated</span>}
           </Link>
         </li>
@@ -45,7 +45,8 @@ function FriendRows({ friends, close }: { friends: FriendOpinion[]; close?: () =
   );
 }
 
-function FriendDirectory({ title, filters, initial, close }: {
+function FriendDirectory({ title, filters, initial, close, hideScores }: {
+  hideScores?:boolean;
   title: string; filters: FriendGroup[]; initial: string; close: () => void;
 }) {
   const [filter, setFilter] = useState(initial);
@@ -67,7 +68,7 @@ function FriendDirectory({ title, filters, initial, close }: {
           {filters.map(g => <option key={g.label} value={g.label}>{g.label} ({g.friends.length})</option>)}
         </select>
       </div>
-      {matches.length ? <FriendRows friends={matches.slice(0, limit)} close={close} />
+      {matches.length ? <FriendRows hideScores={hideScores} friends={matches.slice(0, limit)} close={close} />
         : <p role="status">No matches. Try another name or change the filter.</p>}
       {matches.length > limit && <button className="fx-text-button" onClick={() => setLimit(n => n + 30)}>
         Show more friends <ArrowRight size={16} />
@@ -103,7 +104,7 @@ function RatingGroups({ groups, open }: { groups: FriendGroup[]; open: (label: s
   );
 }
 
-export function MovieFriends({ title, opinions }: { title: string; opinions: FriendOpinions }) {
+export function MovieFriends({ title, opinions,hideScores=false }: { hideScores?:boolean; title: string; opinions: FriendOpinions }) {
   const [ratings, setRatings] = useState(false);
   const [directory, setDirectory] = useState<string | null>(null);
   const { friends, average, ratedCount } = opinions;
@@ -122,7 +123,7 @@ export function MovieFriends({ title, opinions }: { title: string; opinions: Fri
       </div>
       <div className={!ratings && !compact && groups.activity.length ? 'fx-movie-summary is-split' : 'fx-movie-summary'}>
         <div className="fx-movie-average">
-          {average !== null ? <>
+          {hideScores?<strong>Rate this film to reveal scores</strong>:average !== null ? <>
             <span className="fx-friend-average-score">{average.toFixed(1)}<small>/10</small></span>
             <div><strong>Friends’ average</strong>From {ratedCount} {ratedCount === 1 ? 'rating' : 'ratings'}</div>
             <button className="fx-movie-link" aria-expanded={ratings} aria-controls="fx-movie-breakdown"
@@ -153,10 +154,10 @@ export function MovieFriends({ title, opinions }: { title: string; opinions: Fri
       </div>
       <div id="fx-movie-breakdown">
         {ratings ? <RatingGroups groups={groups.ratings} open={setDirectory} />
-          : compact && <FriendRows friends={friends} />}
+          : compact && <FriendRows hideScores={hideScores} friends={friends} />}
       </div>
       {!compact && all}
-      {directory && <FriendDirectory title={heading} filters={groups.filters} initial={directory} close={() => setDirectory(null)} />}
+      {directory && <FriendDirectory hideScores={hideScores} title={heading} filters={groups.filters} initial={directory} close={() => setDirectory(null)} />}
     </section>
   );
 }

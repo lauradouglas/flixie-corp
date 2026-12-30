@@ -66,15 +66,20 @@ test('filter metadata transport is authenticated, account-bound and rejects an u
 
 const output=resolve(`.impeccable/review/watchlist-tests-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review'),{recursive:true});
-const compiled=await build({stdin:{contents:`export {default as WatchlistPage} from './src/web/Watchlist';export {SessionContext} from './src/web/auth';export {ConnectedApp} from './src/web/WebApp';export {ApiError} from './src/web/api';export {signupJourney} from './src/web/signupJourney';export {websiteAnalytics} from './src/websiteAnalytics';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
+const compiled=await build({stdin:{contents:`export {readPair} from './src/web/PhonePairs';export {default as WatchlistPage} from './src/web/Watchlist';export {SessionContext} from './src/web/auth';export {ConnectedApp} from './src/web/WebApp';export {ApiError} from './src/web/api';export {signupJourney} from './src/web/signupJourney';export {websiteAnalytics} from './src/websiteAnalytics';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
 await writeFile(output,compiled.outputFiles[0].contents);const runtime=await import(pathToFileURL(output).href);after(()=>unlink(output));
-async function setup(){
+async function setup(phone=false){
   const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'http://127.0.0.1/app/watchlist'});
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,Event:dom.window.Event,IS_REACT_ACT_ENVIRONMENT:true});
   const {createRoot}=await import('react-dom/client');const root=createRoot(document.getElementById('root')!);
   let items=[...titles],revision=0;const opened:Action[]=[],removed:string[]=[];
   const user=account({id:'fixture-owner',externalId:'fixture-uid',username:'Preview',completedSetup:true},'fixture-uid');
-  const api={watchlistDetails:async()=>titles};
+  if(phone){
+    dom.window.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}} as unknown as MediaQueryList);
+    dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+    dom.window.HTMLDialogElement.prototype.close=function(){this.open=false};
+  }
+  const api={watchlistDetails:async()=>titles,watchSoon:async()=>titles.filter(t=>t.id===348)};
   const session={user,identity:null,api,loading:false,error:'',local:true};
   const render=async()=>act(async()=>root.render(createElement(runtime.SessionContext.Provider,{value:session},createElement(runtime.WatchlistPage,{library:{data:items,loading:false,error:'',retry(){}},revision,actions:{open:(action:Action)=>opened.push(action),save:async(item:Film,enabled:boolean)=>{assert.equal(enabled,false);removed.push(`${item.kind}:${item.id}`);items=items.filter(value=>value.kind!==item.kind||value.id!==item.id);revision++;await render();},busyIds:new Set(),saved:()=>true,refresh(){},toast(){}}}))));
   await render();
@@ -83,6 +88,31 @@ async function setup(){
     set:async(label:string,value:string)=>act(async()=>{const control=[...document.querySelectorAll('label')].find(node=>node.firstChild?.textContent===label)!.querySelector('input,select') as HTMLInputElement|HTMLSelectElement;const prototype=control instanceof dom.window.HTMLSelectElement?dom.window.HTMLSelectElement.prototype:dom.window.HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(prototype,'value')!.set!.call(control,value);control.dispatchEvent(new dom.window.Event(control.tagName==='SELECT'?'change':'input',{bubbles:true}));}),
     close:async()=>{await act(async()=>root.unmount());dom.window.close();}};
 }
+test('mobile pair data respects mutual sharing and rejects a response for another friend',()=>{
+  const title={id:348,type:'movie',title:'Alien'};
+  const pair={friendId:'alex',sharing:true,matches:false,items:[{category:'both',title},{category:'agreed',title:{...title,id:557,title:'Spider-Man'}}],pending:[],together:[]};
+  assert.deepEqual(runtime.readPair(pair,'alex').titles.map((row:{film:Film})=>row.film.id),[557]);
+  assert.equal(runtime.readPair({...pair,matches:true},'alex').titles.length,2);
+  assert.throws(()=>runtime.readPair(pair,'another'));
+});
+test('mobile library keeps films and shows separate, applies filters and picks a released match',async()=>{
+  const t=await setup(true);
+  try{
+    assert.match(t.doc.querySelector('.fxp-rail')!.textContent||'',/Where to watch/);
+    await t.click('.fxp-types button:nth-child(3)');
+    assert.equal(t.doc.querySelectorAll('#watchlist-results article').length,1);
+    assert.match(t.doc.querySelector('#watchlist-results')!.textContent!,/The Diplomat/);
+    await t.click('.fxp-types button:first-child');
+    await t.click('button[aria-label="Sort and filter"]');
+    await t.set('Genre','Horror');
+    await t.click('.fxp-filter button.fx-primary');
+    assert.equal(t.doc.querySelectorAll('#watchlist-results article').length,1);
+    await t.click('.fxp-types button.fx-primary');
+    assert.equal(t.doc.querySelector('.fxp-choice h2')?.textContent,'Alien');
+    assert.equal(t.doc.querySelector('.fxp-choice button'),null);
+    assert.deepEqual(t.removed,[]);
+  }finally{await t.close()}
+});
 test('hidden Watched history defers multiple updates until the viewer returns', async () => {
   const t = await setup();
   let reads = 0;
@@ -164,6 +194,7 @@ async function setupConnectedWatchlist(path = '/app/watchlist', failDetails = fa
       if (failDetails) { failDetails = false; throw Error('Details unavailable'); }
       return [...items];
     },
+    diaryEpisodes:async()=>[],request:async()=>[],cinemaDiscovery:async()=>[],
     trendingMovies: async () => [], watchSoon: async () => [titles[2]],
     diary: async () => [], continued: async () => [], plans: async () => [], friends: async () => [],
     save: async (_owner: string, item: Film, enabled: boolean) => {
@@ -635,17 +666,23 @@ test('Home retains a plan through a failed refresh, ignores late replies and acc
   });
   const home = async () => { await t.navigate('/app/watchlist'); await t.navigate('/app'); };
   const heading = () => t.doc.querySelector('.fx-night-feature h2')?.textContent;
+  const planButton = () => t.doc.querySelector('.fxd-intro .fxp-greeting button');
   try {
     await t.navigate('/app');
-    assert.equal(heading(), 'Alien');
+    assert.match(planButton()!.textContent!, /Alien/);
+    assert.equal(heading(), 'The Odyssey');
     await home();
-    assert.equal(heading(), 'Alien');
+    assert.match(planButton()!.textContent!, /Alien/);
+    assert.equal(heading(), 'The Odyssey');
     await home();
-    assert.equal(heading(), 'Alien');
+    assert.match(planButton()!.textContent!, /Alien/);
+    assert.equal(heading(), 'The Odyssey');
     await home();
+    assert.equal(planButton(), null);
     assert.equal(heading(), 'The Odyssey');
     await act(async () => late.resolve([ticket]));
     await home();
+    assert.equal(planButton(), null);
     assert.equal(heading(), 'The Odyssey');
     assert.equal(visits, 5);
   } finally { await t.close(); }
@@ -696,6 +733,58 @@ test('Home skips quick chart reads, refreshes in place after 15 minutes and isol
     assert.equal(charts, 4);
     assert.equal(t.doc.querySelector('.fx-diary-entry'), null);
     assert.ok(t.doc.querySelector('.fx-loading-diary'));
+  } finally { await t.close(); }
+});
+
+test('phone Home keeps the weekly carousel under the greeting when there is a Watch Plan', async () => {
+  const t = await setupConnectedWatchlist();
+  t.dom.window.matchMedia = query => ({
+    matches: query.includes('max-width'), addEventListener() {}, removeEventListener() {},
+  }) as unknown as MediaQueryList;
+  const ticket = plan({id: 'night', status: 'active', confirmed: true, selectedMovieId: 348,
+    films: [titles[0].raw], schedule: {at: '2099-12-23T00:00:00Z', dateOnly: true},
+    people: [{user: t.session.user, response: 'joined'}]});
+  const arrival = film({id: 329865, title: 'Arrival', genres: ['Science Fiction']});
+  const chart = [{...titles[0], posterPath:'/alien.jpg', overview:'A crew answers a distress signal.'}, titles[1], arrival];
+  const activity: number[] = [];
+  Object.assign(t.session.api, {
+    plans: async () => [ticket],
+    request: async (path:string) => path.includes('/recommendations?') ? [arrival.raw] : [],
+    trendingMovies: async () => chart,
+    titleFriends: async (id: number) => {
+      activity.push(id);
+      return {friends: id === 348 ? [{person:{id:'maya',username:'Maya',avatar:{},profileBadges:['FOUNDER']},
+        onWatchlist:true, favourite:true, rating:9}] : []};
+    },
+    title: async (id: number) => chart.find(item => item.id === id),
+    cinemaDiscovery: async () => [],
+  });
+  try {
+    await t.navigate('/app');
+    const greeting = t.doc.querySelector('.fxp-greeting')!;
+    assert.match(greeting.querySelector('button')!.textContent!, /Alien/);
+    const spotlight = greeting.parentElement!.nextElementSibling!;
+    assert.equal(spotlight.getAttribute('aria-label'), 'Trending this week');
+    assert.equal(spotlight.querySelector('h2')?.textContent, 'Alien');
+    assert.equal(spotlight.querySelector('.fxp-spotlight-info img')?.getAttribute('alt'), 'Alien poster');
+    assert.deepEqual([...spotlight.querySelectorAll('.fxp-spotlight-meta > span')].map(el=>el.textContent),
+      ['8.2', '1979', '1h 57m', 'Horror']);
+    assert.equal(spotlight.querySelector('.fxp-spotlight-link')?.getAttribute('href'), '/movies/348');
+    assert.equal(spotlight.querySelector('.fxp-spotlight-link > p')?.textContent, chart[0].overview);
+    assert.deepEqual(activity, [348]);
+    assert.match(spotlight.querySelector('.fxp-chart-friends')!.textContent!, /1 on watchlist.*1 favourited/);
+    assert.equal(spotlight.querySelector('.fxp-spotlight-actions .fx-primary')?.textContent, 'Saved');
+    await t.click('button[aria-label="Next trending film"]');
+    assert.equal(spotlight.querySelector('h2')?.textContent, 'The Odyssey');
+    assert.match(spotlight.querySelector('.fxp-chart-top')!.textContent!, /No. 2 this week/);
+    assert.equal(spotlight.querySelector('.fxp-spotlight-link > p'), null);
+    assert.equal(spotlight.querySelector('.fxp-score'), null);
+    assert.match(spotlight.querySelector('.fxp-chart-friends')!.textContent!, /No friends/);
+    await t.click('button[aria-label="Previous trending film"]');
+    assert.deepEqual(activity, [348, 912649], 'returning to a film reuses its activity');
+    assert.equal(spotlight.querySelector('h2')?.textContent, 'Alien');
+    assert.equal(t.doc.querySelector('.fxp-feature h2')?.textContent, 'For you');
+    assert.match(t.doc.querySelector('.fxp-feature')!.textContent!, /Arrival/);
   } finally { await t.close(); }
 });
 

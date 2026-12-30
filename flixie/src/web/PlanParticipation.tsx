@@ -1,3 +1,4 @@
+import { useFilmScores } from './filmScores';
 import { useEffect, useRef, useState } from 'react';
 import { useSession } from './auth';
 import { Avatar, Link } from './components';
@@ -75,7 +76,9 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
   const chosen = p.selectedMovieId,
     locked = p.people.some((person) => person.logged);
   const voting = !chosen && p.films.length > 1;
-  const when = proposal ? planSchedule({ date: proposal.at, dateOnly: proposal.dateOnly }) : planSchedule(p);
+  const when = proposal
+    ? planSchedule({ date: proposal.at, dateOnly: proposal.dateOnly })
+    : planSchedule(p);
   const place = proposal
     ? planPlace({ ...p, location: proposal.venue, placeKind: proposal.kind, hostId: proposal.hostId })
     : planPlace(p);
@@ -109,6 +112,9 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
       active.current = false;
     };
   }, []);
+  const ratingPreference = useFilmScores();
+  const reveal =
+    !ratingPreference.enabled || (!!chosen && ratingPreference.visible({ id: chosen, kind: 'movie' }));
   if (!me || !p.revision) return null;
   const canInvite =
     owner &&
@@ -125,7 +131,9 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
     (!p.confirmed || !!proposal) &&
     (going.length > 1 || p.arranged || (!p.openInvite && p.people.length === 1)) &&
     (p.arranged || going.every((person) => (proposal?.approvals ?? p.confirmedFor)?.includes(person.id)));
-  const scores = going.filter((x) => x.logged && x.recapRating != null).map((x) => x.recapRating!);
+  const scores = !reveal
+    ? []
+    : going.filter((x) => x.logged && x.recapRating != null).map((x) => x.recapRating!);
   const attendees = going.filter((person) => person.id !== id).map((person) => person.id);
   const linkActive = p.inviteExpiresAt && Date.parse(p.inviteExpiresAt) > Date.now();
   const logAvailable =
@@ -138,7 +146,9 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
     if (value === 'seen' && panel !== 'seen') setWatched(localCalendarDay());
     if (value === 'log' && panel !== 'log') setWatched('');
     if (value === 'details' && panel !== 'details') {
-      setDay(at ? (dateOnly ? new Date(at).toISOString().slice(0, 10) : localCalendarDay(new Date(at))) : '');
+      setDay(
+        at ? (dateOnly ? new Date(at).toISOString().slice(0, 10) : localCalendarDay(new Date(at))) : '',
+      );
       setTime(at && !dateOnly ? when.time : '');
       setKind(proposal?.kind || p.placeKind || 'undecided');
       setVenue(proposal ? proposal.venue : p.location);
@@ -253,6 +263,7 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
               ? 'Watched on ' + new Date(me.watchedAt).toLocaleDateString('en-GB')
               : 'Watch date unknown'}
           </p>
+          {!reveal && <p>Rate the film to see group scores.</p>}
           {scores.length > 0 && (
             <strong>
               {(scores.reduce((a, b) => a + b) / scores.length).toFixed(1)}/10 · {scores.length} shared
@@ -263,12 +274,16 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
             .filter((person) => person.logged)
             .map((person) => (
               <p key={person.id}>
-                {person.username} · {person.recapRating ? person.recapRating + '/10' : 'Watch logged'}
+                {person.username} ·{' '}
+                {reveal && person.recapRating ? person.recapRating + '/10' : 'Watch logged'}
                 {person.hasReview ? ' · Review available' : ''}
               </p>
             ))}
-          <Link className="fx-button" to="/app/diary">
-            View my diary
+          <Link
+            className="fx-button"
+            to={me.watchEntryId ? '/app/diary?entry=' + encodeURIComponent(me.watchEntryId) : '/app/diary'}
+          >
+            {me.watchEntryId ? (me.hasReview ? 'Edit review' : 'Write a review') : 'View my diary'}
           </Link>
           {repeat && button('Plan another night', () => repeat(attendees), true)}
         </>
@@ -277,7 +292,9 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
         <>
           {!joined && !p.arranged && (
             <>
-              {me.response === 'declined' && <p>Updates are off. Rejoin to agree to the current details.</p>}
+              {me.response === 'declined' && (
+                <p>Updates are off. Rejoin to agree to the current details.</p>
+              )}
               {button(
                 me.response === 'declined'
                   ? me.previewOnly
@@ -303,7 +320,9 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
               {owner && allDeclined && (
                 <>
                   <p>
-                    {guests.length === 1 ? guests[0].username + ' can’t make it.' : 'Everyone else declined.'}{' '}
+                    {guests.length === 1
+                      ? guests[0].username + ' can’t make it.'
+                      : 'Everyone else declined.'}{' '}
                     Your invitation history stays here.
                   </p>
                   {button('Make a solo plan', () => save('solo', { id: solo.current }), true)}
@@ -321,8 +340,8 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
                     <>
                       <h3>What are we watching?</h3>
                       <p>
-                        {going.filter((person) => p.votes?.[person.id]).length} of {going.length} voted. Clear
-                        all picks to abstain.
+                        {going.filter((person) => p.votes?.[person.id]).length} of {going.length} voted.
+                        Clear all picks to abstain.
                       </p>
                     </>
                   )}
@@ -334,7 +353,9 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
                             type="checkbox"
                             checked={picks.includes(f.id)}
                             onChange={(e) =>
-                              setPicks(e.target.checked ? [...picks, f.id] : picks.filter((n) => n !== f.id))
+                              setPicks(
+                                e.target.checked ? [...picks, f.id] : picks.filter((n) => n !== f.id),
+                              )
                             }
                           />
                           {f.title}
@@ -369,7 +390,10 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
                   !p.films.length,
                 )}
               {!chosen && panel === 'add' && (
-                <PlanFilmSearch films={p.films} add={(film) => void save('addMovie', { movieId: film.id })} />
+                <PlanFilmSearch
+                  films={p.films}
+                  add={(film) => void save('addMovie', { movieId: film.id })}
+                />
               )}
               {approve &&
                 button('Agree to proposed details', () => save('agree', { proposalId: proposal.id }), true)}
@@ -410,7 +434,8 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
                       aria-expanded={panel === 'seen'}
                       onClick={() => toggle('seen')}
                     >
-                      <span>Already seen</span><small>Rate today’s watch</small>
+                      <span>Already seen</span>
+                      <small>Rate today’s watch</small>
                     </button>
                     <button
                       type="button"
@@ -419,7 +444,8 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
                       aria-expanded={panel === 'log'}
                       onClick={() => toggle('log')}
                     >
-                      <span>Log my watch</span><small>Pick a date or leave it open</small>
+                      <span>Log my watch</span>
+                      <small>Pick a date or leave it open</small>
                     </button>
                   </div>
                   {(panel === 'log' || panel === 'seen') && (
@@ -427,8 +453,8 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
                       {panel === 'seen' && (
                         <>
                           <p>
-                            {!watched ? 'Date unknown' : watched === localCalendarDay() ? 'Today' : watched} ·
-                            Only your watch will be logged.
+                            {!watched ? 'Date unknown' : watched === localCalendarDay() ? 'Today' : watched}{' '}
+                            · Only your watch will be logged.
                           </p>
                           <fieldset className="fx-watch-rating">
                             <legend>Your rating (optional)</legend>
@@ -574,7 +600,10 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
                 p.films.length < 5 &&
                 button('Suggest another film', () => toggle('add'))}
               {chosen && panel === 'add' && (
-                <PlanFilmSearch films={p.films} add={(film) => void save('addMovie', { movieId: film.id })} />
+                <PlanFilmSearch
+                  films={p.films}
+                  add={(film) => void save('addMovie', { movieId: film.id })}
+                />
               )}
               {canInvite && (
                 <>
@@ -582,7 +611,10 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
                     toggle('invite'),
                   )}
                   {panel === 'invite' && (
-                    <InvitePeople plan={p} send={(friendIds) => void save('inviteFriends', { friendIds })} />
+                    <InvitePeople
+                      plan={p}
+                      send={(friendIds) => void save('inviteFriends', { friendIds })}
+                    />
                   )}
                   {button(
                     'Preview & share link',
@@ -594,8 +626,8 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
                       <p>
                         Guests will see @{user!.username},{' '}
                         {p.films.map((f) => f.title).join(', ') || 'film to decide'}, {when.date}
-                        {at && !dateOnly ? ' · ' + when.time : ''} and the type of place. Joining reveals the
-                        message, people and arrangements. One person can respond within seven days.
+                        {at && !dateOnly ? ' · ' + when.time : ''} and the type of place. Joining reveals
+                        the message, people and arrangements. One person can respond within seven days.
                       </p>
                       {link && linkActive ? (
                         <>
@@ -611,7 +643,9 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
                             button(
                               'Share link',
                               () =>
-                                void navigator.share({ url: link }).catch(() => setNotice('Sharing closed.')),
+                                void navigator
+                                  .share({ url: link })
+                                  .catch(() => setNotice('Sharing closed.')),
                             )}
                         </>
                       ) : (
@@ -633,8 +667,8 @@ export function PlanParticipation({ plan: p, replace, repeat, changed }: Props) 
               {(panel === 'cancel' || panel === 'leave') && (
                 <>
                   <p>
-                    {owner ? 'This closes the plan for everyone.' : 'This stops your updates.'} Diary entries
-                    stay saved.
+                    {owner ? 'This closes the plan for everyone.' : 'This stops your updates.'} Diary
+                    entries stay saved.
                   </p>
                   {button('Keep plan', () => show(''))}
                   {button(owner ? 'Confirm cancellation' : 'Confirm leaving', () =>

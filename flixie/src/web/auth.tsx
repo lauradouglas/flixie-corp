@@ -1,3 +1,4 @@
+import {forgetImport} from './importCheckpoint';
 import {
   createContext,
   useContext,
@@ -9,6 +10,7 @@ import {
 } from "react";
 import { initializeApp, getApps } from "firebase/app";
 import {
+  EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, updatePassword,
   getAuth,
   connectAuthEmulator,
   onIdTokenChanged,
@@ -37,6 +39,9 @@ export interface Session {
   error: string;
   api: FlixieApi;
   local: boolean;
+  verifyAccount?: (currentPassword:string, replacement?:string)=>Promise<void>;
+  offerImport?: boolean;
+  dismissImport?: () => void;
   signIn: (name: string, password: string, intent?: 'log') => Promise<void>;
   join: (email: string, password: string, data: JsonObject, intent?: 'log') => Promise<void>;
   provider: (name: "google" | "apple", mode?: 'signup' | 'sign_in', intent?: 'log') => Promise<void>;
@@ -102,6 +107,7 @@ function firebase(config: WebConfig): Auth | null {
 export function AuthProvider({ children, fallback }: { children: ReactNode; fallback?: ReactNode }) {
   const config = useMemo(webConfig, []),
     auth = useMemo(() => firebase(config), [config]);
+  const [newOwner,setNewOwner] = useState('');
   const [identity, setIdentity] = useState<User | null>(null),
     [user, setUser] = useState<Account | null>(null),
     [loading, setLoading] = useState(true),
@@ -235,6 +241,23 @@ export function AuthProvider({ children, fallback }: { children: ReactNode; fall
     error,
     api,
     local: config.local,
+    offerImport: Boolean(user && user.externalId===newOwner),
+    dismissImport: () => setNewOwner(''),
+    verifyAccount: async (currentPassword,replacement)=>{
+      if(!identity||identity.uid!==user?.externalId)throw Error('Please sign in again.');
+      api.assertIdentity(identity.uid);
+      try{
+        if(identity.providerData.some(p=>p.providerId==='password')&&identity.email) {
+          await reauthenticateWithCredential(identity,EmailAuthProvider.credential(identity.email,currentPassword));
+        }else{
+          const provider=identity.providerData.find(p=>['google.com','apple.com'].includes(p.providerId))?.providerId;
+          if(!provider||replacement!==undefined)throw Error('Sign in again.');
+          await reauthenticateWithPopup(identity,provider==='google.com'?new GoogleAuthProvider():new OAuthProvider('apple.com'));
+        }
+        api.assertIdentity(identity.uid);
+        if(replacement!==undefined)await updatePassword(identity,replacement);
+      }catch(e){throw Error(authMessage(e))}
+    },
     reloadProfile,
     signIn: async (name, password, intent) => {
       const journey = signupJourney();
@@ -270,6 +293,7 @@ export function AuthProvider({ children, fallback }: { children: ReactNode; fall
         if (journey.getSnapshot().auth?.createdUid !== credential.uid) {
           await api.createProfile({ ...data, email:credential.email, termsAccepted:true });
           journey.profileCreated(credential.uid);
+          setNewOwner(credential.uid);
         }
         await reloadProfile();
       } catch (error) { journey.authFailed(); throw error; }
@@ -289,6 +313,8 @@ export function AuthProvider({ children, fallback }: { children: ReactNode; fall
       } catch (error) { journey.authFailed(); throw error; }
     },
     signOut: async () => {
+      if(user)forgetImport(user.id);
+      setNewOwner('');
       signupJourney().signOut();
       clearArticleSelectionsForIdentity(null);
       generation.current++;

@@ -4,7 +4,8 @@ import { useSession } from "./auth";
 import { Avatar } from "./components";
 import { useLoad } from "./hooks";
 
-export function WatchCompanions({ selected, externalName, onChange }: {
+export function WatchCompanions({ selected, externalName, onChange, existing=[] }: {
+  existing?:string[];
   selected: string[];
   externalName: string;
   onChange: (selected: string[], externalName: string) => void;
@@ -15,7 +16,7 @@ export function WatchCompanions({ selected, externalName, onChange }: {
   const [query, setQuery] = useState("");
   const choices = useLoad(`watch-companions:${user?.externalId}:${started}`, signal =>
     started && user ? api.watchCompanionChoices(user.externalId, user.id, signal) : Promise.resolve([]));
-  const friends = choices.data ?? [];
+  const friends = (choices.data ?? []).filter(p=>!existing.includes(p.id));
   const selectedNames = friends.filter(friend => selected.includes(friend.id)).map(friend => friend.username);
   const matches = friends.filter(friend => friend.username.toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="fx-watch-companions">
@@ -34,7 +35,7 @@ export function WatchCompanions({ selected, externalName, onChange }: {
           <div className="fx-watch-friend-list">
             {matches.map(friend => <label key={friend.id} className="fx-watch-check">
               <input type="checkbox" checked={selected.includes(friend.id)}
-                disabled={Boolean(externalName.trim()) || (!selected.includes(friend.id) && selected.length >= 20)}
+                disabled={Boolean(externalName.trim()) || (!selected.includes(friend.id) && selected.length+existing.length >= 20)}
                 onChange={e => onChange(e.target.checked ? [...selected, friend.id] : selected.filter(id => id !== friend.id), "")} />
               <Avatar person={friend} small />{friend.username}
             </label>)}
@@ -42,7 +43,7 @@ export function WatchCompanions({ selected, externalName, onChange }: {
           </div>
           {selected.length > 0 && <p>Selected friends will get a prompt to log their watch.</p>}
         </>}
-      {selected.length === 0 && <label className="fx-watch-external">
+      {!existing.length && selected.length === 0 && <label className="fx-watch-external">
         Someone outside Flixie
         <input type="text" placeholder="Their name" maxLength={80} value={externalName} onChange={e => onChange([], e.target.value)} />
       </label>}

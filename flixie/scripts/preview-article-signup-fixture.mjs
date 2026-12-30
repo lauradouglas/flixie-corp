@@ -14,6 +14,9 @@ function user(){return {uid:'fictional-preview',email:'demo@example.invalid',get
 function complete(){auth.currentUser=user();localStorage.setItem('flixie_fixture_signed_in','yes');listeners.forEach(fn=>fn(auth.currentUser));return {user:auth.currentUser};}
 export const getAuth=()=>auth, browserLocalPersistence={};export const setPersistence=async()=>{},connectAuthEmulator=()=>{};
 export function onIdTokenChanged(_,listener){listeners.add(listener);queueMicrotask(()=>listener(auth.currentUser));return()=>listeners.delete(listener);}
+export const EmailAuthProvider = { credential: () => { throw Error('Unexpected account action'); } };
+export async function reauthenticateWithCredential(){throw Error('Unexpected account action');}
+export const reauthenticateWithPopup = reauthenticateWithCredential, updatePassword = reauthenticateWithCredential;
 export class GoogleAuthProvider{}export class OAuthProvider{}
 export const signInWithEmailAndPassword=async()=>{localStorage.setItem('flixie_fixture_member','yes');return complete();};
 export const createUserWithEmailAndPassword=async()=>complete();

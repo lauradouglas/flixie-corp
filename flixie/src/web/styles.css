@@ -8,6 +8,8 @@
 @import './diary.css';
 @import './title-sections.css';
 @import './mobile-navigation.css';
+@import './phone-browse.css';
+@import './phone-spotlight.css';
 @import './public-browse-header.css';
 @import './app-footer.css';
 @import './person-page.css';
@@ -22,6 +24,7 @@
 @import '../components/website-analytics.css';
 @import './member-layout.css';
 @import './mobile-film.css';
+@import './desktop-browse.css';
 
 .fx-pick-pagination{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.fx-pick-pagination button:disabled{opacity:.45;cursor:default}
 

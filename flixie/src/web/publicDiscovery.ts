@@ -19,6 +19,18 @@ export function discoveryFilms(value:unknown,kind:MediaKind,limit=12):Film[] {
   }
   return result;
 }
+/** Live feeds can supply public title metadata. Keep account fields out of the projection. */
+export function liveDiscoveryFilms(value:unknown,kind:MediaKind,limit=12):Film[] {
+  const titles=discoveryFilms(value,kind,limit);
+  const rows=Array.isArray(value)?value.slice(0,100).map(object):[];
+  return titles.map(item=>{
+    const row=rows.find(row=>row.id===item.id);
+    const details=film({...item.raw,overview:text(row?.overview).slice(0,3000),
+      genres: Array.isArray(row?.genres)?row.genres.map(g=>typeof g==='string'?g:text(object(g).name)).filter(Boolean):[],
+      tmdbVoteAverage:row?.tmdbVoteAverage??row?.vote_average,tmdbVoteCount:row?.tmdbVoteCount??row?.vote_count},kind);
+    return {...item,overview:details.overview,genres:details.genres,score:details.score,scoreSource:details.scoreSource,scoreCount:details.scoreCount};
+  });
+}
 export const discoveryYear=(date:string)=>date.match(/\b(?:18|19|20|21)\d{2}\b/)?.[0]??'';
 export const discoverySnapshot={updatedAt:snapshot.updatedAt,showsUpdatedAt:snapshot.showsUpdatedAt,region:"GB",
   movies:discoveryFilms(snapshot.movies,'movie'),shows:discoveryFilms(snapshot.shows,'show')};

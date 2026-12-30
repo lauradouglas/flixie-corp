@@ -1,0 +1,593 @@
+/* Member profiles share the Browse palette, poster proportions and text scale. */
+.flixie-web .fx-refresh {
+  --profile-gap: clamp(18px, 3vw, 36px);
+  container: profile / inline-size;
+  max-width: 1160px;
+  min-width: 0;
+  color: var(--fx-ink);
+}
+.flixie-web .fx-refresh :is(h1, h2, h3, p, button, a) {
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-refresh h1 {
+  font-size: clamp(1.55rem, 3.3cqi, 2.45rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.flixie-web .fx-refresh h2 {
+  font-size: clamp(1.125rem, 2.2cqi, 1.45rem);
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.flixie-web .fx-profile-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: 12px;
+}
+.flixie-web .fx-profile-hero.has-cover {
+  padding: clamp(92px, 13cqi, 154px) var(--profile-gap) 20px;
+  border-radius: 22px;
+}
+.flixie-web .fx-cover-art,
+.flixie-web .fx-profile-hero.has-cover::before {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 37%;
+}
+.flixie-web .fx-profile-hero.has-cover::before {
+  content: '';
+  z-index: -1;
+  background:
+    linear-gradient(0deg, var(--fx-bg) 3%, transparent 68%),
+    linear-gradient(90deg, var(--fx-bg), color-mix(in srgb, var(--fx-bg) 72%, transparent) 36%, transparent 80%);
+}
+.flixie-web .fx-refresh .fx-profile-back {
+  margin: 0;
+  border-radius: 50%;
+  background: var(--fx-surface);
+  color: var(--fx-ink);
+}
+.flixie-web .fx-refresh .has-cover .fx-profile-back {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+}
+.flixie-web .fx-refresh .fx-profile-identity {
+  gap: 16px;
+  max-width: 100%;
+}
+.flixie-web .fx-refresh .fx-profile-name,
+.flixie-web .fx-compact-diary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.flixie-web .fx-profile-name .fx-profile-badges {
+  margin: 0;
+  gap: 6px;
+}
+.flixie-web .fx-profile-name .fx-profile-badges button {
+  padding: 4px;
+  background: transparent;
+  min-height: 34px;
+  font-size: 0.8rem;
+  color: light-dark(#845120, #ffd17b);
+}
+.flixie-web .fx-refresh .fx-profile-bio {
+  font-size: 0.95rem;
+  max-width: 52ch;
+  margin: 0;
+}
+.flixie-web .fx-refresh .fx-profile-actions {
+  gap: 9px;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.flixie-web .fx-refresh .fx-profile-actions .fx-button {
+  min-height: 45px;
+  border-radius: 12px;
+  gap: 7px;
+}
+.flixie-web .fx-refresh .fx-profile-actions .fx-is-close {
+  background: light-dark(#d8f6f2, #1c353b);
+  color: light-dark(#08605c, #66e0ce);
+}
+.flixie-web .fx-refresh .fx-profile-tabs {
+  margin-top: 12px;
+  gap: clamp(12px, 4cqi, 52px);
+  border-bottom: 1px solid var(--fx-line);
+}
+.flixie-web .fx-refresh .fx-profile-tabs button {
+  padding: 14px 1px;
+  border-bottom-width: 3px;
+  font-size: 0.9375rem;
+}
+.flixie-web .fx-profile-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 6cqi;
+}
+.flixie-web .fx-profile-columns > * {
+  min-width: 0;
+}
+.flixie-web .fx-profile-inline-totals {
+  display: none;
+}
+.flixie-web .fx-refresh .fx-profile-section {
+  margin-block: 25px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.flixie-web .fx-refresh .fx-profile-section > h2 {
+  margin: 0;
+}
+.flixie-web .fx-rank-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(7px, 1.2cqi, 14px);
+}
+.flixie-web .fx-profile-favourites > .fx-month-bar .fx-text-button {
+  margin-inline-start: auto;
+  min-height: 44px;
+}
+@container profile (min-width: 272px) {
+  .flixie-web .fx-profile-favourites > .fx-rank-grid:has(> :nth-child(5):last-child, > :nth-child(9)) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.flixie-web .fx-rank-grid .fx-poster {
+  display: block;
+  aspect-ratio: 2/3;
+  width: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+  object-fit: contain;
+}
+.flixie-web .fx-rank-grid img,
+.flixie-web .fx-monthly .fx-poster img {
+  object-fit: contain;
+}
+.flixie-web .fx-full-ranking {
+  margin-top: 18px;
+  gap: 16px 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 96px), 1fr));
+}
+.flixie-web .fx-full-ranking strong {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-full-ranking b {
+  color: var(--fx-purple);
+}
+.flixie-web .fx-full-ranking .fx-text-button {
+  font-size: 0.8rem;
+  gap: 3px;
+  padding: 0;
+}
+.flixie-web .fx-refresh .fx-profile-totals {
+  justify-content: space-between;
+  gap: 14px;
+  padding-block: 20px;
+  text-align: center;
+  border-block: 1px solid var(--fx-line);
+  margin-block: 28px;
+}
+.flixie-web .fx-refresh .fx-profile-totals > div {
+  flex: 1;
+}
+.flixie-web .fx-refresh .fx-profile-totals dd {
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+.flixie-web .fx-refresh .fx-profile-totals dt {
+  font-size: 0.8125rem;
+}
+.flixie-web .fx-overlap,
+.flixie-web .fx-profile-line {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  text-align: start;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--fx-ink);
+  font: inherit;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.flixie-web .fx-profile-line + .fx-profile-line {
+  border-top: 1px solid var(--fx-line);
+}
+.flixie-web .fx-overlap {
+  border-bottom: 1px solid var(--fx-line);
+  padding: 0 0 20px;
+  margin-bottom: 8px;
+}
+.flixie-web .fx-overlap strong {
+  font-size: 1.2rem;
+}
+.flixie-web .fx-overlap span,
+.flixie-web .fx-memory-meta {
+  font-size: 0.875rem;
+  color: var(--fx-muted);
+}
+.flixie-web .fx-memory-form,
+.flixie-web .fx-memory-form label {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.flixie-web .fx-memory-form label {
+  gap: 6px;
+}
+.flixie-web .fx-memory-form :is(input, textarea) {
+  width: 100%;
+  background: var(--fx-bg);
+  color: var(--fx-ink);
+  padding: 12px;
+  border-radius: 12px;
+  font: inherit;
+  border: 1px solid var(--fx-line);
+}
+.flixie-web .fx-month-bar,
+.flixie-web .fx-month-actions,
+.flixie-web .fx-memory-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+.flixie-web .fx-month-bar .fx-text-button {
+  color: var(--fx-purple);
+  font-size: 0.875rem;
+}
+.flixie-web .fx-refresh .fx-monthly {
+  margin-top: 16px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: none;
+}
+.flixie-web .fx-month-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 20px;
+}
+.flixie-web .fx-month-picker .fx-button {
+  flex-direction: column;
+  gap: 4px;
+}
+.flixie-web .fx-month-picker [aria-pressed='true'] {
+  background: var(--fx-purple);
+  color: var(--fx-bg);
+}
+.flixie-web .fx-month-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 5cqi;
+  align-items: start;
+}
+.flixie-web .fx-month-grid[data-view='results'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.flixie-web .fx-monthly .fx-calendar-selection {
+  grid-row: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.flixie-web .fx-monthly .fx-calendar-heading {
+  margin: 0;
+  gap: 6px;
+}
+.flixie-web .fx-monthly .fx-calendar-heading h2 button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  min-height: 44px;
+}
+.flixie-web .fx-monthly .fx-calendar-heading h2 button::after {
+  content: '⌄';
+  color: var(--fx-purple);
+  padding-inline-start: 5px;
+}
+.flixie-web .fx-monthly .fx-diary-view {
+  display: none;
+}
+.flixie-web .fx-monthly .fx-calendar-day {
+  background: none;
+  border: 0;
+  min-height: 74px;
+  font-size: 0.8125rem;
+  padding: 4px 1px;
+}
+.flixie-web .fx-monthly .fx-calendar-day[aria-pressed='true'] {
+  background: var(--fx-lift);
+  outline: 2px solid var(--fx-purple);
+}
+.flixie-web .fx-monthly .fx-diary-entry {
+  grid-template-columns: 32px 54px minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 14px;
+}
+.flixie-web .fx-monthly .fx-diary-title h3 {
+  font-size: 1rem;
+}
+.flixie-web .fx-monthly .fx-diary-title .fx-score {
+  font-size: 0.875rem;
+  color: light-dark(#895600, #ffc547);
+}
+.flixie-web .fx-monthly .fx-diary-title .fx-score::before {
+  content: '★ ';
+  margin-right: 4px;
+}
+.flixie-web .fx-monthly .fx-diary-entry .fx-diary-note {
+  margin: 0;
+  color: var(--fx-purple);
+  font-size: 0.875rem;
+}
+.flixie-web .fx-memory-meta .fx-text-button {
+  font-size: 0.875rem;
+}
+@container profile (max-width: 780px) {
+  .flixie-web .fx-profile-columns {
+    display: block;
+  }
+  .flixie-web .fx-profile-inline-totals {
+    display: block;
+  }
+  .flixie-web .fx-profile-side-totals {
+    display: none;
+  }
+  .flixie-web .fx-refresh .fx-profile-tabs {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .flixie-web .fx-profile-hero.has-cover {
+    padding: 122px 0 6px;
+    border-radius: 14px 14px 0 0;
+  }
+  .flixie-web .fx-profile-hero.has-cover::before {
+    background: linear-gradient(180deg, transparent 12%, var(--fx-bg) 61%);
+  }
+  .flixie-web .fx-profile-hero .fx-cover-art {
+    height: min(250px, 100%);
+  }
+  .flixie-web .fx-refresh .fx-profile-identity {
+    gap: 12px;
+  }
+  .flixie-web .fx-refresh .fx-avatar.fx-avatar-large {
+    width: 76px;
+    height: 76px;
+    flex-basis: 76px;
+  }
+  .flixie-web .fx-refresh .fx-profile-name {
+    gap: 4px;
+  }
+  .flixie-web .fx-refresh .fx-profile-actions {
+    width: 100%;
+  }
+  .flixie-web .fx-refresh .fx-profile-actions .fx-button {
+    flex: 1 1 auto;
+    padding: 10px;
+    font-size: 0.875rem;
+  }
+  .flixie-web .fx-monthly .fx-diary-view {
+    display: flex;
+    width: 100%;
+  }
+  .flixie-web .fx-monthly .fx-diary-view button {
+    flex: 1;
+  }
+  .flixie-web .fx-month-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-items: stretch;
+  }
+  .flixie-web .fx-monthly .fx-calendar-selection {
+    width: auto;
+  }
+  .flixie-web .fx-month-grid[data-view='list'] .fx-diary-calendar,
+  .flixie-web .fx-month-grid[data-view='calendar'][data-selection='false'] .fx-calendar-selection {
+    display: none;
+  }
+  .flixie-web .fx-monthly > .fx-month-bar {
+    align-items: center;
+  }
+  .flixie-web .fx-monthly .fx-calendar-heading {
+    flex: 1 1 300px;
+    gap: 0;
+  }
+  .flixie-web .fx-monthly .fx-calendar-heading > .fx-text-button {
+    margin-left: 0;
+  }
+  .flixie-web .fx-monthly .fx-month-actions {
+    margin-left: auto;
+  }
+}
+@media (max-width: 480px) {
+  .flixie-web .fx-full-ranking {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 370px) {
+  .flixie-web .fx-full-ranking {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.flixie-web .fx-refresh .fx-profile-columns .fx-profile-totals {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.flixie-web .fx-refresh .fx-profile-columns .fx-profile-totals > div {
+  padding-inline: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-refresh .fx-diary-title {
+  justify-content: space-between;
+}
+.flixie-web .fx-refresh .fx-monthly > .fx-muted {
+  font-size: 0.875rem;
+}
+.flixie-web .fx-refresh .fx-profile-identity .fx-profile-badges {
+  margin-top: 0;
+}
+.flixie-web .fx-refresh .fx-profile-name .fx-profile-badges button {
+  border: none;
+  padding-inline: 2px;
+}
+.flixie-web .fx-refresh:has(.fx-compact-diary) {
+  position: relative;
+}
+.flixie-web .fx-compact-diary {
+  min-height: 48px;
+  padding-right: 152px;
+}
+.flixie-web .fx-compact-diary ~ .fx-monthly .fx-month-actions {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.flixie-web .fx-refresh .fx-monthly .fx-calendar-heading {
+  max-width: 100%;
+}
+@container profile (max-width:320px) {
+  .flixie-web .fx-compact-diary {
+    padding-right: 0;
+  }
+  .flixie-web .fx-compact-diary ~ .fx-monthly .fx-month-actions {
+    position: static;
+  }
+  .flixie-web .fx-monthly .fx-calendar-heading h2 {
+    font-size: 1rem;
+  }
+}
+
+.flixie-web .fx-memory-form input[type='checkbox'] {
+  width: auto;
+  accent-color: var(--fx-purple);
+}
+.flixie-web .fx-memory-form select {
+  max-width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  font: inherit;
+  background: var(--fx-bg);
+  color: var(--fx-ink);
+}
+
+.flixie-web .fx-profile-list-links button {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: none;
+  border: none;
+  color: inherit;
+  text-align: left;
+  padding: 10px 0;
+}
+.flixie-web .fx-profile-list-links button + button {
+  border-top: 1px solid var(--fx-line);
+}
+.flixie-web .fx-profile-list-links span {
+  display: flex;
+}
+.flixie-web .fx-profile-list-links img {
+  width: clamp(20px, 6vw, 36px);
+  aspect-ratio: 2 / 3;
+  object-fit: contain;
+  border-radius: 4px;
+}
+.flixie-web .fx-profile-list-links img + img {
+  margin-inline-start: 3px;
+}
+.flixie-web .fx-profile-list-links strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-profile-list-links small {
+  display: block;
+  font-weight: 400;
+  color: var(--fx-muted);
+}
+.flixie-web .fx-profile-list-links button:hover strong {
+  text-decoration: underline;
+}
+
+/* Compact layouts split the month into two views. Weekly navigation is shared. */
+.flixie-web .fx-monthly .fx-diary-view {
+  display: flex;
+  width: fit-content;
+}
+.flixie-web .fx-monthly .fx-diary-view button:nth-child(2),
+.flixie-web .fx-monthly .fx-diary-view button:nth-child(3) {
+  display: none;
+}
+.flixie-web .fx-week-heading h2 {
+  min-width: min(155px, 100%);
+}
+.flixie-web .fx-week-heading h2 button {
+  padding: 0;
+}
+.flixie-web .fx-month-grid[data-view='week'] .fx-diary-calendar {
+  padding-block: 10px;
+}
+.flixie-web .fx-month-grid[data-view='week'] .fx-calendar-day {
+  min-height: 82px;
+}
+@container profile (max-width: 780px) {
+  .flixie-web .fx-monthly .fx-diary-view {
+    width: 100%;
+  }
+  .flixie-web .fx-monthly .fx-diary-view .fx-wide-mode {
+    display: none;
+  }
+  .flixie-web .fx-monthly .fx-diary-view button:nth-child(2),
+  .flixie-web .fx-monthly .fx-diary-view button:nth-child(3) {
+    display: flex;
+  }
+  .flixie-web .fx-monthly .fx-diary-view button {
+    padding-inline: 6px;
+    gap: 4px;
+    flex: 1 1 auto;
+  }
+  .flixie-web .fx-monthly .fx-week-heading {
+    justify-content: center;
+  }
+  .flixie-web .fx-monthly .fx-week-heading h2 {
+    font-size: 1rem;
+  }
+}
+@container profile (max-width: 350px) {
+  .flixie-web .fx-monthly .fx-diary-view svg {
+    display: none;
+  }
+}

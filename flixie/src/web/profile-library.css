@@ -1,0 +1,377 @@
+.flixie-web .fx-profile-stats {
+  padding-block: 24px 0;
+}
+.flixie-web .fx-stats-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: clamp(28px, 5cqi, 70px);
+  margin-top: 14px;
+}
+.flixie-web .fx-stats-columns > div {
+  min-width: 0;
+}
+.flixie-web .fx-stat-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 10px;
+}
+.flixie-web .fx-stat-controls :is(select, input),
+.flixie-web .fx-list-form select {
+  background: var(--fx-surface);
+  border: 1px solid var(--fx-line);
+  border-radius: 12px;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 650;
+  font-size: 0.925rem;
+  padding: 10px 12px;
+  color: var(--fx-ink);
+  max-width: 100%;
+  min-width: 0;
+}
+.flixie-web .fx-stat-controls input {
+  flex: 1 1 200px;
+}
+.flixie-web .fx-metrics {
+  display: flex;
+  gap: 12px 18px;
+  flex-wrap: wrap;
+  margin: 10px 0 20px;
+}
+.flixie-web .fx-metrics div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+  flex: 1 1 auto;
+}
+.flixie-web .fx-metrics dt,
+.flixie-web .fx-profile-stats .fx-muted,
+.flixie-web .fx-achievement p {
+  color: var(--fx-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.flixie-web .fx-metrics dd {
+  font-size: clamp(1.2rem, 3cqi, 1.65rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.flixie-web .fx-stat-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+  padding-block: 20px;
+  border-top: 1px solid var(--fx-line);
+}
+.flixie-web .fx-stat-group :is(h3, p) {
+  margin: 0;
+}
+.flixie-web .fx-stat-group h3 {
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+.flixie-web .fx-stat-group .fx-text-button {
+  justify-self: start;
+}
+.flixie-web .fx-stat-group:first-child {
+  border: 0;
+  padding-top: 0;
+}
+.flixie-web .fx-stat-month {
+  border: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 15px;
+  background: var(--fx-surface);
+  border-radius: 12px;
+  font-size: 0.925rem;
+  text-align: left;
+  color: var(--fx-ink);
+}
+.flixie-web .fx-stat-month strong {
+  display: block;
+}
+.flixie-web .fx-stat-month svg:last-child {
+  margin-left: auto;
+  color: var(--fx-purple);
+}
+.flixie-web .fx-stat-month:hover {
+  background: var(--fx-lift);
+}
+.flixie-web .fx-stat-chart {
+  display: flex;
+  gap: 5px;
+  align-items: flex-end;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 5px 2px;
+}
+.flixie-web .fx-stat-chart > * {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+  min-height: 152px;
+  flex: 1 0 26px;
+  font-size: 0.75rem;
+  background: none;
+  color: var(--fx-muted);
+  border: 0;
+  padding: 0;
+}
+.flixie-web .fx-stat-chart small {
+  font-weight: 750;
+  font-size: 0.75rem;
+  color: var(--fx-ink);
+}
+.flixie-web .fx-stat-chart i {
+  width: 74%;
+  max-width: 32px;
+  background: var(--fx-purple);
+  border-radius: 5px 5px 2px 2px;
+}
+.flixie-web .fx-stat-chart button:hover i {
+  background: var(--fx-ink);
+}
+.flixie-web .fx-stat-line {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+.flixie-web .fx-stat-line progress {
+  grid-column: 1/-1;
+}
+.flixie-web .fx-stat-line a:hover,
+.flixie-web .fx-stat-films a:hover strong {
+  text-decoration: underline;
+}
+.flixie-web :is(.fx-stat-group, .fx-achievement) progress {
+  width: 100%;
+  accent-color: var(--fx-purple);
+  display: block;
+  height: 8px;
+  border: 0;
+  background: var(--fx-lift);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.flixie-web :is(.fx-stat-group, .fx-achievement) progress::-webkit-progress-bar {
+  background: transparent;
+}
+.flixie-web :is(.fx-stat-group, .fx-achievement) progress::-webkit-progress-value {
+  background: var(--fx-purple);
+  border-radius: 8px;
+}
+.flixie-web .fx-achievement {
+  display: flex;
+  gap: 14px;
+  margin-block: 12px;
+  align-items: flex-start;
+}
+.flixie-web .fx-stat-group .fx-achievement {
+  margin-block: 0;
+}
+.flixie-web .fx-achievement > div {
+  flex: 1;
+  min-width: 0;
+}
+.flixie-web .fx-achievement p {
+  margin: 4px 0 8px;
+}
+.flixie-web .fx-achievement svg,
+.flixie-web .fx-achievement small {
+  color: var(--fx-purple);
+}
+.flixie-web .fx-stat-films a,
+.flixie-web .fx-list-choices button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  width: 100%;
+  padding: 8px 0;
+  min-width: 0;
+}
+.flixie-web :is(.fx-stat-films, .fx-list-choices) strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.925rem;
+}
+.flixie-web :is(.fx-stat-films, .fx-list-choices) .fx-poster {
+  width: 42px;
+  flex-shrink: 0;
+  aspect-ratio: 2/3;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.flixie-web :is(.fx-stat-films, .fx-list-choices) .fx-poster img {
+  object-fit: contain;
+}
+.flixie-web .fx-wrapped {
+  border-radius: 18px;
+  padding: 24px 14px;
+  background: linear-gradient(170deg, var(--fx-lift), var(--fx-bg));
+  text-align: center;
+}
+.flixie-web .fx-wrapped > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.flixie-web .fx-wrapped .fx-rank-grid {
+  max-width: 500px;
+  margin: 22px auto;
+}
+.flixie-web .fx-wrapped h2 {
+  font-size: clamp(1.5rem, 5vw, 2.4rem);
+}
+.flixie-web .fx-list-form {
+  margin-top: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.flixie-web .fx-list-form fieldset {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--fx-line);
+  border-radius: 12px;
+}
+.flixie-web .fx-list-form .fx-list-person,
+.flixie-web .fx-list-person {
+  display: flex;
+  gap: 10px;
+  min-height: 48px;
+  margin: 8px 0;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-list-person input {
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.flixie-web .fx-list-sheet :is(small, strong, p) {
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-list-sheet .fx-profile-film {
+  display: grid;
+  gap: 6px;
+}
+.flixie-web .fx-list-sheet .fx-full-ranking .fx-text-button {
+  min-height: 44px;
+}
+.flixie-web .fx-list-sheet .fx-list-danger {
+  margin-top: 26px;
+  color: var(--fx-ink);
+  text-decoration: underline;
+}
+.flixie-web .fx-list-choices button {
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  padding-inline: 6px;
+}
+.flixie-web .fx-list-choices button[aria-pressed='true'] {
+  background: var(--fx-lift);
+  color: var(--fx-purple);
+}
+.flixie-web .fx-list-choices button small {
+  display: block;
+  color: var(--fx-muted);
+  font-weight: 500;
+  margin-top: 4px;
+}
+.flixie-web .fx-list-choices button:disabled {
+  opacity: 0.65;
+}
+@container profile (max-width: 780px) {
+  .flixie-web .fx-stats-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .flixie-web .fx-stat-chart {
+    gap: 2px;
+  }
+  .flixie-web .fx-stat-chart > * {
+    flex-basis: 22px;
+  }
+}
+
+.flixie-web .fx-list-sheet .fx-full-ranking {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr));
+}
+.flixie-web .fx-list-sheet .fx-full-ranking > div {
+  min-width: 0;
+}
+.flixie-web .fx-list-sheet .fx-full-ranking small {
+  display: block;
+}
+.flixie-web .fx-list-sheet .fx-list-person input:first-child {
+  margin: 0;
+  accent-color: var(--fx-purple);
+}
+.flixie-web .fx-cinematic-watch .fx-add-to-lists {
+  width: 100%;
+  margin-block: 10px;
+}
+.flixie-web .fx-wrapped {
+  margin-bottom: 24px;
+}
+.flixie-web .fx-wrapped ~ h3 {
+  margin-top: 16px;
+}
+.flixie-web .fx-stat-films + .fx-stat-group {
+  margin-top: 14px;
+}
+@media (max-width: 365px) {
+  .flixie-web .fx-list-sheet .fx-full-ranking {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.flixie-web .fx-diary-people,
+.flixie-web .fx-diary-people a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.875rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-diary-people a {
+  min-height: 44px;
+}
+.flixie-web .fx-diary-people a:hover {
+  text-decoration: underline;
+}
+
+.flixie-web .fx-month-grid[data-view='week'] {
+  touch-action: pan-y pinch-zoom;
+}
+@container profile (max-width:320px) {
+  .flixie-web .fx-monthly .fx-week-heading h2 {
+    flex: 1 1 150px;
+  }
+  .flixie-web .fx-monthly .fx-week-heading .fx-text-button {
+    min-height: 38px;
+  }
+  .flixie-web .fx-refresh .fx-monthly {
+    gap: 6px;
+  }
+  .flixie-web .fx-monthly .fx-month-grid[data-view='week'] {
+    gap: 6px;
+  }
+}
