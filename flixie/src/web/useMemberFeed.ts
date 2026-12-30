@@ -1,3 +1,4 @@
+import type {CatalogueResult} from './catalogueSearch';
 import {createContext} from 'react';
 import {ApiError, SessionChanged, trendingMovieLimit, type PlanPage} from './api';
 import {useLoad} from './hooks';
@@ -5,6 +6,7 @@ import type {Activity, ContinuedShow, DiaryEntry, Film, Person, Plan} from './mo
 import type {FriendRequest} from './social';
 import type {WatchedPage} from './watchedLibrary';
 import type {DiaryPageData} from './diaryPage';
+import type {FriendOpinion} from './titleDetails';
 import type {WatchlistPosition} from './watchlistPosition';
 
 interface MemberFeed<T> {
@@ -21,10 +23,12 @@ const featuredFreshMs = 15 * 60 * 1000;
 export function createMemberCache() {
   return {
     // Full lists stay independent of the smaller Diary and Friends previews.
+    visits: feed<DiaryEntry[]>(),
     entries: feed<DiaryPageData | DiaryEntry[]>(),
     activity: feed<Activity[]>(),
     connections: feed<{friends: Person[]; requests: FriendRequest[]}>(),
     watched: feed<WatchedPage>(),
+    recentTitles: new Map<string, CatalogueResult>(),
     watchlistPositions: new Map<string, WatchlistPosition>(),
     soon: feed<Film[]>(),
     diary: feed<DiaryEntry[]>(),
@@ -33,9 +37,11 @@ export function createMemberCache() {
     plans: feed<Plan[]>(),
     activePlans: feed<Plan[] | PlanPage>(),
     trending: feed<Film[]>(featuredFreshMs),
+    cinema: feed<Film[]>(featuredFreshMs),
     selected: undefined as Film | undefined,
     ticket: feed<Film | null>(featuredFreshMs),
     artwork: Array.from({length: trendingMovieLimit}, () => feed<Film | null>(featuredFreshMs)),
+    trendingFriends: Array.from({length: trendingMovieLimit}, () => feed<FriendOpinion[]>(60_000)),
   };
 }
 

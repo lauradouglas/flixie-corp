@@ -34,6 +34,7 @@ async function setup({ wide = true, path = '/app/watchlist', initial = [notice()
   const reads: string[] = [];
   const me = account({ id: 'fictional-alex', externalId: 'fictional-alex-uid', username: 'fixture_alex', firstName: 'Alex', completedSetup: true, country: { abbreviation: 'GB' } }, 'fictional-alex-uid');
   const api = {
+    request:async()=>[],cinemaDiscovery:async()=>[],
     trendingMovies: async () => [],
     terms: async () => ({ accepted: true }), watchlist: async () => { libraryReads++; return []; }, watchlistDetails: async () => [], watchSoon: async () => [], diary: async () => [], continued: async () => [], friends: async () => [], plans: async () => [], profileFriends: async () => [], friendRequests: async () => [],
     inbox: async (_uid: string, _id: string, pageCursor?: string, _signal?: AbortSignal, mode?: 'count') => {
@@ -226,7 +227,8 @@ test('notification destinations close the panel even when the destination is the
 test('direct desktop inbox links open over Home; Escape and outside clicks dismiss with a usable fallback', async () => {
   const t = await setup({ path: '/app/notifications' });
   try {
-    assert(t.panel()); assert.match(t.doc.querySelector('main h1')!.textContent!, /Hello, Alex/);
+    assert(t.panel());
+    assert.match(t.doc.querySelector('main h1')!.textContent!, /^Good (morning|afternoon|evening), Alex$/);
     await act(async () => { t.panel()!.dispatchEvent(new t.dom.window.Event('cancel', { cancelable: true })); });
     assert.equal(t.panel(), null); assert.equal(t.dom.window.location.pathname, '/app');
     await t.click(t.bell());
@@ -269,4 +271,38 @@ test('changing accounts dismisses the private panel and late read completions ca
     assert.equal(t.panel(), null);
     await act(async () => complete()); assert.equal(t.panel(), null);
   } finally { await t.close(); }
+});
+
+test('Home behind the desktop inbox greets the member by local time at noon and 6pm', async context => {
+  const localTime = (hour: number, minute: number) => new Date(2026, 11, 20, hour, minute).getTime();
+  context.mock.timers.enable({ apis: ['Date'], now: localTime(11, 59) });
+  const t = await setup({ path: '/app/notifications' });
+  const greeting = () => t.doc.querySelector('main h1')?.textContent;
+  try {
+    assert(t.panel());
+    assert.equal(greeting(), 'Good morning, Alex');
+    context.mock.timers.setTime(localTime(12, 0));
+    await t.render();
+    assert.equal(greeting(), 'Good afternoon, Alex');
+    context.mock.timers.setTime(localTime(18, 0));
+    await t.render();
+    assert.equal(greeting(), 'Good evening, Alex');
+    assert(t.panel());
+  } finally { await t.close(); }
+});
+
+test('new members can dismiss the optional import prompt and return to the current page', async () => {
+  const t=await setup();
+  try {
+    let dismissed=0;
+    assert.equal(t.doc.querySelector('main .fxt-invite'),null);
+    await t.render({offerImport:true,dismissImport:()=>{dismissed++}});
+    const banner=t.doc.querySelector('main .fxt-invite')!;
+    assert.equal(banner.querySelector('a')?.getAttribute('href'),'/app/import');
+    await t.click(banner.querySelector('button'));
+    assert.equal(dismissed,1);
+    assert.equal(t.dom.window.location.pathname,'/app/watchlist');
+    await t.render({offerImport:false});
+    assert.equal(t.doc.querySelector('main .fxt-invite'),null);
+  } finally {await t.close();}
 });

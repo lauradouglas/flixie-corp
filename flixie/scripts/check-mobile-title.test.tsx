@@ -15,7 +15,7 @@ import type { Action } from '../src/web/actions';
 
 const output = resolve(`.impeccable/review/mobile-title-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review'), { recursive: true });
-const compiled = await build({ stdin: { contents: `export {default as PersonPage} from './src/web/PersonPage';export {TitlePage} from './src/web/pages';export {SessionContext} from './src/web/auth';export {websiteAnalytics} from './src/websiteAnalytics';export {default as ShowRating} from './src/web/ShowRating';`, resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, write: false, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' } });
+const compiled = await build({ stdin: { contents: `export {MyLists} from './src/web/MyLists';export {default as PersonPage} from './src/web/PersonPage';export {TitlePage} from './src/web/pages';export {SessionContext} from './src/web/auth';export {websiteAnalytics} from './src/websiteAnalytics';export {default as ShowRating} from './src/web/ShowRating';`, resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, write: false, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' } });
 await writeFile(output, compiled.outputFiles[0].contents);
 const runtime = await import(pathToFileURL(output).href);
 after(() => unlink(output));
@@ -402,6 +402,28 @@ test('a mobile TV page retains its show rating and season actions', async () => 
     assert(t.dom.window.document.querySelector('#title-episodes'));
   } finally { await t.close(); }
 });
+
+for(const kind of ['movie','show'] as const){
+ test('signed-in '+kind+' list picker loads on demand and writes the selected media type',async()=>{
+  const t=await setup(kind);
+  try{
+   const doc=t.dom.window.document;
+   const calls:string[]=[];
+   Object.assign(t.api,{assertIdentity:()=>{},profileLists:async()=>[{id:'list',canEdit:true,name:'Film club'}],
+    request:async(path:string,init:{body?:{movieIds:number[];showIds:number[]}})=>{
+     calls.push(path);
+     if(!init.body)return {listIds:[]};
+     assert.deepEqual(init.body,kind==='show'?{movieIds:[],showIds:[348]}:{movieIds:[348],showIds:[]});
+     return {items:[{listId:'list',[kind+'Id']:348}]};
+    }});
+   assert.equal(doc.querySelector('dialog'),null);
+   await t.click('.fx-add-to-lists');await t.click('.fx-list-sheet input[type="checkbox"]');
+   await t.click('.fx-list-sheet .fx-primary');
+   assert.deepEqual(calls,['/users/fictional-owner/lists/containing/'+kind+'/348','/users/fictional-owner/lists/list/items']);
+   assert.equal(doc.querySelector('.fx-list-sheet'),null);
+  }finally{await t.close()}
+ });
+}
 
 test('mobile title actions retain movie watchlist, favourite, review, provider and score-info outcomes', async () => {
   const t = await setup('movie');
@@ -1169,5 +1191,44 @@ test('private movie details follow the viewer and revision and ignore late resul
     if (observer) Object.defineProperty(globalThis, 'IntersectionObserver', observer);
     else Reflect.deleteProperty(globalThis, 'IntersectionObserver');
     await t.close();
+  }
+});
+
+test('a confirmed removal refreshes the open list even if the overview resolves immediately', async () => {
+  const t = await setup('movie');
+  try {
+    let present = true, reads = 0;
+    Object.assign(t.api, {
+      assertIdentity: () => {},
+      profileLists: async () => [{ id: 'mine', ownerId: 'fictional-owner', canEdit: true, isOwner: true,
+        scope: 'PERSONAL', visibility: 'PRIVATE', name: 'Weekend films', count: present ? 1 : 0, posters: [], updatedAt: '' }],
+      profileListItems: async () => { reads++; return present ? [t.title] : []; },
+      request: async (path: string, options: {method: string}) => {
+        assert.equal(path, '/users/fictional-owner/lists/mine/movies/348');
+        assert.equal(options.method, 'DELETE');
+        present = false;
+        return { removed: true };
+      },
+    });
+    await t.renderNode(createElement(runtime.MyLists));
+    await t.click('.fx-profile-list-links button');
+    await t.click('dialog [aria-label="Remove Alien from list"]');
+    await t.click('dialog .fx-primary');
+    assert.equal(reads, 2);
+    assert.equal(t.dom.window.document.querySelectorAll('dialog .fx-profile-film').length, 0);
+    assert.match(t.dom.window.document.querySelector('dialog')!.textContent!, /No films or shows yet/);
+  } finally { await t.close(); }
+});
+
+test('the reviews section opens the show review form or asks a guest to sign in', async () => {
+  for (const guest of [false,true]) {
+    const t=await setup('show',guest);
+    try {
+      await t.click('#title-reviews .fx-write-review');
+      const action=t.opens.at(-1)!;
+      assert.equal(action.type,guest?'login':'rate-show');
+      if(action.type==='rate-show')assert.equal(action.film.kind,'show');
+      assert.equal(t.changes.length,0);
+    } finally {await t.close();}
   }
 });

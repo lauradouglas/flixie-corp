@@ -254,7 +254,7 @@ test('restoring a saved sign-in never flashes guest Home before the member Home'
   await render({loading:true});assert(t.doc.querySelector('.fx-startup'));assert.notEqual(t.doc.querySelector('h1')?.textContent,'Your next good watch.');assert(!t.doc.querySelector('.fx-discovery-main'));
   await render({loading:true,identity:{uid:'fictional-slow-owner'}});assert(t.doc.querySelector('.fx-startup'));assert(!t.doc.querySelector('.fx-discovery-main'));
   await render({loading:false,identity:{uid:'fictional-slow-owner'},user:{id:'fixture-member',externalId:'fictional-slow-owner',username:'fixture_alex',firstName:'Alex',country:'GB',avatar:{},profileBadges:[],completedSetup:true}});
-  assert.equal(t.doc.querySelector('h1')?.textContent,'Hello, Alex.');assert.equal(t.doc.querySelector('.fx-startup'),null);assert(!t.doc.querySelector('.fx-discovery-main'));
+  assert.match(t.doc.querySelector('h1')?.textContent ?? '',/^Good (morning|afternoon|evening), Alex$/);assert.equal(t.doc.querySelector('.fx-startup'),null);assert(!t.doc.querySelector('.fx-discovery-main'));
  }finally{await t.close();}
 });
 
@@ -494,7 +494,7 @@ test('member navigation keeps the header and one complete footer available while
   assert.ok(t.doc.querySelector('.fx-page-column .fx-analytics-panel'));
   assert.equal(t.doc.querySelectorAll('footer').length,1);
   assert.equal(t.doc.querySelector('.fx-sidebar'),null);
-  for(const path of ['/app','/app/explore','/app/watchlist','/app/diary','/app/friends','/app/plans'])assert(header.querySelector(`nav a[href="${path}"]`));
+  for(const path of ['/app','/app/search','/app/watchlist','/app/diary','/app/friends','/app/plans'])assert(header.querySelector(`nav a[href="${path}"]`));
   for(const path of ['/download','/about'])assert(t.doc.querySelector(`footer a[href="${path}"]`));
   const log=[...t.doc.querySelectorAll('button')].find(button=>button.textContent?.trim()==='Log a watch')!;
   await act(async()=>log.click());

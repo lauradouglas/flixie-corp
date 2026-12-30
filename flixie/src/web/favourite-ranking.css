@@ -5,6 +5,8 @@
 .flixie-web .fx-ranking-content { padding: 22px 26px; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-color: var(--fx-line) transparent; scrollbar-width: thin; }
 .flixie-web .fx-ranking-intro, .flixie-web .fx-ranking-help { color: var(--fx-muted); font-size: var(--fx-type-control); line-height: 1.5; }
 .flixie-web .fx-ranking-help { margin-top: 14px; }
+.flixie-web .fx-ranking-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin-top: 8px; color: var(--fx-muted); font-size: .875rem; overflow-wrap: anywhere; }
+.flixie-web .fx-ranking-content .fx-text-button { min-height: 44px; overflow-wrap: anywhere; }
 .flixie-web .fx-ranking-list { list-style: none; padding: 0; margin: 22px 0 0; }
 .flixie-web .fx-ranking-list li { display: grid; grid-template-columns: 1.5rem 48px minmax(0,1fr) auto; align-items: center; gap: 14px; padding-block: 14px; }
 .flixie-web .fx-ranking-list li + li { border-top: 1px solid var(--fx-line); }

@@ -1,3 +1,4 @@
+import {useFilmScores} from './filmScores';
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -134,9 +135,13 @@ export function FriendsSection({
   onSignIn: () => void;
 }) {
   const { user } = useSession();
-  const opinions = result.data?.opinions;
+  const visible = useFilmScores().visible(film);
+  const source = result.data?.opinions;
+  const opinions = visible || !source ? source : {
+    ...source, average: null, ratedCount: 0, friends: source.friends.map(f => ({ ...f, rating: null }))
+  };
   if (user && film.kind === "movie" && opinions?.friends.length) {
-    return <MovieFriends title={film.title} opinions={opinions} />;
+    return <MovieFriends key={String(visible)} hideScores={!visible} title={film.title} opinions={opinions} />;
   }
   return (
     <section

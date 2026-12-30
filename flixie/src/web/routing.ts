@@ -12,6 +12,7 @@ export type WebRoute =
         | "profile"
         | "plans"
         | "notifications"
+        | "settings" | "import" | "collections"
         | "sign-in"
         | "join"
         | "search";
@@ -31,6 +32,9 @@ export function appRouteTitle(route: WebRoute): string | undefined {
     case 'explore': return 'Explore Films & TV | Flixie';
     case 'watchlist': return route.view === 'watched' ? 'Your Watched History | Flixie' : 'Your Watchlist | Flixie';
     case 'diary': return 'Your Film Diary | Flixie';
+    case 'settings': return 'Settings | Flixie';
+    case 'import': return 'Import your library | Flixie';
+    case 'collections': return 'Collections | Flixie';
     case 'friends': return 'Your People | Flixie';
     case 'profile': return 'Your Profile | Flixie';
     case 'user-profile': return 'Member Profile | Flixie';
@@ -62,6 +66,7 @@ export function parseRoute(path: string, search = ""): WebRoute {
     "friends",
     "profile",
     "plans",
+    "settings", "import", "collections",
     "notifications",
     "sign-in",
     "join",

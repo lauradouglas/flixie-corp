@@ -14,22 +14,23 @@ import { localCalendarDay } from "./watchPlanCreation";
 import "./watch-log.css";
 import "./watch-log-editor.css";
 
-function initialDraft(initialRating?: number): WatchDraft {
+function initialDraft(initialRating?: number,initialDate?:string): WatchDraft {
   return {
-    date: localCalendarDay(), noDate: false, companions: [], externalName: "",
+    date: initialDate || localCalendarDay(), noDate: false, companions: [], externalName: "",
     rating: initialRating ?? null, recommended: null, notes: "", cinema: false,
     reviewTitle: "", reviewBody: "", spoilers: false, includeReview: true,
   };
 }
 
-export function WatchLog({ film, initialRating, onClose, onSaved }: {
+export function WatchLog({ film, initialRating, initialDate,onClose, onSaved }: {
   film: Film;
   initialRating?: number;
+  initialDate?:string;
   onClose: () => void;
-  onSaved: (includedReview: boolean) => void;
+  onSaved: (includedReview: boolean,date?:string) => void;
 }) {
   const { api, user } = useSession();
-  const [draft, setDraft] = useState(() => initialDraft(initialRating));
+  const [draft, setDraft] = useState(() => initialDraft(initialRating,initialDate));
   const [checkpoint] = useState<WatchCheckpoint>(() => ({ draftId: crypto.randomUUID(), actorUid: user?.externalId ?? "", owner: user?.id ?? "", movieId: film.id, watchEntryId: null }));
   const [busy, setBusy] = useState(false), [watchSaved, setWatchSaved] = useState(false);
   const [uncertain, setUncertain] = useState(false), [error, setError] = useState("");
@@ -56,7 +57,7 @@ export function WatchLog({ film, initialRating, onClose, onSaved }: {
         signupJourney().recordLog(signupOwner(checkpoint.actorUid, checkpoint.owner));
         if (active.current) setWatchSaved(true);
       });
-      if (active.current) onSaved(result.includedReview);
+      if (active.current) onSaved(result.includedReview,draft.noDate?undefined:draft.date);
     } catch (failure) {
       if (!active.current) return;
       if (failure instanceof WatchDraftError) {

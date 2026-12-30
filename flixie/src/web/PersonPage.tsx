@@ -1,10 +1,11 @@
+import {useFilmScores} from './filmScores';
 import PersonFavourite from './PersonFavourite';
 import type { PageActions } from './pages';
 import { usePublicPageMetadata } from './publicPageMetadata';
 import Footer from "../components/Footer";
 import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ExternalLink, Users } from "lucide-react";
-import { useSession } from "./auth";
+import { useSession, SessionContext } from "./auth";
 import { Empty, ErrorState, FilmCard, Link, Loading, Poster, Sheet } from "./components";
 import PublicBrowseHeader from './PublicBrowseHeader';
 import { useLoad } from "./hooks";
@@ -74,9 +75,9 @@ function CreditCard({ credit }: { credit: TalentCredit }) {
     {roles && <small>{roles}</small>}
   </Link>;
 }
-function KnownFor({ credits, memberActions }: { credits: TalentCredit[]; memberActions?: PageActions }) {
-  return <section id="person-known-for" className="fx-person-section" aria-labelledby="person-known-for-heading">
-    <div className="fx-section-head"><h2 id="person-known-for-heading">Known for</h2></div>
+function KnownFor({ credits, memberActions, watched=false }: { watched?:boolean; credits: TalentCredit[]; memberActions?: PageActions }) {
+  const id=watched?'person-watched':'person-known-for';return <section id={id} className="fx-person-section" aria-labelledby={id+'-heading'}>
+    <div className="fx-section-head"><h2 id={id+'-heading'}>{watched?'You’ve watched them in':'Known for'}</h2></div>
     <div className="fx-person-known-grid">
       {credits.map(credit => {
         const key = `${credit.kind}:${credit.id}`;
@@ -90,12 +91,45 @@ function KnownFor({ credits, memberActions }: { credits: TalentCredit[]; memberA
     </div>
   </section>;
 }
-const roles = [["all", "All roles"], ["acting", "Acting"], ["directing", "Directing"], ["writing", "Writing"], ["production", "Production"]] as const;
-
-function Filmography({ credits }: { credits: TalentCredits }) {
+async function watchedCredits(api: import('./api').FlixieApi, user: import('./models').Account, signal: AbortSignal) {
+  const keys = new Set<string>();
+  for (const kind of ['movie','show'] as const) {
+    let cursor: string | undefined;
+    const cursors = new Set<string>();
+    do {
+      const page = await api.watchedLibrary(user.externalId, user.id, {kind, query:'',sort:'dateDesc'}, signal, cursor);
+      for (const {film} of page.items) keys.add(film.kind+':'+film.id);
+      cursor = page.nextCursor ?? undefined;
+      if (cursor && cursors.has(cursor)) throw Error('Could not load watched credits.');
+      if (cursor) cursors.add(cursor);
+    } while (cursor);
+  }
+  return keys;
+}
+function CreditHighlights({credits,actions}:{credits:TalentCredit[],actions?:PageActions}){
+ const session=useContext(SessionContext),user=actions?session?.user:null,scores=useFilmScores();
+ const seen=useLoad('seen-credits:'+user?.id+':'+!!credits.length,async signal=>user&&credits.length?watchedCredits(session.api,user,signal):null);
+ const watched=credits.filter(c=>seen.data?.has(c.kind+':'+c.id));
+ const top=credits.filter(c=>c.rating>0&&scores.visible(c)).sort((a,b)=>b.rating-a.rating)[0];
+ return <>{!!watched.length&&<KnownFor credits={watched.slice(0,6)} memberActions={actions} watched/>}
+ {seen.error&&<button className="fx-text-button" onClick={seen.retry}>Retry watched credits</button>}
+ {top&&!scores.enabled&&<p className="fx-muted">Highest rated · <Link to={titlePath(top.id,top.kind)}>{top.title}</Link> · {top.rating.toFixed(1)}/10</p>}</>
+}
+function Filmography({ credits, personal }: { credits: TalentCredits; personal?: boolean }) {
+  const session=useContext(SessionContext),user=personal?session?.user:null;
+  const [filter,choose]=useState('all');
+  const mine=useLoad((user?.id??'guest')+':'+filter,async signal=>{
+    if(!user||filter==='all')return null;
+    const {api}=session;
+    if (filter==='watched') return watchedCredits(api,user,signal);
+    const titles=
+      filter==='watchlist'?await api.watchlist(user.id,signal):await api.userProfile('me',signal).then(p=>[...p.movies,...p.shows]);
+    return new Set(titles.map(f=>f.kind+':'+f.id))
+  });
   const [role, setRole] = useState<CreditRole>("all"), [media, setMedia] = useState<"all" | MediaKind>("all");
   const [sort, setSort] = useState<CreditSort>("newest"), [query, setQuery] = useState(""), [year, setYear] = useState("");
   const [limit, setLimit] = useState(24);
+  const roles = [["all", "All roles"], ["acting", "Acting"], ["directing", "Directing"], ["writing", "Writing"], ["production", "Production"]] as const;
   const { counts, years } = useMemo(() => {
     const counts: Record<CreditRole, number> = {all: 0, acting: 0, directing: 0, writing: 0, production: 0};
     const years = new Set<string>();
@@ -105,23 +139,24 @@ function Filmography({ credits }: { credits: TalentCredits }) {
     }
     return { counts, years: [...years].sort().reverse() };
   }, [credits.all]);
-  const selected = useMemo(() => selectTalentCredits(credits.all, {role, media, sort, query, year}),
-    [credits.all, role, media, sort, query, year]);
-  function reset() { setRole("all"); setMedia("all"); setQuery(""); setYear(""); setLimit(24); }
+  const selected = useMemo(() => selectTalentCredits(credits.all, {role, media, sort, query, year}).filter(f=>!user||filter==='all'||mine.data?.has(f.kind+':'+f.id)),
+    [credits.all, role, media, sort, query, year, user, filter, mine.data]);
+  function reset() { choose('all');setRole("all"); setMedia("all"); setQuery(""); setYear(""); setLimit(24); }
   return <section className="fx-person-section" id="person-credits" aria-labelledby="person-credits-heading">
     <div className="fx-section-head"><h2 id="person-credits-heading">Filmography</h2><span className="fx-muted">{credits.all.length} titles</span></div>
     <div className="fx-person-role-filters" aria-label="Credit role">
       {roles.filter(([key]) => key === "all" || counts[key] > 0).map(([key, label]) =>
         <button key={key} type="button" aria-pressed={role === key} onClick={() => { setRole(key); setLimit(24); }}>{label}<span>{counts[key]}</span></button>)}
     </div>
-    <div className="fx-person-credit-filters">
+    <div className="fx-person-credit-filters" data-personal={user ? 'true' : undefined}>
+      {user&&<label>Your library<select value={filter} onChange={e=>{choose(e.target.value);setLimit(24)}}><option value="all">All titles</option><option value="watched">Watched</option><option value="watchlist">Watchlist</option><option value="favourites">Favourites</option></select></label>}
       <label>Search credits<input type="search" value={query} onChange={e => { setQuery(e.target.value); setLimit(24); }} placeholder="Title, character or job" /></label>
       <label>Type<select value={media} onChange={e => { setMedia(e.target.value as "all" | MediaKind); setLimit(24); }}><option value="all">Films &amp; TV</option><option value="movie">Films</option><option value="show">TV</option></select></label>
       <label>Year<select value={year} onChange={e => { setYear(e.target.value); setLimit(24); }}><option value="">All years</option>{years.map(y => <option key={y}>{y}</option>)}</select></label>
-      <label>Sort<select value={sort} onChange={e => { setSort(e.target.value as CreditSort); setLimit(24); }}><option value="newest">Newest released</option><option value="oldest">Oldest first</option><option value="popular">Most popular</option></select></label>
+      <label>Sort<select value={sort} onChange={e => { setSort(e.target.value as CreditSort); setLimit(24); }}><option value="newest">Newest released</option><option value="oldest">Oldest first</option><option value="popular">Most popular</option><option value="rating">Highest rated</option></select></label>
     </div>
     <p className="fx-person-result-count" role="status">{selected.length} {selected.length === 1 ? "title" : "titles"}{selected.length > limit ? ` · showing ${limit}` : ""}</p>
-    {selected.length ? <div className="fx-person-credit-grid">{selected.slice(0, limit).map(c => <CreditCard credit={c} key={`${c.kind}:${c.id}`} />)}</div> :
+    {user&&filter!=='all'&&mine.loading?<p role="status">Checking your library…</p>:mine.error?<ErrorState message={mine.error} retry={mine.retry}/>:selected.length ? <div className="fx-person-credit-grid">{selected.slice(0, limit).map(c => <CreditCard credit={c} key={`${c.kind}:${c.id}`} />)}</div> :
       <Empty title={credits.all.length ? "No matching credits" : "No credits available yet"}>{credits.all.length ? <>Try another role, title or year. <button className="fx-text-button" onClick={reset}>Clear filters</button></> : "Film and TV work will appear here when available."}</Empty>}
     {selected.length > limit && <button className="fx-button fx-person-more" onClick={() => setLimit(n => n + 24)}>Show more credits<ArrowRight size={17} aria-hidden="true" /></button>}
   </section>;
@@ -165,7 +200,7 @@ export function PersonContent({ person, credits, creditState, favouriteAction, f
       <PersonSectionLinks hasPhotos={person.photos.length > 0} hasKnownFor={!!highlights} />
       {highlights}
     </div>
-    {creditState?.loading ? <div id="person-credits"><Loading layout="collection" label="Loading credits…" /></div> : creditState?.error ? <div id="person-credits"><ErrorState message={creditState.error} retry={creditState.retry} /></div> : credits ? <Filmography credits={credits} /> : null}
+    {creditState?.loading ? <div id="person-credits"><Loading layout="collection" label="Loading credits…" /></div> : creditState?.error ? <div id="person-credits"><ErrorState message={creditState.error} retry={creditState.retry} /></div> : credits ? <><CreditHighlights credits={credits.all} actions={memberActions}/><Filmography credits={credits} personal={!!memberActions} /></> : null}
     <Photos person={person} />
     {!memberActions && <DownloadPrompt />}
     <p className="fx-small fx-muted">Person information, photos and credits supplied by TMDB.</p>

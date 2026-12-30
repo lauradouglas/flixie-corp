@@ -83,7 +83,10 @@ const auth={currentUser:null};
 export const getAuth=()=>auth;
 export function onIdTokenChanged(_,listener){control.listeners.add(listener);queueMicrotask(()=>listener(auth.currentUser));return()=>control.listeners.delete(listener);}
 export const browserLocalPersistence={}; export const setPersistence=async()=>{};export const connectAuthEmulator=()=>{};
-export class OAuthProvider{constructor(id){this.providerId=id;}} export class GoogleAuthProvider{providerId='google.com';}
+export class OAuthProvider{constructor(id){this.providerId=id;}} export const EmailAuthProvider = { credential: () => { throw Error('Unexpected account action'); } };
+export async function reauthenticateWithCredential(){throw Error('Unexpected account action');}
+export const reauthenticateWithPopup = reauthenticateWithCredential, updatePassword = reauthenticateWithCredential;
+export class GoogleAuthProvider{providerId='google.com';}
 function complete(){const user={uid:'fictional-signup',email:'fixture@example.invalid',getIdToken:async()=> 'fictional-token'};auth.currentUser=user;control.listeners.forEach(fn=>fn(user));return {user};}
 control.restore=()=>complete();
 export const signInWithEmailAndPassword=async()=>{control.calls.push('email-sign-in');return complete();};

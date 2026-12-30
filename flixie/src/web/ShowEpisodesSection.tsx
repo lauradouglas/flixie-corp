@@ -1,3 +1,4 @@
+import { EpisodeMessage } from './EpisodeMessage';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, CheckCheck, ChevronRight, Undo2 } from 'lucide-react';
 import { useSession } from './auth';
@@ -10,6 +11,9 @@ import { imageUrl, viewDate, type JsonObject } from './models';
 import { episodeReleased, remainingEpisodes, seasonWithProgress, showEpisodeSpoilers, viewingPosition, watchedCount,
   type SeasonProgressChange, type EpisodeSpoilerChoice, type ShowEpisode, type ShowSeason } from './showSeasons';
 import './show-seasons.css';
+import {updateReminder} from './seasonReminder';
+import {episodePreference} from './memberActions';
+import {SeasonTools,seasonFinished} from './SeasonTools';
 
 interface Props {
   id: number;
@@ -38,6 +42,7 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
   const [jump, setJump] = useState<number>();
   const [expanded, setExpanded] = useState(false);
   const [spoilerChoice, setSpoilerChoice] = useState<EpisodeSpoilerChoice>();
+  const [changed,setChanged]=useState<number>();
   const [busy, setBusy] = useState<number | 'season' | null>(null);
   const [receipt, setReceipt] = useState<SeasonProgressChange>();
   const [picker, setPicker] = useState<{episodeId?: number}>();
@@ -263,6 +268,12 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
               </div>
             </div>
           </div>
+          <p className="fx-small fx-muted">{user
+            ? `${season.watchedIds?.length ?? episodes.filter(episode => episode.watched).length} of ${season.episodeCount ?? episodes.length} watched`
+            : 'Sign in to track what you’ve watched.'}</p>
+          {user&&season.number>0&&<SeasonTools key={season.id} showId={id} season={season.number} episodes={episodes} total={season.episodeCount??season.episodes.length} disabled={busy!==null||loading||!!loadError} changed={changed===season.number} reload={()=>{setChanged(season.number);retry();onChange()}}/>}
+          {error && <p role="alert" className="fx-form-error">{error}</p>}
+          <p className="fx-sr-only" role="status">{status}</p>
           {indexed && detail.loading ? <Loading layout="episodes" label="Loading episodes…"/>
             : indexed && detail.error ? <ErrorState message={detail.error} retry={retry}/>
             : !episodes.length ? <p>No episodes are listed for this season yet.</p>

@@ -99,6 +99,11 @@ test('profile search reuses loaded favourites and applies confirmed additions, r
     const change = JSON.parse(String(init?.body));
     return Response.json({userId:user.id, kind:'movie', items:records(change.ids ? [559,348] : change.enabled ? [348,559] : [348])});
   });
+  // These separate overview reads are not part of the favourites flow.
+  api.profileLists = async () => [];
+  api.continued = async () => [];
+  api.profileSection = async () => ({items:[], nextCursor:null});
+  api.savedProviders = async () => [];
   const t = await setup(api);
   const byLabel = (label: string) => t.dom.window.document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
   const click = (button: HTMLButtonElement) => act(async () => button.click());
@@ -113,13 +118,16 @@ test('profile search reuses loaded favourites and applies confirmed additions, r
     assert.equal(t.dialog(),null);
     assert.match(document.body.textContent!,/2\. Spider-Man 3/);
     assert.deepEqual(calls.splice(0),['GET /profiles/me','GET /search','PUT /profiles/me/favourites/movie']);
-    await click(byLabel('Rank favourite films'));
+    await click(byLabel('Edit ranking for favourite films'));
     assert.deepEqual(calls.splice(0),['GET /users/fictional-owner/movie/favorites']);
     await click(byLabel('Move Spider-Man 3 up'));
     await click(t.button('Save ranking'));
     assert.match(document.body.textContent!,/1\. Spider-Man 3/);
     assert.deepEqual(calls.splice(0),['PUT /profiles/me/favourites/movie']);
+    await click(byLabel('Edit ranking for favourite films'));
+    assert.deepEqual(calls.splice(0),['GET /users/fictional-owner/movie/favorites']);
     await click(byLabel('Remove Spider-Man 3 from favourites'));
+    await click(t.button('Confirm removal'));
     assert.equal(byLabel('Remove Spider-Man 3 from favourites'),null);
     assert.match(document.body.textContent!,/1\. Alien/);
     assert.deepEqual(calls,['PUT /profiles/me/favourites/movie']);

@@ -1,3 +1,13 @@
+import { CloseDirectory } from './CloseFriends';
+import { SocialSpace } from './SocialSpace';
+import {useFilmScores} from './filmScores';
+import {usePhoneViewport} from './phoneViewport';
+import ReviewActions from './ReviewActions';
+import {usePersonalPicks} from './PersonalPicks';
+import {ActivityReaction,HomeWelcome,PhoneDiscovery} from './PhoneHome';
+import {DesktopFeature,CinemaRail} from './DesktopBrowse';
+import {UsersRound} from 'lucide-react';
+import {PhoneRail} from './PhoneBrowse';
 import { usePublicPageMetadata } from './publicPageMetadata';
 import {PicksHomeSection} from '../editorial/PicksPage';
 import { titleMetadata } from '../titleMetadata';
@@ -9,11 +19,14 @@ import { ProviderOverview } from "./ProviderOverview";
 import { useTitleViewing } from './useTitleViewing';
 import MobileFilmActions, {MobileFilmAvailability} from './MobileFilmActions';
 import { DiaryRow, DiaryViews, PagedDiary } from "./Diary";
-import { ShowMore } from './ShowMore';
 import { useDiaryPage } from "./useDiaryPage";
+import { ShowMore } from './ShowMore';
+
+import {MemberDiary} from './MemberDiary';
 import { homeSavedFilms, homeWatchlistPreview } from "./homeSelection";
 import { useWatchlistItems, type WatchlistLibrary } from './useWatchlistLibrary';
 import { MemberCache, useMemberFeed } from './useMemberFeed';
+import {TitleLists} from './TitleLists';
 import TitleFavourite from './TitleFavourite';
 import TitleTrailer from './TitleTrailer';
 import CommunityRating from './CommunityRating';
@@ -21,6 +34,8 @@ import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './
 import { TitleCredits } from './TitleCredits';
 import './community-rating.css';
 import { DeferredTitleSection, useTitleSection } from './DeferredTitleSection';
+import {updateReminder} from './seasonReminder';
+import {HomeSeasonReminder} from './SeasonTools';
 import ShowSeasons from './ShowEpisodesSection';
 import { EpisodePosition } from './CurrentEpisode';
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -44,7 +59,6 @@ import {
   Empty,
   ErrorState,
   FilmCard,
-  FilmMeta,
   Link,
   Loading,
   Poster,
@@ -68,7 +82,7 @@ import {
   type Film,
   type TitleReview,
 } from "./models";
-import { profilePath, titlePath } from "./routing";
+import { personPath, profilePath, titlePath } from "./routing";
 import { activityTarget, reactionKey, type ReactionSummary } from './reactionState';
 import { ActivityReactions } from './ActivityReactions';
 import FriendManager from './FriendManager';
@@ -92,6 +106,7 @@ export interface PageActions {
   save: (film: Film, enabled: boolean) => Promise<void>;
   saved: (film: Film) => boolean;
   busyIds: Set<string>;
+  refreshLibrary?: () => void;
   episodeChanged?: (showId: number) => void;
   toast: (message: string) => void;
 }
@@ -127,7 +142,8 @@ function activityVerb({kind, progress, review}: Activity) {
   if (kind.includes("watched")) return "watched";
   return "shared";
 }
-export function ActivityRows({ items, actions }: { items: Activity[]; actions?: (item: Activity) => React.ReactNode }) {
+export function ActivityRows({ items, actions, reacts=false }: { items: Activity[]; reacts?:boolean; actions?: (item: Activity) => React.ReactNode }) {
+  const scores=useFilmScores();
   return (
     <div>
       {items
@@ -142,7 +158,7 @@ export function ActivityRows({ items, actions }: { items: Activity[]; actions?: 
                 <Link to={titlePath(item.film!.id, item.film!.kind)}>
                   <strong>{item.film!.title}</strong>
                 </Link>
-                {item.rating !== null && (
+                {scores.visible(item.film) && item.rating !== null && (
                   <span className="fx-score"> {item.rating}/10</span>
                 )}
               </p>
@@ -151,6 +167,7 @@ export function ActivityRows({ items, actions }: { items: Activity[]; actions?: 
                 : <p className="fx-feed-review">{item.review.body}</p>)}
               <time dateTime={item.createdAt}>{viewDate(item.createdAt)}</time>
               {actions?.(item)}
+              {reacts&&item.person.id&&item.id&&item.kind&&<ActivityReaction item={item}/>}
             </div>
             <span className="fx-activity-poster" aria-hidden="true"><Poster film={item.film!}/></span>
           </div>
@@ -182,6 +199,7 @@ export function ContinueCard({
     setError("");
     try {
       await api.markEpisode(owner, show.showId, next.id);
+      updateReminder(owner,show.showId,next.seasonNumber,'check');
       setMarked(next.id);
       actions.episodeChanged?.(show.showId);
       onMarked();
@@ -258,11 +276,11 @@ export function HomePage({
   const chart = trending.data ?? [];
   const savedFallback = !next && !trending.loading && !chart.length;
   const spotlight = savedFallback ? savedPreview.map(entry => entry.film) : chart;
-  const more = savedFallback ? homeSavedFilms([], savedTitles.filter(f => !spotlight.includes(f))) : savedPreview;
   // A partial list has the wrong order. Inserting releases at the front of
   // an existing scroller also makes browsers anchor it to the wrong film.
   const ordering = library.loading || (savedTitles.length > 0 && (soon.loading || details.loading));
   const shown = ordering ? [] : homeWatchlistPreview(soon.data, savedTitles);
+  const phone=usePhoneViewport();
   const savedShelf = useRef<HTMLDivElement>(null);
   const [shelfEdge, setShelfEdge] = useState({ start: true, end: true });
   const previewKey = shown.map(({film}) => `${film.kind}:${film.id}`).join(',');
@@ -277,37 +295,112 @@ export function HomePage({
     if (savedShelf.current) observer?.observe(savedShelf.current);
     window.addEventListener('resize', measureShelf);
     return () => { observer?.disconnect(); window.removeEventListener('resize', measureShelf); };
-  }, [previewKey]);
+  }, [previewKey,phone]);
   function scrollSaved(direction: -1 | 1) {
     const node = savedShelf.current;
     if (node) node.scrollBy({left: direction * node.clientWidth, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   }
-  return (
-    <>
-      <div className="fx-welcome">
-        <h1>Hello, {user.firstName || user.username}.</h1>
+  const [reminderRevision,recheck]=useState(0);
+  const reminder=<HomeSeasonReminder revision={reminderRevision}/>;
+  const personal=usePersonalPicks(), picks=personal.picks;
+  const discover = picks.length ? picks : chart.filter(f=>!actions.saved(f)&&!personal.isHidden(f));
+  const suggestions = discover.length ? discover : savedTitles;
+  const continueSection=(<section className="fx-rail-section"><h2>Continue watching</h2>
+            {shows.data?.[0] ? (
+              <ContinueCard
+                key={shows.data[0].showId}
+                onMarked={()=>{shows.retry();recheck(n=>n+1)}}
+                show={shows.data[0]}
+                actions={actions}
+                owner={user.id}
+              />
+            ) : shows.error ? (
+              <ErrorState
+                message="TV progress could not be loaded."
+                retry={shows.retry}
+              />
+            ) : shows.loading ? (
+              <Loading layout="posterRows" count={1} label="Loading your shows…"/>
+            ) : (
+              <p className="fx-muted fx-rail-copy">
+                Your shows will appear here when you start tracking episodes.
+              </p>
+            )}
+          </section>);
+  const activitySection=(<section className="fx-rail-section"><SectionHeading to="/app/friends" label="View all">
+              Friends’ activity
+            </SectionHeading>
+            {friends.data?.length ? (
+              <ActivityRows reacts items={friends.data.slice(0, 3)} />
+            ) : friends.error ? (
+              <ErrorState
+                message="Friends’ activity could not be loaded."
+                retry={friends.retry}
+              />
+            ) : friends.loading ? <Loading layout="activity" label="Loading friends’ activity…"/> : (
+              <p className="fx-muted fx-rail-copy">
+                Your friends’ recent films will appear here.
+              </p>
+            )}
+          </section>);
+  if(phone) return <>
+    <div className="fxp">
+      <HomeWelcome user={user} plan={next} actions={actions}/>
+    </div>
+    {chart.length > 0 ? (
+      <FilmSpotlight key={user.id} films={chart} actions={actions} trending phone canSave={!library.loading && !library.error}/>
+    ) : trending.loading && <Loading layout="saved" label="Loading trending films…"/>}
+    {trending.error && <ErrorState message="Trending films could not be loaded." retry={trending.retry}/>}
+    <div className="fxp fxp-member">
+      {planFeed.error && <ErrorState message="Watch Plans could not be loaded." retry={planFeed.retry}/>}
+      {(shows.loading||shows.error||shows.data?.length) ? continueSection:null}
+      {reminder}
+      <PhoneDiscovery personal={personal} actions={actions} region={user.country}/>
+      {library.error&&<ErrorState message={library.error} retry={library.retry}/>}
+      <PhoneRail films={shown.map(item=>item.film)} heading="Your watchlist" showAll={false}>
+        <Link className="fx-text-button" to="/app/watchlist">Open Watchlist <ArrowRight size={17}/></Link>
+      </PhoneRail>
+      {activitySection}
+      <PicksHomeSection/>
+    </div>
+  </>;
+  return <div className="fxd fxd-home">
+    <div className="fx-home-tonight fxd-intro">
+      <HomeWelcome desktop user={user} plan={next} actions={actions}/>
+      <div className="fx-button-row">
+        <button className="fx-button fx-primary" onClick={()=>actions.open({type:'picker'})}><Shuffle size={18}/> Pick for me</button>
+        <button className="fx-button fx-home-pick" onClick={()=>actions.open({type:'picker',together:true})}>
+          <UsersRound size={18}/> Pick together
+        </button>
       </div>
-      <div className="fx-home-columns">
-        <div className="fx-primary-column">
-          <div className="fx-home-tonight">
-            {next ? <PlanTicket key={next.id} plan={next} owner={user.id} home
-              onOpen={() => actions.open({type:'plan',plan:next})}/> :
-              spotlight.length ? <FilmSpotlight key={user.id} films={spotlight} actions={actions}
-                trending={!savedFallback} canSave={!library.loading && !library.error}/> :
-              trending.loading || library.loading || planFeed.loading ? <Loading layout="saved" label="Loading films…"/> :
-              <Empty title="Find your next film">
-                <Link className="fx-text-button" to="/app/explore">Explore films &amp; TV <ArrowRight size={17}/></Link>
-              </Empty>}
-            <button type="button" className="fx-home-pick" aria-labelledby="home-pick-title"
-              aria-describedby="home-pick-description" onClick={() => actions.open({type:'picker'})}>
-              <img src="/web/pip-hoodie.png" width="56" height="59" alt=""/>
-              <span>
-                <strong id="home-pick-title">Pick for us tonight</strong>
-                <span id="home-pick-description">Choose a mood and who’s watching.</span>
-              </span>
-              <ArrowRight size={21} aria-hidden="true"/>
-            </button>
-          </div>
+    </div>
+    <div className="fxd-top-film">
+      {spotlight.length ? <FilmSpotlight key={user.id} films={spotlight} actions={actions}
+        trending={!savedFallback} canSave={!library.loading && !library.error}/> :
+        next ? <PlanTicket key={next.id} plan={next} owner={user.id} home onOpen={()=>actions.open({type:'plan',plan:next})}/> :
+        trending.loading || library.loading || planFeed.loading ? <Loading layout="saved" label="Loading films…"/> :
+        <Empty title="Find your next film"><Link className="fx-text-button" to="/app/explore">Explore films &amp; TV <ArrowRight size={17}/></Link></Empty>}
+    </div>
+    {trending.error && <ErrorState message="Trending films could not be loaded." retry={trending.retry}/>}
+    {reminder}
+    {personal.tools}
+    {(savedFallback&&!picks.length) || !suggestions.length ? (
+      <div className="fxd-duo fxd-progress">
+        {continueSection}
+        {activitySection}
+      </div>
+    ) : (
+      <div className="fxd-duo">
+        <DesktopFeature heading={picks.length?'For you':discover.length?'Explore films':'From your watchlist'}
+          films={suggestions} actions={actions} reason={picks.length?personal.reason:undefined}/>
+        <aside className="fxd-aside fx-rail">
+          {continueSection}
+          {activitySection}
+        </aside>
+      </div>
+    )}
+    <HomeCinema country={user.country}/>
+    <div className="fxd-saved">
           {library.error && <ErrorState message={library.error} retry={library.retry}/>}
           {planFeed.error ? <ErrorState message="Watch Plans could not be loaded." retry={planFeed.retry}/> :
             planFeed.data?.length === 0 && <span className="fx-visually-hidden">No film nights planned yet.</span>}
@@ -335,63 +428,8 @@ export function HomePage({
               {soon.error && <p className="fx-home-watchlist-note" role="alert">Watch soon picks could not be loaded. <button className="fx-text-button" onClick={soon.retry}>Try Watch soon again</button></p>}
             </section>
           )}
-          {more.length > 0 && <section>
-            <SectionHeading to="/app/watchlist" label="Watchlist">{savedFallback ? 'More from your watchlist' : 'Saved for another night'}</SectionHeading>
-            <div className="fx-saved-preview">
-              {more.map(({film,watchSoon}) => <article className="fx-soon" key={film.id}>
-                <Link className="fx-poster-button" to={titlePath(film.id)}><Poster film={film}/></Link>
-                <div className="fx-soon-copy">
-                  {watchSoon && <span className="fx-label"><BookmarkCheck size={14}/>Watch soon</span>}
-                  <h3><Link to={titlePath(film.id)}>{film.title}</Link></h3>
-                  <FilmMeta film={film}/>
-                  <button className="fx-text-button" onClick={() => actions.open({type:'options',film})}>Watch options <ArrowRight size={15}/></button>
-                </div>
-              </article>)}
-            </div>
-          </section>}
-        </div>
-        <aside className="fx-rail">
-          <section className="fx-rail-section">
-            <h2>Continue watching</h2>
-            {shows.data?.[0] ? (
-              <ContinueCard
-                key={shows.data[0].showId}
-                onMarked={shows.retry}
-                show={shows.data[0]}
-                actions={actions}
-                owner={user.id}
-              />
-            ) : shows.error ? (
-              <ErrorState
-                message="TV progress could not be loaded."
-                retry={shows.retry}
-              />
-            ) : shows.loading ? (
-              <Loading layout="posterRows" count={1} label="Loading your shows…"/>
-            ) : (
-              <p className="fx-muted fx-rail-copy">
-                Your shows will appear here when you start tracking episodes.
-              </p>
-            )}
-          </section>
-          <section className="fx-rail-section">
-            <SectionHeading to="/app/friends" label="View all">
-              Friends’ activity
-            </SectionHeading>
-            {friends.data?.length ? (
-              <ActivityRows items={friends.data.slice(0, 3)} />
-            ) : friends.error ? (
-              <ErrorState
-                message="Friends’ activity could not be loaded."
-                retry={friends.retry}
-              />
-            ) : friends.loading ? <Loading layout="activity" label="Loading friends’ activity…"/> : (
-              <p className="fx-muted fx-rail-copy">
-                Your friends’ recent films will appear here.
-              </p>
-            )}
-          </section>
-          <div className="fx-home-evening">
+    </div>
+              <div className="fx-home-evening">
             {(diary.loading || diary.error || diary.data?.[0]) && (
               <section className="fx-rail-section">
                 <SectionHeading to="/app/diary" label="Open diary">Last in your diary</SectionHeading>
@@ -401,14 +439,36 @@ export function HomePage({
               </section>
             )}
           </div>
-        </aside>
-      </div>
-      <PicksHomeSection/>
-    </>
-  );
+
+    <PicksHomeSection/>
+  </div>;
+}
+
+function HomeCinema({country}:{country:string}) {
+  const {api}=useSession();
+  const cache=useContext(MemberCache);
+  const cinema=useMemberFeed(cache?.cinema,country,signal=>api.cinemaDiscovery(country,signal));
+  if(cinema.loading)return <Loading layout="cinema" label="Checking cinema releases…"/>;
+  if(cinema.error)return <ErrorState message="Cinema listings could not be loaded." retry={cinema.retry}/>;
+  return <CinemaRail films={cinema.data??[]}/>;
 }
 export {default as WatchlistPage} from './Watchlist';
-export function DiaryPage({
+export function DiaryPage({user,revision,onSaved,onLog}:{user:Account;revision:number;onSaved:()=>void;onLog:()=>void}) {
+  const [weekly, setWeekly] = useState(() => new URLSearchParams(window.location.search).has('entry'));
+  const [month,setMonth] = useState<string>(), [week,setWeek] = useState<string>();
+  return <>
+    <div className="fx-library-switch" role="group" aria-label="Diary views">
+      <button aria-pressed={!weekly} onClick={()=>setWeekly(false)}>Film diary</button>
+      <button aria-pressed={weekly} onClick={()=>setWeekly(true)}>Weekly &amp; TV</button>
+    </div>
+    {weekly ? <div className="fx-user-profile fx-refresh">
+      <div className="fx-welcome fx-diary-heading"><h1>My diary</h1></div>
+      <MemberDiary user={user} revision={revision} initialMonth={month} initialWeek={week ?? new Date().toLocaleDateString('sv-SE')}
+        onSaved={(m,w)=>{setMonth(m);setWeek(w);onSaved();}}/>
+    </div> : <FilmDiaryPage user={user} revision={revision} onLog={onLog}/>}
+  </>;
+}
+function FilmDiaryPage({
   user,
   revision,
   onLog,
@@ -528,6 +588,7 @@ export function FriendsPage({
       cache.activity.snapshot = {key: user.id, data: current.filter(item => item.person.id !== id), savedAt: Date.now()};
     }
   }
+  const tab = typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('tab');
   const selected = people.some(person => person.id === filter) ? filter : '';
   return (
     <div className="fx-friends-page">
@@ -535,7 +596,10 @@ export function FriendsPage({
         <h1>Friends</h1>
         <button className="fx-button fx-primary" onClick={onPick}><Shuffle size={17}/>Pick for us tonight</button>
       </div>
-      <div className="fx-friends-columns">
+      <nav className="fxt-line fx-social-tabs" aria-label="Friends sections">
+        {['activity','close','communities','groups'].map((value,i)=><Link key={value} className={'fx-button '+((tab||'activity')===value?'fx-primary':'')} to={'/app/friends'+(i?'?tab='+value:'')}>{['Activity','Close Friends','Communities','Groups'][i]}</Link>)}
+      </nav>
+      {tab==='close'?<CloseDirectory changed={onChanged}/>:tab==='communities'||tab==='groups'?<SocialSpace key={user.id+tab+window.location.search} groups={tab==='groups'}/>:<div className="fx-friends-columns">
         <section className="fx-friends-feed">
           <h2>Recent activity</h2>
           <div className="fx-feed-tabs" role="group" aria-label="Activity feed">
@@ -564,14 +628,15 @@ export function FriendsPage({
           </>}
         </section>
         <FriendManager key={user.id} revision={revision} onChanged={() => {setRemoved([]);onChanged();}} onRemoved={removeActivity}/>
-      </div>
+      </div>}
     </div>
   );
 }
 export { PlansPage } from './PlansPage';
 export { default as SearchPage } from './SearchPage';
-function ReviewCard({ review }: { review: TitleReview }) {
+function ReviewCard({review,film,refresh}:{review:TitleReview;film:Film;refresh:()=>void}) {
   const [revealed, setRevealed] = useState(false);
+  const scores=useFilmScores();
   return (
     <article className="fx-review">
       <div className="fx-review-head">
@@ -580,7 +645,7 @@ function ReviewCard({ review }: { review: TitleReview }) {
           <Link to={profilePath(review.person.id)} className="fx-profile-name-link"><strong>{review.person.username}</strong></Link>
           <small>{review.containsSpoilers ? "Contains spoilers" : "No spoilers"}</small>
         </div>
-        {review.rating !== null && (
+        {scores.visible(film) && review.rating !== null && (
           <span className="fx-review-score">
             {review.rating}
             <small>/10</small>
@@ -598,6 +663,7 @@ function ReviewCard({ review }: { review: TitleReview }) {
         </>
       )}
       <p className="fx-small fx-muted">{viewDate(review.createdAt)}</p>
+      <ReviewActions review={review} film={film} refresh={refresh}/>
     </article>
   );
 }
@@ -771,12 +837,14 @@ export function TitlePage({
         {user && kind === 'movie' && <button className="fx-button fx-title-plan" onClick={() => actions.open({type:'plan-film',film:f})}>
           <CalendarDays size={17} aria-hidden="true"/>Plan a film night
         </button>}
+        {user&&<TitleLists key={user.id+':'+kind+':'+id} film={f} notify={actions.toast}/>}
       </div>}
       <div className="fx-cinematic-main">
       {kind === 'show' && (waiting || result.loading
         ? <section id="title-episodes"><Loading layout="episodes" label="Loading seasons and episodes…"/></section>
         : <ShowSeasons id={id} initialIndex={result.data?.raw} previewCount={2}
             onChange={() => actions.episodeChanged?.(id)} onSignIn={() => actions.open({type:'login'})} />)}
+      {kind === "movie" && user && Number(object(f.raw.collection).id)>0 && <Link className="fxt-invite" to={'/app/collections?series='+Number(object(f.raw.collection).id)}><strong>{text(object(f.raw.collection).name)||'View film collection'}</strong><ArrowRight size={20}/></Link>}
       {kind === "movie" && titleFriends}
       <CastSection
         key={`cast:${kind}:${id}`}
@@ -920,14 +988,19 @@ function TitleReviews({film: f, actions, reviews}: {film: Film; actions: PageAct
   const {user} = useSession();
   return (
     <section id="title-reviews" ref={reviews.placeholder} className="fx-title-reviews">
-      <h2>{reviews.heading}{reviews.count != null && ` (${reviews.count})`}</h2>
+      <div className="fx-section-head">
+        <h2>{reviews.heading}{reviews.count != null && ` (${reviews.count})`}</h2>
+        <button type="button" className="fx-text-button fx-write-review" onClick={() => actions.open(
+          !user ? {type:"login"} : f.kind==='movie' ? {type:"log",film:f} : {type:'rate-show',film:f,onSaved:reviews.retry}
+        )}>Write a review<ArrowRight size={16} aria-hidden="true"/></button>
+      </div>
       {reviews.loading ? (
         <Loading layout="activity" label="Loading reviews…"/>
       ) : reviews.error ? (
         <ErrorState message={reviews.error} retry={reviews.retry} />
       ) : reviews.data?.items.length ? (
         <>
-          {reviews.data.items.map(r => <ReviewCard key={r.id} review={r} />)}
+          {reviews.data.items.map(r => <ReviewCard key={r.id} review={r} film={f} refresh={reviews.retry} />)}
           {reviews.moreError ? <ErrorState message={reviews.moreError} retry={reviews.loadMore}/> :
             <ShowMore controls="title-reviews" label="Show more reviews" limit={reviews.data.items.length}
               total={reviews.count ?? reviews.data.items.length} hasMore={!!reviews.data.nextCursor}
@@ -936,7 +1009,6 @@ function TitleReviews({film: f, actions, reviews}: {film: Film; actions: PageAct
       ) : (
         <>
           <p className="fx-muted fx-rail-copy">{reviews.viewerUid ? 'No reviews yet.' : 'No public reviews yet.'}</p>
-          {f.kind === "movie" && <button type="button" className="fx-text-button fx-write-review" onClick={() => actions.open(user ? {type:"log",film:f} : {type:"login"})}>Write a review<ArrowRight size={16} aria-hidden="true"/></button>}
         </>
       )}
     </section>

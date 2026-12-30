@@ -3,12 +3,19 @@ import { Check } from 'lucide-react';
 import { useSession } from './auth';
 import { Avatar, Empty, ErrorState, Loading, Sheet } from './components';
 import { errorMessage, useLoad } from './hooks';
-import { avatarBorder, number, type JsonObject } from './models';
+import { avatarBorder, number, object, list, text, type JsonObject } from './models';
 import { badgeLabels, type UserProfile } from './userProfiles';
 
 export function ProfileEditor({ profile, onClose }: { profile: UserProfile; onClose: () => void }) {
   const session=useSession(), [username,setUsername]=useState(profile.username), [bio,setBio]=useState(profile.bio);
-  const saved=useRef({username:profile.username,bio:profile.bio}), active=useRef(true);
+  const [country,choose]=useState(session.user.country);
+  const countries=useLoad('account-countries:'+profile.id,async signal=>{
+    const data=await session.api.request('/utils/countries',{signal});
+    const rows=list(Array.isArray(data)?data:object(data).countries).map(object).map(c=>({id:number(c.id),code:text(c.abbreviation),name:text(c.name)})).filter(c=>c.id&&c.code&&c.name).sort((a,b)=>a.name.localeCompare(b.name));
+    if(!rows.length)throw Error('Countries could not be loaded.');
+    return rows;
+  });
+  const saved=useRef({country:session.user.country,username:profile.username,bio:profile.bio}), active=useRef(true);
   const ownerUid=useRef(session.user!.externalId);
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   useEffect(()=>{active.current=true;return ()=>{active.current=false;};},[]);
@@ -18,6 +25,12 @@ export function ProfileEditor({ profile, onClose }: { profile: UserProfile; onCl
     try {
       if(username.trim()!==saved.current.username) {await session.api.editProfile(ownerUid.current,profile.id,'username',username.trim());saved.current.username=username.trim();}
       if(bio.trim()!==saved.current.bio) {await session.api.editProfile(ownerUid.current,profile.id,'bio',bio.trim());saved.current.bio=bio.trim();}
+      if(country!==saved.current.country){
+        const item=countries.data?.find(c=>c.code===country);
+        if(!item)throw Error('Choose a country.');
+        await session.api.editProfile(ownerUid.current,profile.id,'countryId',item.id);
+        saved.current.country=country;
+      }
       await session.reloadProfile(); if(active.current)onClose();
     } catch(e) {if(active.current)setError(`${errorMessage(e)} Your edits are still here; retry saves only remaining changes.`);}
     finally {if(active.current)setBusy(false);}
@@ -26,10 +39,14 @@ export function ProfileEditor({ profile, onClose }: { profile: UserProfile; onCl
     <form className="fx-profile-editor" onSubmit={submit}>
       <label>Username<input value={username} onChange={e=>setUsername(e.target.value)} required minLength={3} maxLength={20} pattern="[A-Za-z0-9_.]+" autoComplete="username" disabled={busy} aria-describedby="profile-username-help" /></label>
       <p className="fx-small fx-muted" id="profile-username-help">3–20 letters, numbers, underscores or full stops.</p>
+      <label>Account country<select value={country} disabled={busy||!countries.data} onChange={e=>choose(e.target.value)}>
+      {!countries.data?.some(c=>c.code===country)&&<option value={country}>{country}</option>}
+      {countries.data?.map(c=><option key={c.id} value={c.code}>{c.name}</option>)}</select></label>
+      {countries.error?<button type="button" className="fx-text-button" onClick={countries.retry}>Retry countries</button>:<p className="fx-small fx-muted">Used for cinema releases and streaming services.</p>}
       <label>Bio<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={1000} rows={4} disabled={busy} /></label>
       <p className="fx-small fx-muted">{bio.length}/1,000 characters</p>
       {error&&<p role="alert" className="fx-form-error">{error}</p>}
-      <div className="fx-button-row"><button type="submit" className="fx-button fx-primary" disabled={busy||(username.trim()===saved.current.username&&bio.trim()===saved.current.bio)}>{busy?'Saving…':'Save changes'}</button><button type="button" className="fx-button" disabled={busy} onClick={onClose}>Cancel</button></div>
+      <div className="fx-button-row"><button type="submit" className="fx-button fx-primary" disabled={busy||(username.trim()===saved.current.username&&bio.trim()===saved.current.bio&&country===saved.current.country)}>{busy?'Saving…':'Save changes'}</button><button type="button" className="fx-button" disabled={busy} onClick={onClose}>Cancel</button></div>
     </form>
   </Sheet>;
 }

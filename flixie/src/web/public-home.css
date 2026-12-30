@@ -79,7 +79,9 @@
   }
   .flixie-web .fx-discovery-main .fx-home-mobile { display: flex; align-items: center; gap: 7px; }
   .flixie-web .fx-discovery-intro { display: block; padding: 26px 0 0; }
-  .flixie-web .fx-discovery-promise > .fx-home-mobile { display: block; }
+  .flixie-web .fx-discovery-promise > .fx-home-mobile,
+  .flixie-web .fx-discovery-main .fxp-mobile-search { display: block; }
+  .flixie-web .fx-discovery-main .fxp-mobile-search form { width: 100%; margin-top: 0; }
   .flixie-web .fx-home-mobile [role=heading] {
     font-size: clamp(1.65rem, 8.7vw, 2.125rem); line-height: 1.14; letter-spacing: -.035em;
     font-weight: 800; margin-bottom: 10px; text-wrap: balance; overflow-wrap: anywhere;

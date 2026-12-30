@@ -17,6 +17,7 @@ export const desktopNavigation = [
   ...appNavigation.filter(item => item.page !== 'home' && item.page !== 'profile'),
 ];
 export function activeNavigation(route:WebRoute,ownerId:string) {
+  if(route.page==='settings'||route.page==='import') return 'profile';
   if(route.page==='user-profile') return route.id===ownerId?'profile':'friends';
   if(['title','person','search'].includes(route.page)) return 'home';
   return appNavigation.find(item=>item.page===route.page)?.page??null;

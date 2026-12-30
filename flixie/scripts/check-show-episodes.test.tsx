@@ -45,6 +45,9 @@ async function setup(guest = false, previewCount?: number, initial: ShowSeason[]
   });
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
   const { createRoot } = await import('react-dom/client');
+  Object.assign(dom.window.HTMLDialogElement.prototype, {
+    showModal(){ this.setAttribute('open',''); }, close(){ this.removeAttribute('open'); }
+  });
   const root = createRoot(document.getElementById('root')!);
   let data = structuredClone(initial), id = 76331, changes = 0, signIns = 0;
   const reads: { id: number; owner?: { uid: string; id: string }; signal?: AbortSignal }[] = [];
@@ -56,8 +59,19 @@ async function setup(guest = false, previewCount?: number, initial: ShowSeason[]
       return { watched };
     },
   };
+  const seasonWrites: any[] = [];
   const api = {
     seasonEpisodes,
+    assertIdentity: (uid:string) => assert.equal(uid,'alex-uid'),
+    request: async (path:string, options:any = {}) => {
+      if (!options.method) return {showId:id,seasons:[1,2].map(seasonNumber=>({seasonNumber,canRate:true,userRating:null}))};
+      const {body}=options;
+      seasonWrites.push({path, ...options});
+      if(options.method === 'PUT')return {seasonNumber:Number(path.split('/').at(-1)),rating:body.rating};
+      const episodeIds=body.episodes.map((e:any)=>e.id);
+      data=data.map(s=>({...s,episodes:s.episodes.map(e=>episodeIds.includes(e.id)?{...e, watched:body.action==='mark'}:e)}));
+      return {episodeIds,revision:'confirmed-batch'};
+    },
     seasons: (id: number, owner?: { uid: string; id: string }, signal?: AbortSignal) => { reads.push({ id, owner, signal }); return io.read(id, owner, signal); },
     setEpisodeProgress: (uid: string, owner: string, id: number, episode: number, watched: boolean) => { writes.push({ uid, owner, id, episode, watched }); return io.write(uid, owner, id, episode, watched); },
   };
@@ -68,7 +82,7 @@ async function setup(guest = false, previewCount?: number, initial: ShowSeason[]
   }
   const render = async () => act(async () => root.render(createElement(Harness)));
   await render();
-  return { dom, doc: dom.window.document, session, io, reads, writes, render, data: () => structuredClone(data), changes: () => changes, signIns: () => signIns,
+  return { dom, doc: dom.window.document, session, io, reads, writes, seasonWrites, render, data: () => structuredClone(data), changes: () => changes, signIns: () => signIns,
     title: (value: number) => { id = value; },
     click: async (selector: string) => act(async () => { (document.querySelector(selector) as HTMLElement).click(); }),
     season: async (value: number, selector = 'select') => act(async () => { const select = document.querySelector<HTMLSelectElement>(selector)!; select.value = String(value); select.dispatchEvent(new dom.window.Event('change', { bubbles: true })); }),
@@ -708,5 +722,41 @@ test('an earlier undated episode does not hide released episodes in a later seas
     assert.deepEqual(t.writes.map(w => w.episode), [201]);
     assert.match(position(), /season 2, episode 3/);
     assert.deepEqual(requests, [1,2]);
+  } finally { await t.close(); }
+});
+
+test('catch-up ignores existing and unreleased episodes, undoes only this batch and rates a separate season', async () => {
+  const t = await setup();
+  const click = async (label: string) => act(async () => {
+    const button = [...t.doc.querySelectorAll('button')].find(b => b.textContent === label);
+    assert.ok(button, label);
+    button.click();
+  });
+  try {
+    await click('Catch up');
+    await click('Mark 1 watched');
+    const [mark] = t.seasonWrites;
+    assert.equal(mark.path, '/users/alex/shows/76331/episodes/progress');
+    assert.deepEqual(mark.body.episodes, [{id:102, season:1, number:2, previous:null}]);
+    assert.equal(t.doc.querySelector('li:nth-child(2) button')!.getAttribute('aria-pressed'), 'true');
+    await click('Undo catch-up');
+    const undo = t.seasonWrites[1].body;
+    assert.equal(undo.action, 'undo');
+    assert.equal(undo.revision, 'confirmed-batch');
+    assert.deepEqual(undo.episodes, mark.body.episodes);
+    assert.equal(t.doc.querySelector('li:nth-child(2) button')!.getAttribute('aria-pressed'), 'false');
+    await t.season(2);
+    await click('Catch up');
+    await click('Mark 2 watched');
+    assert.match(t.doc.body.textContent!, /Finished season 2/);
+    await click('Rate season');
+    await act(async () => {
+      const select = t.doc.querySelector('dialog select') as HTMLSelectElement;
+      select.value='8.5';
+      select.dispatchEvent(new t.dom.window.Event('change', {bubbles:true}));
+    });
+    await click('Save rating');
+    assert.deepEqual(t.seasonWrites.at(-1), {path:'/shows/76331/season-ratings/2',method:'PUT',body:{rating:8.5}});
+    assert.match(t.doc.body.textContent!, /Season rating saved/);
   } finally { await t.close(); }
 });

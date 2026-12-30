@@ -20,6 +20,9 @@ export const browserLocalPersistence={};
 export const setPersistence=async()=>{};
 export const connectAuthEmulator=()=>{};
 export class OAuthProvider{constructor(id){this.providerId=id;}}
+export const EmailAuthProvider = { credential: () => { throw Error('Unexpected account action'); } };
+export async function reauthenticateWithCredential(){throw Error('Unexpected account action');}
+export const reauthenticateWithPopup = reauthenticateWithCredential, updatePassword = reauthenticateWithCredential;
 export class GoogleAuthProvider{providerId='google.com';}
 export function signInWithPopup(_,provider){control.calls.push(provider.providerId);return new Promise((resolve,reject)=>control.pending.push({
 complete(){const user={uid:'fictional-provider',email:'film@example.invalid',getIdToken:async()=> 'fictional-token'};auth.currentUser=user;control.listeners.forEach(fn=>fn(user));resolve({user});},reject}));}

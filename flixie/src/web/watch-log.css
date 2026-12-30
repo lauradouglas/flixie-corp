@@ -114,3 +114,26 @@
 .flixie-web .fx-watch-friend-list label { overflow-wrap: anywhere; }
 .flixie-web .fx-watch-people > :not(:first-child).fx-watch-external { margin-top: 10px; }
 .flixie-web .fx-watch-people p { font-size: .8125rem; color: var(--fx-muted); margin-block: 6px; }
+
+.flixie-web .fx-watch-modal .fx-series-review {
+  border: 0;
+  padding: 0;
+  margin-top: 24px;
+}
+.flixie-web .fx-series-review > legend {
+  font-size: var(--fx-type-control, 1rem);
+  font-weight: 800;
+  margin-bottom: 14px;
+  padding: 0;
+}
+.flixie-web .fx-series-review > label:not(.fx-watch-check) {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-weight: 700;
+}
+.flixie-web .fx-series-review :is(input[type='text'], textarea) {
+  font-size: 1rem;
+  font-weight: 400;
+  min-width: 0;
+}

@@ -1,3 +1,4 @@
+import {useFilmScores} from './filmScores';
 import { Info, Star } from 'lucide-react';
 import { useState } from 'react';
 import { Sheet } from './components';
@@ -9,6 +10,7 @@ export function ratingExplanation(film: Film) {
 }
 export default function CommunityRating({ film, compactOnMobile = false, pending = false }: { film: Film; compactOnMobile?: boolean; pending?:boolean }) {
   const [info, setInfo] = useState(false);
+  if(!useFilmScores().visible(film))return <p className="fx-muted">Rate this film to see other scores.</p>;
   return <div className={`fx-rating-block${compactOnMobile ? ' fx-title-rating' : ''}`}>
     {pending ? <div className="fx-rating-pending" role="status" aria-label="Loading community rating"><span aria-hidden="true"/></div> : film.score !== null && film.scoreSource ? <>
       <div className="fx-rating-main">

@@ -70,7 +70,10 @@ test('Home reveals independent sections, retries only a failed feed, and discard
   const request=(key:string)=>{calls[key]=(calls[key]??0)+1;return new Promise((resolve,reject)=>pending.set(key,{resolve,reject}));};
   const api={trendingMovies:()=>request('trends'),watchSoon:()=>request('soon'),watchlistDetails:()=>request('details'),diary:(id:string)=>request('diary:'+id),continued:(id:string)=>request('shows:'+id),friends:(id:string)=>request('friends:'+id),plans:()=>request('plans')};
   const library={data:[film({id:348,title:'Alien'})],loading:false,error:'',retry(){}};
-  const render=(id:string)=>t.render(createElement(runtime.SessionContext.Provider,{value:{api}},createElement(runtime.HomePage,{user:account({id,externalId:id,username:id},id),library,actions,revision:0})));
+  const render=(id:string)=>{
+    const user=account({id,externalId:id,username:id},id);
+    return t.render(createElement(runtime.SessionContext.Provider,{value:{api,user}},createElement(runtime.HomePage,{user,library,actions,revision:0})));
+  };
   try{
     await render('alex');
     assert(t.doc.querySelector('a[href="/movies/348"]'),'saved films are usable before optional feeds settle');
@@ -151,7 +154,7 @@ test('search replaces pending poster placeholders with the requested result, the
   const t=await setup();let finish!:(films:unknown[])=>void;
   const session={user:null,identity:null,api:{searchCatalogue:()=>new Promise(resolve=>{finish=items=>resolve({items,page:1,totalPages:1});})}};
   const render=(query:string)=>t.render(createElement(runtime.SessionContext.Provider,{value:session},createElement(runtime.SearchPage,{query,actions})));
-  try{await render('Alien');assert(t.doc.querySelector('.fx-loading-collection'));assert.equal(t.doc.querySelectorAll('.fx-loading a').length,0);
+  try{await render('Alien');assert(t.doc.querySelector('.fx-loading-posterRows'));assert.equal(t.doc.querySelectorAll('.fx-loading a').length,0);
     await act(async()=>finish([film({id:348,title:'Alien',posterPath:'/alien.jpg'},'movie')]));
     assert.equal(t.doc.querySelector('.fx-loading'),null);assert(t.doc.querySelector('a[href="/movies/348"]'));
     session.api.searchCatalogue=async()=>{throw Error('The search is unavailable.');};await render('Obsession');
@@ -317,7 +320,9 @@ test('the weekly carousel advances every four seconds, wraps and honours playbac
     observe() { intersect(true); }
     disconnect() {}
   }
-  Object.assign(t.dom.window, {setInterval,clearInterval,matchMedia:()=>motion,IntersectionObserver:Observer});
+  const desktop = Object.assign(new t.dom.window.EventTarget(), {matches:false});
+  Object.assign(t.dom.window, {setInterval,clearInterval,IntersectionObserver:Observer,
+    matchMedia:(query:string)=>query.includes('prefers-reduced-motion') ? motion : desktop});
   let hidden = false;
   Object.defineProperty(t.doc, 'hidden', {get:()=>hidden});
   const tick = (ms:number) => act(async()=>context.mock.timers.tick(ms));
@@ -559,6 +564,7 @@ test('Home switches between a scheduled ticket and saved films with working film
     await render(2);
     assert.equal(t.doc.querySelector('.fx-plan-featured'),null);
     assert.equal(t.doc.querySelector('.fx-spotlight-source')?.textContent,'From your watchlist');
+    assert.equal(t.doc.querySelectorAll('section[aria-label="From your watchlist"]').length,1);
     assert.equal(t.doc.querySelector('.fx-spotlight-arrow, .fx-spotlight-playback'),null);
     assert.equal(t.doc.querySelector('.fx-night-feature h2')?.textContent,'Alien');
     await click('button[aria-label="Feature Interstellar"]');

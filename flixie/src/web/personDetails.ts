@@ -11,11 +11,11 @@ export interface Talent {
 export interface TalentCredit {
   id: number; kind: MediaKind; title: string; posterPath: string; releaseDate: string;
   roles: string[]; jobs: { job: string; department: string }[]; acting: boolean;
-  popularity: number;
+  popularity: number; rating?: number;
 }
 export interface TalentCredits { all: TalentCredit[]; knownFor: TalentCredit[] }
 export type CreditRole = "all" | "acting" | "directing" | "writing" | "production";
-export type CreditSort = "newest" | "oldest" | "popular";
+export type CreditSort = "newest" | "oldest" | "popular" | "rating";
 export const validPersonId = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 2147483647;
 export function personDate(value: unknown): string {
@@ -80,7 +80,7 @@ function credit(value: unknown, acting: boolean): TalentCredit | null {
   return { id, kind, title, posterPath: imageUrl(poster) ? poster : "", releaseDate: personDate(row.releaseDate),
     roles: Array.isArray(row.characters) ? [...new Set(row.characters.filter((v): v is string => typeof v === "string" && Boolean(v.trim())).map(v => v.trim()))] : [],
     jobs: !acting ? [{ job: job || 'Crew', department: text(row.department) }] : [], acting,
-    popularity: number(row.popularity) ?? 0 };
+    popularity: number(row.popularity) ?? 0, rating: number(row.voteAverage ?? row.vote_average) ?? undefined };
 }
 const key = (item: TalentCredit) => `${item.kind}:${item.id}`;
 export function talentCredits(value: unknown): TalentCredits {
@@ -122,7 +122,8 @@ export function selectTalentCredits(items: TalentCredit[], filters: {
     (!filters.year || item.releaseDate.startsWith(filters.year)) && (!query || [item.title, ...item.roles, ...item.jobs.map(j => j.job)].some(v => v.toLowerCase().includes(query))))
     .sort((a, b) => {
       let comparison = 0;
-      if (filters.sort === "popular") comparison = b.popularity - a.popularity;
+      if(filters.sort==="rating")comparison=(b.rating??-1)-(a.rating??-1);
+      else if (filters.sort === "popular") comparison = b.popularity - a.popularity;
       else if (!a.releaseDate || !b.releaseDate) comparison = Number(!a.releaseDate) - Number(!b.releaseDate);
       else if (filters.sort === "oldest") comparison = a.releaseDate.localeCompare(b.releaseDate);
       else comparison = Number(a.releaseDate > today) - Number(b.releaseDate > today) || b.releaseDate.localeCompare(a.releaseDate);

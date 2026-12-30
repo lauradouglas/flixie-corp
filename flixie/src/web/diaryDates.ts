@@ -70,3 +70,15 @@ export function diaryDateLabel(
     `${key.length === 7 ? key + "-01" : key}T12:00:00Z`,
   ).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
 }
+
+/** Walk calendar days at UTC noon, including weeks that span DST or New Year. */
+export function diaryWeek(date: string, offset = 0) {
+  const start = new Date(date + 'T12:00:00Z');
+  start.setUTCDate(start.getUTCDate() - (start.getUTCDay()+6)%7 + 7*offset);
+  return Array.from({length:7},(_,i)=>new Date(start.getTime()+i*86400000).toISOString().slice(0,10));
+}
+
+export function diaryWeekLabel([first,,,,,,last]:string[]) {
+  const start = diaryDateLabel(first,{day:'numeric',month:first.slice(0,7)===last.slice(0,7)?undefined:'short',year:first.slice(0,4)===last.slice(0,4)?undefined:'numeric'});
+  return start+' – '+diaryDateLabel(last,{day:'numeric',month:'short',year:'numeric'});
+}

@@ -1,0 +1,206 @@
+.flixie-web .fx-social-tabs {
+  margin: 8px 0 24px;
+  flex-wrap: wrap;
+}
+.flixie-web .fx-spaces {
+  max-width: 780px;
+  margin-inline: 0;
+}
+.flixie-web .fx-spaces :is(h2, h3) {
+  margin-block: 24px 12px;
+}
+.flixie-web .fx-spaces :is(.fxt-line, .fxt-row),
+.flixie-web .fx-friends-page .fxt-row {
+  flex-wrap: wrap;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-spaces .fxt-line {
+  margin-block: 12px;
+}
+.flixie-web .fx-space-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 10px;
+}
+.flixie-web .fx-space-item {
+  padding-block: 16px;
+  max-width: 68ch;
+}
+.flixie-web .fx-space-item + .fx-space-item {
+  border-top: 1px solid var(--fx-line);
+}
+.flixie-web .fx-space-item > small {
+  display: block;
+  color: var(--fx-muted);
+  margin-top: 6px;
+}
+.flixie-web .fx-space-item p {
+  white-space: pre-wrap;
+}
+.flixie-web .fx-poll-choice {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  margin-block: 6px;
+}
+.flixie-web .fx-poll-choice[aria-pressed='true'] {
+  border-color: var(--fx-purple);
+  color: var(--fx-purple);
+}
+.flixie-web .fx-poll-choice .fx-poster {
+  width: 44px;
+  flex: none;
+  aspect-ratio: 2/3;
+}
+.flixie-web .fx-spaces :is(button, select),
+.flixie-web .fx-friends-page .fx-button {
+  white-space: normal;
+  max-width: 100%;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.flixie-web .fxt-review-tools {
+  flex-wrap: wrap;
+  margin-block: 12px 24px;
+}
+.flixie-web .fxt-review-tools label {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.flixie-web
+  :is(
+    .fxt-review-tools input,
+    .fxt-review-tools select,
+    .fx-spaces select,
+    .fx-memory-form select,
+    .fx-profile-editor select
+  ) {
+  padding: 10px 12px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  background: var(--fx-surface);
+  color: var(--fx-ink);
+  border: 1px solid var(--fx-line);
+  border-radius: 12px;
+  font: inherit;
+}
+.flixie-web .fx-spaces input[type='checkbox'] {
+  width: 20px;
+  min-height: auto;
+  accent-color: var(--fx-purple);
+}
+.flixie-web .fx-spaces .fx-text-button {
+  text-align: start;
+}
+.flixie-web .fx-friends-page .fx-profile-line {
+  width: 100%;
+  justify-content: space-between;
+  padding-block: 12px;
+}
+
+.flixie-web .fx-friends-page .fx-close-list {
+  margin-inline: 0;
+  max-width: 720px;
+}
+.flixie-web .fx-close-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  padding-block: 16px;
+}
+.flixie-web .fx-close-row + .fx-close-row {
+  border-top: 1px solid var(--fx-line);
+}
+.flixie-web .fx-close-row + h2 {
+  margin-top: 32px;
+}
+.flixie-web .fx-close-row .fx-close-request {
+  grid-column: 2/-1;
+  max-width: 62ch;
+}
+.flixie-web .fx-close-request p {
+  margin: 0 0 14px;
+  color: var(--fx-muted);
+}
+.flixie-web .fx-friends-page .fx-social-tabs {
+  gap: 8px;
+}
+.flixie-web .fx-memory-form label.fx-watch-check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+}
+.flixie-web .fx-memory-form label.fx-watch-check input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+}
+.flixie-web .fx-series-match {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 14px;
+  padding-block: 12px;
+  font-size: 1rem;
+  color: var(--fx-ink);
+}
+.flixie-web .fx-series-match:hover {
+  color: var(--fx-purple);
+}
+.flixie-web .fx-series-match .fx-poster {
+  width: 64px;
+  flex: 0 0 64px;
+  height: auto;
+  aspect-ratio: 2/3;
+  object-fit: contain;
+}
+.flixie-web .fx-friends-page .fx-space-item .fx-text-button {
+  font-size: 1rem;
+  line-height: 1.4;
+}
+@media (max-width: 560px) {
+  .flixie-web .fx-friends-page .fx-social-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .flixie-web .fx-friends-page .fx-social-tabs a {
+    padding-inline: 6px;
+  }
+  .flixie-web .fx-close-row .fx-close-request {
+    grid-column: 1/-1;
+  }
+  .flixie-web .fx-close-row > .fx-button {
+    grid-column: 2/-1;
+    justify-self: start;
+  }
+}
+
+.flixie-web .fx-series-match strong {
+  color: var(--fx-purple);
+  overflow-wrap: anywhere;
+}
+.flixie-web .fx-series-match > svg {
+  margin-inline-start: auto;
+  flex: none;
+  color: var(--fx-purple);
+}
+.flixie-web .fx-series-match:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.flixie-web .fx-visit-editor {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  padding: 4px clamp(16px, 4vw, 26px) 26px;
+  scroll-padding-block: 12px;
+}

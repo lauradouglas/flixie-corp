@@ -1,8 +1,10 @@
+import { LockedEpisode } from './EpisodeMessage';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Bell, Check, CheckCheck, RefreshCw } from 'lucide-react';
 import { useSession } from './auth';
 import { Avatar, Empty, ErrorState, Link, Loading, Sheet } from './components';
-import { errorMessage } from './hooks';
+import {object,text} from './models';
+import {useLoad,errorMessage} from './hooks';
 import type { SharedInbox } from './useInbox';
 import { navigate } from './routing';
 import type { InboxItem } from './social';
@@ -31,6 +33,7 @@ export function NotificationPanel({ onClose, ...props }: InboxProps & { onClose:
 export default function NotificationsPage({ first, panel = false, onNavigate }: InboxProps & { panel?: boolean; onNavigate?: () => void }) {
   const { api, user } = useSession();
   const owner = useRef({ uid: user!.externalId, id: user!.id }), active = useRef(true), lock = useRef(false);
+  const [selected,select]=useState<InboxItem>();
   const [extra, setExtra] = useState<InboxItem[]>([]), [cursor, setCursor] = useState<string | null | undefined>();
   const [filter, setFilter] = useState<'all' | 'unread'>('all'), [busy, setBusy] = useState(''), [error, setError] = useState('');
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
@@ -71,6 +74,7 @@ export default function NotificationsPage({ first, panel = false, onNavigate }: 
     updateRead(null, true);
   })}><CheckCheck size={17} aria-hidden="true" />Mark all read</button>;
   return <section className={`fx-notifications${panel ? ' fx-notifications-in-panel' : ''}`} aria-label="Notification inbox">
+    {selected&&<NoticeDetail key={selected.id} item={selected} close={()=>select(undefined)} refresh={refresh}/>}
     {!panel && <div className="fx-welcome"><div><h1>Notifications</h1><p>Invitations, requests and updates from your film people.</p></div></div>}
     <div className="fx-notifications-toolbar">
       <div className="fx-notifications-filters" role="group" aria-label="Notification filter">
@@ -93,6 +97,7 @@ export default function NotificationsPage({ first, panel = false, onNavigate }: 
           <div className="fx-notifications-actions">
             {item.destination.native ? <a className="fx-text-button" href={item.destination.href}>{item.destination.label}<ArrowUpRight size={15} aria-hidden="true" /></a> : <button className="fx-text-button" type="button" disabled={!!busy} onClick={() => void action(item.id, async () => {
               if (!item.read) await setRead(item, true);
+              if(active.current&&item.destination.detail){select(item);return}
               if (active.current) { navigate(item.destination.href); onNavigate?.(); }
             })}>{item.destination.label}<ArrowUpRight size={15} aria-hidden="true" /></button>}
             <button className="fx-icon-button fx-notifications-read" type="button" aria-label={`${item.read ? 'Mark unread' : 'Mark read'}: ${item.title}`} title={item.read ? 'Mark unread' : 'Mark read'} aria-pressed={item.read} disabled={!!busy} onClick={() => void action(item.id, () => setRead(item, !item.read))}><Check size={17} aria-hidden="true" /></button>
@@ -102,4 +107,36 @@ export default function NotificationsPage({ first, panel = false, onNavigate }: 
       {next && <button className="fx-button fx-notifications-more" type="button" disabled={!!busy} onClick={() => void more()}>{busy === 'more' ? 'Loading…' : 'Load more notifications'}</button>}
     </div>
   </section>;
+}
+
+function NoticeDetail({item,close,refresh}:{item:InboxItem;close:()=>void;refresh:()=>void}){
+ const {api,user}=useSession(),{detail,key}=item.destination;
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const invite='/community/invitations/'+encodeURIComponent(key);
+ const preview=useLoad(item.id,async signal=>{
+ if(detail==='community')return object(await api.request(invite,{signal}));
+ if(detail==='episode')return object(await api.request('/users/me/close-friends/episode-messages/'+encodeURIComponent(key),{signal}));
+ return {}
+ });
+ const [messages,set]=useState<{mine:boolean;text:string}[]>();
+ async function respond(yes:boolean){
+ if(busy)return;
+ setBusy(true);setError('');
+ try{
+ api.assertIdentity(user.externalId);
+ if(detail==='episode'){set(await api.openEpisode(user.externalId,key));return}
+ if(detail==='community')await api.request(invite+'/accept',{method:'POST',body:{}});
+ else await api.request('/requests/update',{method:'POST',body:{id:key,status:yes?'ACCEPTED':'DECLINED',response:''}});
+ setNotice(yes?'Invitation accepted.':'Invitation declined.');refresh()
+ }catch(e){setError(errorMessage(e))}finally{setBusy(false)}
+ }
+ return <Sheet title={item.title} onClose={close} dismissible={!busy}>
+ <p>{item.message}</p>
+ {error&&<p role="alert">{error}</p>}
+ {notice?<p role="status">{notice}</p>:preview.loading?<p>Opening…</p>:preview.error?<ErrorState message={preview.error} retry={preview.retry}/>:detail==='episode'?
+ messages?messages.map((line,i)=><p key={i}><strong>{line.mine?'You':item.sender?.username||'Friend'}</strong> {line.text}</p>):preview.data?.watched===true?<button className="fx-button" disabled={busy} onClick={()=>respond(true)}>Open messages</button>:<LockedEpisode item={preview.data??{}} refresh={preview.retry}/>:
+ <>{detail==='community'&&<><h3>{text(preview.data?.name)}</h3><p>{text(preview.data?.description)}</p></>}
+ <div className="fxt-line"><button className="fx-button fx-primary" disabled={busy} onClick={()=>respond(true)}>Accept invitation</button>
+ {detail==='group'&&<button className="fx-button" disabled={busy} onClick={()=>respond(false)}>Decline</button>}</div></>}
+ </Sheet>
 }

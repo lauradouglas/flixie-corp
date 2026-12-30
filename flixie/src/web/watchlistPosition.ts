@@ -16,10 +16,14 @@ export interface WatchlistPosition {
   focused: boolean;
 }
 
+function initialFilters(){
+ const date=new URLSearchParams(window.location.search).get('available');
+ return /^\d{4}-\d{2}-\d{2}$/.test(date??'')?{...defaultWatchlistFilters,availableDate:date}:defaultWatchlistFilters
+}
 export function useWatchlistPosition(loading: boolean) {
   const positions = useContext(MemberCache)?.watchlistPositions;
   const pending = useRef(positions?.get(window.history.state?.fxWatchlist));
-  const [filters, setFilters] = useState(pending.current?.filters ?? defaultWatchlistFilters);
+  const [filters, setFilters] = useState(pending.current?.filters ?? initialFilters());
   const [limit, setLimit] = useState(pending.current?.limit ?? collectionPageSize);
   const [expanded, setExpanded] = useState(pending.current?.expanded ?? false);
   const results = useRef<HTMLDivElement>(null);
@@ -62,7 +66,7 @@ export function useWatchlistPosition(loading: boolean) {
     return () => window.cancelAnimationFrame(frame);
   }, [loading]);
 
-  function changeFilters(next: WatchlistFilters) {
+  function changeFilters(next: WatchlistFilters | ((previous: WatchlistFilters) => WatchlistFilters)) {
     setFilters(next);
     setLimit(collectionPageSize);
   }

@@ -63,3 +63,62 @@ test('late profile results are discarded after an account switch and forbidden p
   const unavailable=new FlixieApi('http://127.0.0.1:3000',()=>current,async()=>response({error:'This profile is unavailable.'},404));
   await assert.rejects(unavailable.userProfile('jamie'),(e:unknown)=>e instanceof ApiError&&e.status===404);
 });
+
+test('rank one provides the cover only when favourites are visible',async()=>{
+ const {profileCover,publicPreview}=await import('../src/web/userProfiles');
+ const profile=userProfile({...fixture,relationship:'self',sharing:true,publicDetails:false,favouriteMovies:[
+ {id:348,title:'Alien',backdropUrl:'/alien-wide.jpg',posterPath:'/cover.jpg'},
+ {id:349,title:'Another',backdropUrl:'/second.jpg'}]});
+ assert.equal(profileCover(profile),'https://image.tmdb.org/t/p/w1280/alien-wide.jpg');
+ assert.equal(profileCover({...profile,creatorCover:'https://example.org/cover.jpg'}),'https://example.org/cover.jpg');
+ assert.equal(profileCover(publicPreview(profile)),undefined);
+ assert.equal(profileCover({...profile,movies:[]}),undefined);
+ assert.equal(publicPreview(profile).stats,null);
+});
+test('episode diary is owned by the signed in account and cannot be mixed across sessions',async()=>{
+ const api=new FlixieApi('http://127.0.0.1:3000',()=>({uid:'test',token:async()=>'fake'}),async()=>response({owner:'one',items:[{id:'a',show:{id:5,title:'Show'},seasonNumber:2,episodeNumber:4,rating:7}]}));
+ const [ep]=await api.diaryEpisodes('test','one');
+ assert.equal(ep.episode,'S2 E4');assert.equal(ep.movie.kind,'show');assert.equal(ep.id,'episode:a');
+ await assert.rejects(()=>api.diaryEpisodes('test','two'),ApiError);
+ await assert.rejects(()=>api.diaryEpisodes('other','one'),SessionChanged);
+});
+
+test('a shared collection separates agreements, private pending choices and opted-in matches',async()=>{
+ let matches=false;
+ const api=new FlixieApi('http://127.0.0.1:3000',()=>({uid:'test',token:async()=>'fake'}),async()=>response({
+ friendId:'jamie',sharing:true,matches,items:[
+ {agreed:true,title:{type:'movie',id:348,title:'Alien'}},
+ {category:'both',title:{type:'show',id:12,title:'Show'}}],
+ pending:[{id:'pending',mine:true,title:{type:'movie',id:7,title:'Other'}}]
+ }));
+ const first=await api.pairCollection('test','jamie',new AbortController().signal);
+ assert.deepEqual(first.agreed.map(f=>f.id),[348]);assert.equal(first.pending.length,1);assert.deepEqual(first.both,[]);
+ matches=true;
+ assert.equal((await api.pairCollection('test','jamie',new AbortController().signal)).both[0].kind,'show');
+ await assert.rejects(()=>api.pairCollection('test','robin',new AbortController().signal),ApiError);
+});
+test('a note edit sends just the note and checks the saved watch belongs to the account',async()=>{
+ const api=new FlixieApi('http://127.0.0.1:3000',()=>({uid:'test',token:async()=>'fake'}),async(url,init)=>{
+ assert.equal(init?.method,'PATCH');assert.deepEqual(JSON.parse(String(init?.body)),{notes:'Screen two'});
+ assert.match(String(url),/movie\/watches\/diary-id$/);
+ return response({id:'diary-id',userId:'alex',movie:{id:348,title:'Alien'},notes:'Screen two'});
+ });
+ assert.equal((await api.editMemory('test','alex','diary-id',{notes:'Screen two'})).notes,'Screen two');
+ await assert.rejects(()=>api.editMemory('test','casey','diary-id',{notes:'Screen two'}),ApiError);
+});
+
+test('profile lists respect visibility on preview, open and refresh',async()=>{
+  const rows=['PRIVATE','PUBLIC','FRIENDS','unknown'].map(id=>({id,name:id,userId:'jamie',visibility:id,itemCount:2}));
+  let visibility='PUBLIC';
+  const api=new FlixieApi('http://127.0.0.1:3000',()=>({uid:'test',token:async()=>'fake'}),async(url)=>
+    response(String(url).endsWith('/items')?{
+      list:{id:'PUBLIC',visibility},items:[{movie:{id:3,title:'Alien'}},{show:{id:4,name:'Severance'}},{removed:true,movie:{id:2}}]
+    }:[...rows,{...rows[1],userId:'other'},{...rows[1],removed:true}]));
+  assert.deepEqual((await api.profileLists('jamie','public')).map(row=>row.id),['PUBLIC']);
+  assert.deepEqual((await api.profileLists('jamie','friend')).map(row=>row.id),['PUBLIC','FRIENDS']);
+  assert.deepEqual((await api.profileLists('jamie','self')).map(row=>row.id),['PRIVATE','PUBLIC','FRIENDS']);
+  assert.deepEqual((await api.profileListItems('jamie','public','PUBLIC')).map(row=>row.kind),['movie','show']);
+  await assert.rejects(api.profileListItems('jamie','self','other'), /no longer available/);
+  visibility='PRIVATE';
+  await assert.rejects(api.profileListItems('jamie','public','PUBLIC'), /no longer available/);
+});

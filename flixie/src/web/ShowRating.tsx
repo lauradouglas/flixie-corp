@@ -184,11 +184,12 @@ function RatingForm({
           </div>
         </div>
         {withReview && (
-          <fieldset disabled={busy} className="fx-watch-review">
+          <fieldset disabled={busy} className="fx-watch-review fx-series-review">
             <legend>Your review (optional)</legend>
             <label>
               Review title
               <input
+                type="text"
                 maxLength={200}
                 value={reviewTitle}
                 onChange={(event) => setReviewTitle(event.target.value)}
@@ -203,7 +204,7 @@ function RatingForm({
                 onChange={(event) => setReviewBody(event.target.value)}
               />
             </label>
-            <label>
+            <label className="fx-watch-check">
               <input
                 type="checkbox"
                 checked={spoilers}

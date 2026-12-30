@@ -50,7 +50,7 @@ test('member Home keeps up to twelve distinct posters in verified weekly movie c
     return reply([
       {id:1,name:'TV',mediaType:'SHOW',poster:'/tv.jpg'},
       {id:2,name:'Bad poster',poster:'https://example.invalid/file.jpg'},
-      {id:348,name:'Alien',mediaType:'MOVIE',poster:'/alien.jpg',releaseDate:'Fri May 25 1979',overview:'A crew in deep space.'},
+      {id:348,name:'Alien',mediaType:'MOVIE',poster:'/alien.jpg',releaseDate:'Fri May 25 1979',overview:'A crew in deep space.',vote_average:8.2,genres:['Horror'],reviews:['PRIVATE']},
       {id:348,name:'Duplicate',poster:'/duplicate.jpg'},
       {id:157336,title:'Interstellar',posterPath:'/space.jpg',releaseDate:'2014-11-07'},
       {id:3,name:'Obsession',poster:'/obsession.jpg'}, {id:4,name:'The Odyssey',poster:'/odyssey.jpg'},
@@ -64,6 +64,9 @@ test('member Home keeps up to twelve distinct posters in verified weekly movie c
   assert.equal(films[0].releaseDate,'1979');
   assert.equal(films[1].releaseDate,'2014-11-07');
   assert.equal(films[0].overview,'A crew in deep space.');
+  assert.equal(films[0].score,8.2);
+  assert.deepEqual(films[0].genres,['Horror']);
+  assert(!JSON.stringify(films[0]).includes('PRIVATE'));
 });
 
 test('website registration overrides supplied platform and never depends on analytics', async () => {
