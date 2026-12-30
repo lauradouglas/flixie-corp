@@ -1,3 +1,4 @@
+import PlanInvitation from './PlanInvitation';
 import './styles.css';
 import { StartupLoading } from "./Loading";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type CSSProperties } from "react";
@@ -213,6 +214,10 @@ export function ConnectedApp() {
       )
       .forEach((node) => node.remove());
     document.head.append(template.content);
+    if(route.page==='plans'){
+      const robots=document.querySelector('meta[name="robots"]')??document.createElement('meta');
+      robots.setAttribute('name','robots');robots.setAttribute('content','noindex, nofollow, noarchive');document.head.append(robots);
+    }
     const appTitle = appRouteTitle(route);
     if (appTitle && window.location.pathname.startsWith('/app')) setPageTitle(appTitle);
   }, [JSON.stringify(route)]);
@@ -310,6 +315,7 @@ export function ConnectedApp() {
     }
   }
   function content() {
+    if(route.page==='plans' && new URLSearchParams(window.location.search).get('invite')==='1')return <PlanInvitation/>;
     if(['join','sign-in'].includes(route.page)&&!saveLink.ready)
       return saveLink.error ? <ErrorState message={saveLink.error} retry={saveLink.retry}/> : <StartupLoading/>;
     if(route.page==='home'&&session.loading&&!user)return <StartupLoading/>;
@@ -545,7 +551,9 @@ export function ConnectedApp() {
         </Sheet>
       )}
       {action?.type === "plan" && (
-        <WatchPlanPreview plan={action.plan} onClose={() => setAction(null)} />
+        <WatchPlanPreview key={user?.id+':'+action.plan.id} plan={action.plan}
+          onChanged={()=>{refreshPlans();setHistoryRevision(n=>n+1);}}
+          onClose={() => setAction(null)} />
       )}
       {user && firstSave?.owner === memberOwner && (
         <FirstSaveScreen film={firstSave.film} saved={actions.saved}

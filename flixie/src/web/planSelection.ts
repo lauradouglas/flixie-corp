@@ -48,6 +48,7 @@ export function selectPlans(plans: Plan[], viewer: string, now = new Date()) {
 }
 
 function canFeature(plan: Plan, viewer: string, now: Date) {
+  if (plan.placeKind !== 'separately' && plan.people.some(person => person.logged)) return false;
   return !plan.changesProposed && planFilm(plan) && planIsUpcoming(plan, now) &&
     plan.people.some(person => person.id === viewer && (person.response === 'joined' || person.response === 'included'));
 }

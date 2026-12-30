@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError, FlixieApi, SessionChanged } from '../src/web/api';
 import { film, plan, type Person } from '../src/web/models';
-import { planStatus, planPlace } from '../src/web/watchPlanPresentation';
+import { calendarHref, planStatus, planPlace } from '../src/web/watchPlanPresentation';
 import { createPlanInput, createPlanSchedule, pickerPlanContext, WatchPlanSubmission } from '../src/web/watchPlanCreation';
 const alex:Person={id:'alex',username:'Alex',firstName:'',avatar:{},profileBadges:['FRAME:FOUNDING_FILM_FRIEND']};
 const jamie:Person={...alex,id:'jamie',username:'Jamie',profileBadges:['FRAME:OG_USER']};
@@ -74,4 +74,38 @@ test('a later rejection cannot unlock an earlier uncertain invitation',async()=>
   await assert.rejects(attempt.save(()=>input,async()=>{throw new ApiError('Connection lost');}));
   await assert.rejects(attempt.save(()=>{throw Error('must not rebuild');},async()=>{throw new ApiError('The proposed time has passed',400);}));
   assert.deepEqual(attempt.snapshot,input);
+});
+
+test('compact plan lists distinguish omitted votes from a poll with no votes', () => {
+  const poll = {...receipt, revision: 1, selectedMovieId: null, films: [...receipt.films, {id:77, title:'Memento'}]};
+  assert.equal(plan(poll).votes, undefined);
+  assert.deepEqual(plan({...poll, votes:{}}).votes, {});
+});
+
+test('abstentions count and declined participants no longer contribute votes or consent',()=>{
+  const value=plan({...receipt,revision:1,proposal:{id:'p',approvals:['alex','jamie']},votes:{alex:[],jamie:[348]},people:[{user:alex,response:'joined'},{user:jamie,response:'declined'}]});
+  assert.deepEqual(value.votes,{alex:[]});assert.deepEqual(value.proposal?.approvals,['alex']);
+});
+test('calendar export preserves the day or exact instant without the invite or address',()=>{
+  const value=plan({...receipt,revision:1,note:'Private message',where:{kind:'cinema',venue:'Private cinema'}});
+  const ics=decodeURIComponent(calendarHref(value));
+  assert.match(ics,/DTSTART;VALUE=DATE:20261115/);assert.doesNotMatch(ics,/Private|20261115T1200/);
+  assert.match(decodeURIComponent(calendarHref({...value,dateOnly:false,date:'2026-11-15T20:00:00Z'})),/DTSTART:20261115T200000Z/);
+  assert.equal(calendarHref({...value,date:''}),'');
+});
+test('preview sends no credentials and claiming requires the current account', async()=>{
+  let calls=0;
+  const token=id+'.'+'x'.repeat(43);
+  const api=new FlixieApi('https://example.invalid',()=>({uid:'firebase-alex',token:async()=>'fixture-token'}),async(url,options)=>{
+    calls++;assert.ok(!String(url).includes(token));assert.equal(options?.method,'POST');
+    if(calls===1){assert.equal(new Headers(options?.headers).has('authorization'),false);
+      return Response.json({...receipt,revision:2,inviter:'Jamie',note:'Private'});}
+    assert.equal(new Headers(options?.headers).get('authorization'),'Bearer fixture-token');
+    assert.equal(JSON.parse(String(options?.body)).expectedActor,'alex');return Response.json({id});
+  });
+  const preview=await api.previewPlanInvite(token,new AbortController().signal);
+  assert.ok(!JSON.stringify(preview).includes('Private'));
+  const reply={token,revision:2,response:'join' as const,expectedActor:'alex'};
+  await assert.rejects(api.respondToPlanInvite('changed',reply),SessionChanged);assert.equal(calls,1);
+  assert.equal(await api.respondToPlanInvite('firebase-alex',reply),id);assert.equal(calls,2);
 });
