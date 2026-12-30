@@ -195,7 +195,7 @@ export class FlixieApi {
     if (!options.public && !session)
       throw new ApiError("Sign in to continue.", 401);
     const send = async (force = false): Promise<Response> => {
-      const headers: Record<string, string> = { Accept: "application/json" };
+      const headers: Record<string, string> = { Accept: path.startsWith("/watch-plans") ? "application/json; plan-version=2" : "application/json" };
       if (options.body !== undefined)
         headers["Content-Type"] = "application/json";
       if (session)
@@ -347,6 +347,28 @@ export class FlixieApi {
   async readAllNotifications(uid:string){
     this.assertIdentity(uid);const row=object(await this.request('/notifications/read-all',{method:'POST',body:{}}));
     if(row.success!==true)throw new ApiError('Your inbox could not be marked read. Refresh it before trying again.');
+  }
+  async writePlan(uid:string,current:Plan,endpoint:'change'|'link'|'log'|'solo',fields:Record<string,unknown>){
+    this.assertIdentity(uid);
+    if(!current.revision)throw new ApiError('Refresh this plan before making changes.');
+    const raw=object(await this.request('/watch-plans/'+encodeURIComponent(current.id)+(endpoint==='change'?'':'/'+endpoint),{
+      method:endpoint==='change'?'PATCH':'POST',body:{...(endpoint==='change'?{change:fields}:fields),revision:current.revision}
+    }));
+    const value=plan(endpoint==='link'?raw.plan:raw);
+    if(value.id!==(endpoint==='solo'?fields.id:current.id) || !value.revision)throw new ApiError('Refresh to check your changes.');
+    return {plan:value,token:endpoint==='link'?text(raw.token):''};
+  }
+  async previewPlanInvite(token:string,signal:AbortSignal){
+    const raw=object(await this.request('/plan-invites/preview',{public:true,method:'POST',signal,body:{token}}));
+    const when=object(raw.schedule);
+    return {inviter:text(raw.inviter),revision:Number(raw.revision),date:text(when.at),dateOnly:when.dateOnly===true,place:text(raw.place),confirmed:raw.confirmed===true,
+      selectedMovieId:Number(raw.selectedMovieId)||null,films:list(raw.films).map(value=>film(value))};
+  }
+  async respondToPlanInvite(uid:string,input:{token:string;expectedActor:string;revision:number;response:'join'|'decline';movieIds?:number[]}){
+    this.assertIdentity(uid);
+    const id=text(object(await this.request('/watch-plans/claim',{method:'POST',body:input})).id);
+    if(id!==input.token.slice(0,36))throw new ApiError('Could not confirm the invitation.');
+    return id;
   }
   async watchPlan(uid:string,id:string,signal?:AbortSignal){
     this.assertIdentity(uid);const value=plan(await this.request(`/watch-plans/${encodeURIComponent(id)}`,{signal}));

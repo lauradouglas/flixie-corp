@@ -21,6 +21,17 @@ const past = fixture('Past Arrival', { people: [{ response: 'joined', logged: tr
 const pending = fixture('Choosing a film', { confirmed: false, selectedMovieId: null, schedule: null });
 const next = fixture('Next Alien');
 
+test('a shared night watched early stays available to rate but leaves Upcoming', () => {
+  const shared = fixture('Spontaneous Alien', {people:[
+    {response:'joined', user:{id:viewer}}, {response:'joined', logged:true, user:{id:'jamie'}}
+  ]});
+  const separate = {...shared, placeKind:'separately'};
+  const now = new Date('2026-12-05T12:00Z');
+  assert.deepEqual(selectPlans([shared],viewer,now).active,[shared]);
+  assert.equal(homePlan([shared],viewer,now),undefined);
+  assert.equal(homePlan([separate],viewer,now)?.id,shared.id);
+});
+
 test('plan sections use participant outcomes, preserve overdue active arrangements, and always isolate cancellations', () => {
   const overdue = fixture('Overdue', { schedule: { at: '2020-01-01T19:30:00Z' } });
   const declined = fixture('Declined', { people: [{ response: 'declined', user: { id: viewer } }] });
