@@ -50,9 +50,11 @@ test('member Home keeps up to twelve distinct posters in verified weekly movie c
     return reply([
       {id:1,name:'TV',mediaType:'SHOW',poster:'/tv.jpg'},
       {id:2,name:'Bad poster',poster:'https://example.invalid/file.jpg'},
-      {id:348,name:'Alien',mediaType:'MOVIE',poster:'/alien.jpg',releaseDate:'Fri May 25 1979',overview:'A crew in deep space.',vote_average:8.2,genres:['Horror'],reviews:['PRIVATE']},
+      {id:348,name:'Alien',mediaType:'MOVIE',poster:'/alien.jpg',releaseDate:'Fri May 25 1979',overview:'A crew in deep space.',vote_average:8.2,genres:['Horror'],reviews:['PRIVATE'],
+        backdropPath:'/alien-scene.jpg',runtime:117},
       {id:348,name:'Duplicate',poster:'/duplicate.jpg'},
-      {id:157336,title:'Interstellar',posterPath:'/space.jpg',releaseDate:'2014-11-07'},
+      {id:157336,title:'Interstellar',posterPath:'/space.jpg',releaseDate:'2014-11-07',
+        backdropPath:'https://example.invalid/bad.jpg',runtime:-1,genres:[false]},
       {id:3,name:'Obsession',poster:'/obsession.jpg'}, {id:4,name:'The Odyssey',poster:'/odyssey.jpg'},
       ...Array.from({length:10}, (_,i) => ({id:5+i,name:`Movie ${5+i}`,poster:`/film-${5+i}.jpg`})),
     ]);
@@ -66,6 +68,11 @@ test('member Home keeps up to twelve distinct posters in verified weekly movie c
   assert.equal(films[0].overview,'A crew in deep space.');
   assert.equal(films[0].score,8.2);
   assert.deepEqual(films[0].genres,['Horror']);
+  assert.equal(films[0].raw.backdropPath,'/alien-scene.jpg');
+  assert.equal(films[0].runtime,117);
+  assert.equal(films[1].raw.backdropPath,'');
+  assert.equal(films[1].runtime,null);
+  assert.deepEqual(films[1].genres,[]);
   assert(!JSON.stringify(films[0]).includes('PRIVATE'));
 });
 

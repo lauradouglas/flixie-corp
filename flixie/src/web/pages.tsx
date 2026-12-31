@@ -261,14 +261,14 @@ export function HomePage({
 }) {
   const { api } = useSession();
   const cache = useContext(MemberCache);
+  // Start the first visible artwork before the other Home feeds compete for a connection.
+  const trending = useMemberFeed(cache?.trending, `${user.id}:${user.country}`, signal => api.trendingMovies(signal));
   const soon = useMemberFeed(cache?.soon, user.id, () => api.watchSoon());
   const details = useWatchlistItems(library, user, libraryRevision);
   const diary = useMemberFeed(cache?.diary, user.id, signal => api.diary(user.id, true, signal));
   const shows = useMemberFeed(cache?.shows, user.id, signal => api.continued(user.id, signal));
   const friends = useMemberFeed(cache?.friends, user.id, signal => api.friends(user.id, 3, signal));
   const planFeed = useMemberFeed(cache?.plans, user.id, signal => api.plans(signal, 'upcoming'), revision);
-  // Keep the selected chart entry stable across library refreshes.
-  const trending = useMemberFeed(cache?.trending, `${user.id}:${user.country}`, signal => api.trendingMovies(signal));
   const savedTitles = details.items;
   const next = homePlan(planFeed.data ?? [], user.id);
   const savedMovies = new Map(savedTitles.filter(f => f.kind === 'movie').map(f => [f.id, f]));
@@ -711,6 +711,10 @@ export function TitlePage({
   );
   const appLink = sharedMediaOpenLink(titlePath(id,kind), sharedMediaStore(navigator.userAgent,navigator.platform,navigator.maxTouchPoints));
   const initial = useContext(InitialTitle);
+  const chart = useContext(MemberCache)?.trending.snapshot;
+  // Show the film just opened from Home while the full, up-to-date record loads.
+  const preview = kind === 'movie' && result.loading && user && chart?.key === `${user.id}:${user.country}`
+    ? chart.data.find(item => item.id === id && item.kind === kind) : undefined;
   const path = titlePath(id, kind);
   const saved = useCatalogSnapshot(path, !result.data);
   const snapshot = initial?.id === id && initial.kind === kind ? initial : saved?.title ?? catalogTitle(path);
@@ -720,7 +724,8 @@ export function TitlePage({
     void import('../catalogCards').then(({cards}) => { if (active) setCards(cards); }).catch(() => {});
     return () => { active = false; };
   }, []);
-  const title = useMemo(() => result.data ?? (snapshot ? film(snapshot, kind) : undefined), [result.data, snapshot, kind]);
+  const title = useMemo(() => result.data ?? (snapshot
+    ? film({...preview?.raw, ...snapshot}, kind) : preview), [result.data, snapshot, preview, kind]);
   const related = useMemo(() => cards && title ? relatedTitles(title, cards) : undefined, [cards, title]);
   const reviews = useTitleReviews(id, kind, revision, Boolean(title));
   // A missing API title renders as "Untitled". Keep the event ID-only in that case.
@@ -828,7 +833,7 @@ export function TitlePage({
       </div>
       <div className="fx-film-detail">
         <TitleArtwork film={f}/>
-        <Poster film={f} />
+        <Poster film={f} loading="eager" />
         <div className="fx-detail-body">
           <div className="fx-detail-heading">
             <h1>{f.title}</h1>

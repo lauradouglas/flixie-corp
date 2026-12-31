@@ -268,7 +268,7 @@ export function FilmSpotlight({films, actions, trending, canSave, phone = false}
         <div className={phone ? 'fxp-dots' : 'fx-spotlight-posters'} data-sliding={sliding || undefined}>
           {targets.map(item => <button key={item.id} type="button" aria-label={`Feature ${item.title}`}
             aria-pressed={item.id === film.id} aria-busy={item.id === requested.id && item.id !== film.id}
-            onClick={() => select(item.id)}>{phone ? <span/> : <Poster film={item}/>}</button>)}
+            onClick={() => select(item.id)}>{phone ? <span/> : <Poster film={item} size="w154"/>}</button>)}
         </div>
         {carousel && <button type="button" className="fx-spotlight-arrow" aria-label="Next trending film"
           onClick={() => step(1)}><ChevronDown size={22} aria-hidden="true"/></button>}
