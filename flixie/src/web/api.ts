@@ -149,7 +149,14 @@ export class FlixieApi {
     return liveDiscoveryFilms(rows, 'movie', rows.length).filter(item => item.posterPath).slice(0, trendingMovieLimit).map(item => {
       // The cached weekly feed can supply a weekday-first date.
       const releaseDate = /^\d{4}-/.test(item.releaseDate) ? item.releaseDate : discoveryYear(item.releaseDate);
-      return {...item, releaseDate, raw: {...item.raw, releaseDate, overview: item.overview}};
+      const row = rows.find(row => row.id === item.id);
+      const backdrop = text(row?.backdropPath);
+      const backdropPath = /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(backdrop) ? backdrop : '';
+      const duration = number(row?.runtime);
+      const runtime = duration && duration > 0 ? duration : null;
+      return {...item, releaseDate, runtime, raw: {
+        ...item.raw, releaseDate, overview: item.overview, genres: item.genres, backdropPath, runtime,
+      }};
     });
   }
   async discovery(kind: MediaKind, signal?: AbortSignal, region = 'GB') {

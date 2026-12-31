@@ -43,7 +43,7 @@ export function PublicTitleShell({ title }: { title: CatalogTitle }) {
         </nav>
         <div className="fx-film-detail">
           <TitleArtwork film={value}/>
-          <Poster film={value} />
+          <Poster film={value} loading="eager" />
           <div className="fx-detail-body">
             <div className="fx-detail-heading">
             <h1>{title.title}</h1>

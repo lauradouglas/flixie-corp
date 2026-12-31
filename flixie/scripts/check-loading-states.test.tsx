@@ -12,7 +12,7 @@ import {account,film,plan} from '../src/web/models';
 
 const output=resolve(`.impeccable/review/loading-states/test-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review/loading-states'),{recursive:true});
-const compiled=await build({stdin:{contents:`export {HomePage,SearchPage,TitlePage} from './src/web/pages';export {Poster} from './src/web/components';export {PublicHomeContent} from './src/web/PublicHome';export {InitialTitle,PublicTitleShell} from './src/web/PublicTitleShell';export {SessionContext} from './src/web/auth';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
+const compiled=await build({stdin:{contents:`export {createMemberCache,MemberCache} from './src/web/useMemberFeed';export {HomePage,SearchPage,TitlePage} from './src/web/pages';export {Poster} from './src/web/components';export {PublicHomeContent} from './src/web/PublicHome';export {InitialTitle,PublicTitleShell} from './src/web/PublicTitleShell';export {SessionContext} from './src/web/auth';`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'esm',platform:'node',packages:'external',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'}});
 await writeFile(output,compiled.outputFiles[0].contents);
 const runtime=await import(pathToFileURL(output).href);
 after(()=>unlink(output));
@@ -485,6 +485,51 @@ test('Home swipes through trending films in both directions without consuming ta
     assert.equal(title(),'Obsession');
     await swipe(-110,0);
     assert.equal(title(),'Alien');
+  } finally { await t.close(); }
+});
+
+test('Home loads weekly artwork directly while other feeds wait and opens the selected film without a blank detail page', async () => {
+  const t = await setup();
+  const user = account({id:'alex',externalId:'local-alex',username:'alex'}, 'local-alex');
+  const films = ['Alien','Interstellar','Obsession','The Odyssey'].map((title,index) =>
+    film({id:index+900001,title,posterPath:'/poster-'+index+'.jpg',backdropPath:'/scene-'+index+'.jpg'}));
+  const reads: number[] = [];
+  let finish!: (value: ReturnType<typeof film>) => void;
+  const api = new Proxy({
+    trendingMovies: async()=>films,
+    title:(id:number)=>{reads.push(id);return new Promise(resolve=>{finish=resolve;});},
+  },{get:(target,key)=>Reflect.get(target,key) ?? (()=>new Promise(()=>{}))});
+  const cache = runtime.createMemberCache();
+  const render = (page:React.ReactNode) => t.render(createElement(runtime.SessionContext.Provider,{value:{user,api}},
+    createElement(runtime.MemberCache.Provider,{value:cache},page)));
+  const loaded = (index:number) => act(async()=>{
+    t.doc.querySelector('.fx-feature-art img[src$="/scene-'+index+'.jpg"]')!.dispatchEvent(new t.dom.window.Event('load'));
+  });
+  try {
+    await render(createElement(runtime.HomePage,{user,revision:0,library:{data:[],loading:false,error:'',retry(){}},actions}));
+    assert.equal(t.doc.querySelector('.fx-feature-art picture img')?.getAttribute('fetchpriority'),'high');
+    assert.match(t.doc.querySelector('.fx-spotlight-posters img')!.getAttribute('src')!,/\/w154\//);
+    await loaded(0);
+    await act(async()=>t.doc.querySelector<HTMLButtonElement>('[aria-label="Next trending film"]')!.click());
+    await loaded(1);
+    assert.equal(t.doc.querySelector('.fx-spotlight-title h2')?.textContent,'Interstellar');
+    assert.deepEqual(reads,[]);
+    await render(createElement(runtime.TitlePage,{id:films[1].id,kind:'movie',revision:0,actions}));
+    assert.deepEqual(reads,[films[1].id]);
+    assert.equal(t.doc.querySelector('h1')?.textContent,'Interstellar');
+    assert(t.doc.querySelector('.fx-film-detail img[src$="/scene-1.jpg"]'));
+    assert.equal(t.doc.querySelector('.fx-film-detail > .fx-poster')?.getAttribute('loading'),'eager');
+    await act(async()=>finish(film({...films[1].raw,overview:'Live synopsis.'})));
+    assert.equal(t.doc.querySelector('.fx-synopsis')?.textContent,'Live synopsis.');
+    await render(createElement(runtime.TitlePage,{id:988888,kind:'movie',revision:0,actions}));
+    assert(t.doc.querySelector('.fx-loading-title .fx-skeleton-poster'));
+    assert(!t.doc.querySelector('.fx-film-detail img'));
+    for (const [id, key] of [[films[0].id, 'other:' + user.country], [films[2].id, user.id + ':other-country']] as const) {
+      cache.trending.snapshot = {key, data: films, savedAt: Date.now()};
+      await render(createElement(runtime.TitlePage,{id,kind:'movie',revision:0,actions}));
+      assert(t.doc.querySelector('.fx-loading-title .fx-skeleton-poster'));
+      assert(!t.doc.querySelector('.fx-film-detail img'), 'a different member or region must not supply the preview');
+    }
   } finally { await t.close(); }
 });
 

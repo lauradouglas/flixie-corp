@@ -123,11 +123,15 @@ export function AvatarLink({ person, small=false, to }: {person:Person;small?:bo
 export function Poster({
   film,
   className = "",
+  size,
+  loading = "lazy",
 }: {
   film: Pick<Film, "title" | "posterPath">;
   className?: string;
+  size?: "w154" | "w342";
+  loading?: "eager" | "lazy";
 }) {
-  const src = imageUrl(film.posterPath);
+  const src = imageUrl(film.posterPath, size);
   const [loaded, setLoaded] = useState(""), [failed, setFailed] = useState("");
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
@@ -147,7 +151,7 @@ export function Poster({
       height={450}
       decoding="async"
       data-loading={loaded !== src}
-      loading="lazy"
+      loading={loading}
       onLoad={() => setLoaded(src)}
       onError={() => setFailed(src)}
     />
