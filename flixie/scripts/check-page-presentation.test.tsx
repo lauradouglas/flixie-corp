@@ -411,7 +411,7 @@ test('in-page search keeps the selected filter when submitting a new title and r
   try {
     await t.render(createElement(runtime.SessionContext.Provider, {value: session(api)}, createElement(runtime.ConnectedApp)));
     assert.equal(t.doc.querySelectorAll('main a[href="/app/search?advanced=1"]').length, 1);
-    const filters = [...t.doc.querySelectorAll<HTMLButtonElement>('.fx-search-filters button')];
+    const filters = [...t.doc.querySelectorAll<HTMLButtonElement>('[aria-label="Search type"] button')];
     const films = filters.find(button => button.textContent === 'Films')!;
     await act(async () => films.click());
     assert.deepEqual(reads, []);

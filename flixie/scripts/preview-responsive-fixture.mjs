@@ -139,6 +139,9 @@ const fixtureList=(path,method,body)=>{
 const demoSettings={communitySharing:true,communityProfileGenres:false,communityProfileDetails:true,communityReactionNotifications:true,communityReplyNotifications:true};
 const demoWatched=new Set([101,201]),demoRatings={},demoReflections=[],demoAlerts={enabled:false};
 const demoCollection={id:'fictional-space',title:'Beyond Earth',name:'The space collection',description:'A journey to the stars and back.',items:movies.slice(0,8).map(f=>({movie:f.raw})),challengeStartsAt:dates(-6),challengeEndsAt:dates(14)};
+const seriesFilms=catalogue.titles.filter(item=>item.kind==='movie'&&[671,672,673,674,675,767,12444,12445].includes(item.id))
+  .map(item=>film(item)).sort((a,b)=>a.releaseDate.localeCompare(b.releaseDate));
+const series={id:1241,name:'Harry Potter Collection',overview:'Harry and his friends uncover the secrets of Hogwarts and face Lord Voldemort across eight films based on the novels by J.K. Rowling.'};
 const demoProgress={joined:false,watched:2,required:5,items:movies.slice(0,8).map((m,i)=>({movieId:m.id,watched:i<2}))};
 if(params.has('tools')){
  diary.push({...diary[0],id:'fictional-watch-prior',watchedAt:dates(-90),notes:'My first visit to the cinema.'});
@@ -187,7 +190,10 @@ const apiData={
     return body.rows?{results:body.rows.map(convert)}:convert(body);
    }
    if(path==='/recommendations/from-highly-rated')return [];
-   if(path.startsWith('/users/'+me.id+'/recommendations?'))return empty?[]:movies.slice(2,9).map(f=>({...f.raw,reasons:['Based on your favourite films']}));
+   if(path.startsWith('/users/'+me.id+'/recommendations?'))return empty?[]:movies.slice(2,9).map(f=>({
+     id:f.id,name:f.title,mediaType:f.kind,poster:f.posterPath,releaseDate:f.releaseDate,
+     reasons:['Based on your favourite films']
+   }));
    if(path.endsWith('/taste-swipes'))return {items:movies.slice(0,5).map(f=>({...f.raw,movieId:f.id,year:f.releaseDate.slice(0,4)}))};
    if(path.includes('/taste-swipes/')||path.endsWith('/not-interested'))return {revision:'fixture-revision'};
    if(path.endsWith('/friend-recommendations'))return {items:(body.movieIds||body.showIds).map((id,i)=>({[body.movieIds?'movieId':'showId']:id,friends:[{watched:i%2===0,recommends:i===0}]}))};
@@ -210,7 +216,15 @@ const apiData={
    if(path.includes('/movie/watches/')&&method==='DELETE'){const index=diary.findIndex(e=>e.id===path.split('/').at(-1));if(index>=0)diary.splice(index,1);return null}
    if(path.startsWith('/curated-lists?'))return {items:[demoCollection]};
    if(path.startsWith('/curated-lists/'))return demoCollection;
-   if(path.startsWith('/movies/collections/'))return {...demoCollection,films:movies.slice(0,4).map(f=>f.raw)};
+   if(path.startsWith('/search/collection?')){
+     const query=new URLSearchParams(path.split('?')[1]).get('value')?.toLowerCase();
+     return {results:query&&series.name.toLowerCase().includes(query)?[{...series,posterPath:seriesFilms[0]?.posterPath}]:[]};
+   }
+   if(path==='/movies/collections/1241')return {...series,films:seriesFilms.map((f,i)=>({
+     id:f.id,title:f.title,releaseDate:f.releaseDate,posterPath:f.posterPath,
+     watched:f.id!==767,rating:f.id===767?null:7+i%3,onWatchlist:fixtureSaved.some(item=>item.kind==='movie'&&item.id===f.id)
+   }))};
+   if(path.startsWith('/movies/collections/'))return {...demoCollection,backdropPath:movies[0].raw.backdropPath,films:movies.slice(0,4).map(f=>f.raw)};
    if(path.startsWith('/users/me/flixie-lists/')){if(path.endsWith('/join'))demoProgress.joined=true;return demoProgress}
 
    if(path===libraryPath||path.startsWith(libraryPath+'/'))return fixtureList(path,method,body);
@@ -331,8 +345,8 @@ const apiData={
  seasons:id=>season(id).map(s=>({...s,episodes:s.episodes.map(e=>({...e,watched:demoWatched.has(e.id)}))})),person:id=>catalogPeople.find(p=>p.person.id===id)?.person??catalogPeople[0].person,personCredits:id=>catalogPeople.find(p=>p.person.id===id)?.credits??catalogPeople[0].credits,
  search:()=>titles,searchCatalogue:(term,scope)=>{
    const people=catalogPeople.map(({person:p})=>({...p,kind:'person',knownFor:[]}));
-   const items=[...titles,...people].filter(item=>(scope==='all'||scope===(item.kind==='show'?'tv':item.kind))&&
-     (item.kind==='person'?item.name:item.title).toLowerCase().includes(term.toLowerCase()));
+   const items=[...titles,...seriesFilms,...people].filter(item=>(scope==='all'||scope===(item.kind==='show'?'tv':item.kind))&&
+     (item.kind==='person'?item.name:item.title).toLowerCase().replaceAll('-',' ').includes(term.toLowerCase().replaceAll('-',' ')));
    return {items,page:1,totalPages:1};
  },
  detectedCountry:()=>'GB',discovery:kind=>kind==='show'?shows:movies,cinemaDiscovery:()=>desktopDemo?movies.slice(0,10):phoneDemo?fixtureSaved.slice(0,5):movies.slice(0,4),

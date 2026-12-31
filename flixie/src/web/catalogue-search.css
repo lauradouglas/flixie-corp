@@ -8,6 +8,53 @@
 .flixie-web .fx-search-helper, .flixie-web .fx-search-summary { max-width: 46rem; }
 .flixie-web .fx-search-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin-top: 14px; overflow-wrap: anywhere; }
 .flixie-web .fx-search-summary .fx-text-button { min-height: 44px; }
+.flixie-web .fx-search-column { container-type: inline-size; }
+.flixie-web .fx-search-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(4px, 1.5cqi, 14px);
+  margin: 12px 0 16px;
+  border-bottom: 1px solid var(--fx-line);
+}
+.flixie-web .fx-search-tabs > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 48px;
+  padding: 10px 10px 7px;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: var(--fx-muted);
+  font-size: var(--fx-type-control);
+  font-weight: 750;
+  letter-spacing: -.015em;
+}
+.flixie-web .fx-search-tabs > button[aria-pressed=true] {
+  color: var(--fx-ink);
+  border-bottom-color: var(--fx-purple);
+}
+.flixie-web .fx-search-tabs > :focus-visible {
+  outline: 3px solid var(--fx-purple);
+  outline-offset: -3px;
+}
+@media (hover: hover) {
+  .flixie-web .fx-search-tabs > :is(button, a):hover { color: var(--fx-purple); }
+}
+@container (max-width: 31rem) {
+  .flixie-web .fx-search-tabs { display: grid; grid-template-columns: repeat(3, auto); }
+  .flixie-web .fx-search-tabs > :is(button, a) { padding-inline: 4px; font-size: .875rem; }
+  .flixie-web .fx-search-tabs > a { grid-column: 1 / -1; color: var(--fx-purple); }
+}
+@container (max-width: 16rem) {
+  .flixie-web .fx-search-tabs { grid-template-columns: repeat(2, auto); }
+}
+@container (max-width: 10rem) {
+  .flixie-web .fx-search-tabs { grid-template-columns: minmax(0, 1fr); }
+}
+
 .flixie-web .fx-search-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 .flixie-web .fx-search-filters button { min-height: 44px; padding: 10px 18px; border: 1px solid var(--fx-line); border-radius: 9px; background: var(--fx-surface); color: var(--fx-ink); font: inherit; font-weight: 750; }
 .flixie-web .fx-search-filters button[aria-pressed=true] { color: var(--fx-purple); background: var(--fx-lift); border-color: var(--fx-purple); }

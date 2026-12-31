@@ -356,6 +356,66 @@ test('studios open a film catalogue and a collection links to its series', async
     await t.close();
   }
 });
+test('logging the final collection film refreshes progress and shows the personal rating', async () => {
+  let watched = false;
+  let afterSave: (() => void) | undefined;
+  const t = await setup({
+    request: async () => ({
+      id: 17, name: 'Alien Collection', backdropPath: '/space.jpg',
+      films: [
+        { ...alien, posterPath: '/alien.jpg', watched: true, rating: 8 },
+        { id: 679, title: 'Aliens', posterPath: '/aliens.jpg', watched, rating: watched ? 9 : null },
+      ],
+    }),
+  }, '/app/collections?series=17');
+  try {
+    await t.render(h(ui.CollectionsPage, { actions: {
+      ...stubActions,
+      open(action: {type: string; film: {id: number}; onSaved: () => void}) {
+        assert.equal(action.type, 'log');
+        assert.equal(action.film.id, 679);
+        afterSave = action.onSaved;
+      },
+    }}));
+    const progress = () => t.doc.querySelector('progress')!;
+    const status = () => t.doc.querySelectorAll('.fx-collection-status')[1].textContent!;
+    assert.equal(progress().value, 1);
+    assert.equal(progress().max, 2);
+    assert.equal(status(), 'Unwatched');
+    const image = t.doc.querySelector('.fx-title-artwork img')!;
+    assert.match(image.getAttribute('src')!, /space\.jpg$/);
+    await act(async () => image.dispatchEvent(new window.Event('error')));
+    assert(!t.doc.querySelector('.fx-title-artwork'));
+    assert.equal(t.doc.querySelectorAll('img.fx-poster').length, 2);
+    await act(async () => t.doc.querySelector<HTMLButtonElement>('[aria-label="Log watch for Aliens"]')!.click());
+    assert(afterSave);
+    watched = true;
+    await act(async () => afterSave!());
+    assert.equal(progress().value, 2);
+    assert.match(status(), /Watched.*Your rating 9\/10/);
+    assert.doesNotMatch(t.doc.body.textContent!, /Watch the rest/);
+  } finally {
+    await t.close();
+  }
+});
+test('curated progress uses the challenge target even when more films are listed', async () => {
+  const t = await setup({
+    request: async (path:string) => path.includes('/flixie-lists/')
+      ? {watched: path.endsWith('/refresh-progress') ? 2 : 1, required: 2, total: 3, items: [{movieId:348,watched:true}]}
+      : {title:'Space', items:[alien, {...alien,id:2}, {...alien,id:3}].map(movie=>({movie}))},
+  }, '/app/collections?list=space');
+  try {
+    await t.render(h(ui.CollectionsPage, {actions:stubActions}));
+    const progress = () => t.doc.querySelector('progress')!;
+    assert.equal(progress().max, 2);
+    assert.equal(progress().value, 1);
+    assert.equal(t.doc.querySelector('.fx-collection-status')?.textContent, 'Watched and rated');
+    await t.click('Refresh progress');
+    assert.equal(progress().value, 2);
+  } finally {
+    await t.close();
+  }
+});
 test('Watch the rest skips watched and saved films and confirms a successful batch', async () => {
   const t = await setup(
     {

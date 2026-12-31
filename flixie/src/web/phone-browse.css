@@ -299,14 +299,10 @@
   margin: 4px 0 7px auto;
   min-height: 44px;
 }
-.flixie-web .fxp-search .fxp-tabs,
 .flixie-web .fxp-library-switch {
   justify-content: space-between;
   gap: 8px;
-  margin: 8px 0 16px;
-}
-.flixie-web .fxp-library-switch {
-  margin-top: 0;
+  margin: 0 0 16px;
 }
 .flixie-web .fxp-hero {
   display: grid;

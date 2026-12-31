@@ -181,7 +181,7 @@ export function film(value: unknown, kind: MediaKind = "movie"): Film {
     id,
     kind,
     title: text(row.title, text(row.name, "Untitled")),
-    posterPath: text(row.posterPath, text(row.poster_path)),
+    posterPath: text(row.posterPath, text(row.poster_path, text(row.poster))),
     releaseDate: text(
       row.releaseDate,
       text(row.release_date, text(row.firstAirDate, text(row.first_air_date))),

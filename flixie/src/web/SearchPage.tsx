@@ -149,9 +149,9 @@ function CatalogueSearch({ query, actions }: { query: string; actions: PageActio
         </div>
       )}
       <div className={phone ? undefined : 'fxd-duo'}>
-        <div>
+        <div className="fx-search-column">
           <PhoneSearch key={query} query={query} scope={scope} />
-          <div className="fxp-tabs fx-search-filters" role="group" aria-label="Search type">
+          <div className="fx-search-tabs" role="group" aria-label="Search type">
             {labels.map(([key, label]) => (
               <button
                 key={key}

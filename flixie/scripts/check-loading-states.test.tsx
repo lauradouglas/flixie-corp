@@ -150,6 +150,34 @@ test('title and person loading wrappers cannot inherit decorative text-bar dimen
     assert.equal(document.querySelector('.fx-loading-shapes > .fx-skeleton-detail > .fx-skeleton-poster')?.getAttribute('class'),'fx-skeleton fx-skeleton-poster');
   }
 });
+test('Search keeps one type selected as a member switches between films, shows and collections', async () => {
+  const t = await setup();
+  const api = {
+    searchCatalogue: async (_term:string, scope:string) => ({
+      items: scope === 'tv' ? [] : [film({id:348, title:'Alien'})], page:1, totalPages:1,
+    }),
+    request: async () => ({results:[{id:17, name:'Alien Collection'}]}),
+  };
+  try {
+    await t.render(createElement(runtime.SessionContext.Provider, {value:{api,user:{id:'alex'}}},
+      createElement(runtime.SearchPage, {query:'Alien',actions})));
+    const group = t.doc.querySelector('[aria-label="Search type"]')!;
+    const select = async (label:string) => {
+      const button = [...group.querySelectorAll('button')].find(item=>item.textContent===label)!;
+      await act(async()=>button.click());
+      assert.equal(group.querySelectorAll('[aria-pressed=true]').length, 1);
+      assert.equal(button.getAttribute('aria-pressed'), 'true');
+    };
+    assert.equal(group.querySelector('[aria-pressed=true]')?.textContent, 'All');
+    await select('Shows');
+    assert(!t.doc.querySelector('a[href="/movies/348"]'));
+    await select('Collections');
+    assert(t.doc.querySelector('a[href="/app/collections?series=17"]'));
+    await select('Films');
+    assert(t.doc.querySelector('a[href="/movies/348"]'));
+    assert(!t.doc.querySelector('a[href="/app/collections?series=17"]'));
+  } finally { await t.close(); }
+});
 test('search replaces pending poster placeholders with the requested result, then exposes retry on failure',async()=>{
   const t=await setup();let finish!:(films:unknown[])=>void;
   const session={user:null,identity:null,api:{searchCatalogue:()=>new Promise(resolve=>{finish=items=>resolve({items,page:1,totalPages:1});})}};
@@ -204,6 +232,45 @@ test('switching discovery country displays the new regional placeholders instead
     assert(t.doc.querySelector('#public-films .fx-loading-discovery'));assert(t.doc.querySelector('#public-cinema .fx-loading-cinema'));assert(t.doc.querySelector('#public-shows .fx-loading-shows'));
     assert.equal(t.doc.querySelectorAll('.fx-loading-shapes a').length,0);assert(!t.doc.body.textContent!.includes('No shows are available'));
   }finally{await t.close();}
+});
+test('For you keeps the matching poster when advancing through film and TV recommendations', async () => {
+  const t = await setup();
+  const user = account({id:'alex', externalId:'fixture'}, 'fixture');
+  const picks = [
+    {id:348, title:'Alien', posterPath:'/alien.jpg'},
+    {id:4935, name:'Howl’s Moving Castle', mediaType:'movie', poster:'/castle.jpg'},
+    {id:348, name:'The Diplomat', mediaType:'show', poster:'/diplomat.jpg'},
+    {id:4, name:'No artwork', mediaType:'movie', poster:null},
+  ];
+  const api = {
+    request: async (path:string) => path === '/users/alex/recommendations?includeShows=true' ? picks : [],
+    trendingMovies: async()=>[], watchSoon: async()=>[], diary: async()=>[],
+    continued: async()=>[], friends: async()=>[], plans: async()=>[], cinemaDiscovery: async()=>[],
+  };
+  try {
+    await t.render(createElement(runtime.SessionContext.Provider, {value:{api,user}},
+      createElement(runtime.HomePage, {user, library:{data:[], loading:false, error:'', retry(){}}, actions, revision:0})));
+    const carousel = t.doc.querySelector('section[aria-label="For you"]')!;
+    const click = (label:string) => act(async()=>carousel.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+    const poster = (name:string, path:string) => {
+      const img = carousel.querySelector('img.fx-poster');
+      assert.equal(img?.getAttribute('alt'), name + ' poster');
+      assert.equal(img?.getAttribute('src'), 'https://image.tmdb.org/t/p/w342/' + path);
+    };
+    poster('Alien', 'alien.jpg');
+    await click('Next featured title');
+    poster('Howl’s Moving Castle', 'castle.jpg');
+    await click('Next featured title');
+    poster('The Diplomat', 'diplomat.jpg');
+    assert(carousel.querySelector('a[href="/shows/348"]'));
+    await click('Next featured title');
+    assert(carousel.querySelector('[aria-label="Poster unavailable for No artwork"]'));
+    await click('Next featured title');
+    poster('Alien', 'alien.jpg');
+    await click('Show The Diplomat');
+    await click('Previous featured title');
+    poster('Howl’s Moving Castle', 'castle.jpg');
+  } finally { await t.close(); }
 });
 test('poster reserves portrait space, resolves loading, and recovers from a failed previous artwork',async()=>{
   const t=await setup();const render=(path:string)=>t.render(createElement(runtime.Poster,{film:{title:'Alien',posterPath:path}}));

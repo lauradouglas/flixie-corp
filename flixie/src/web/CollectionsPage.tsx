@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { ArrowRight, ChevronLeft } from 'lucide-react';
+import { ArrowRight, BookmarkPlus, Check, ChevronLeft, Plus, Star } from 'lucide-react';
 import { useSession } from './auth';
 import { useLoad } from './hooks';
-import { object, text, list, film, type JsonObject } from './models';
+import { object, text, list, film, number, type Film, type JsonObject } from './models';
 import { Sheet, FilmCard, Link, Poster, ErrorState } from './components';
+import { TitleArtwork } from './TitlePresentation';
 import { useMemberAction } from './memberActions';
 import type { PageActions } from './pages';
+import './collections.css';
 
 export function collectionTitles(row: JsonObject) {
   return Array.isArray(row.films)
@@ -33,6 +35,7 @@ export default function CollectionsPage({ actions }: { actions: PageActions }) {
     }));
   });
   const current = data.data?.[0];
+  const description = text(current?.item.description) || text(current?.item.overview);
   const [revision, refresh] = useState(0);
   const base = '/users/me/flixie-lists/' + id;
   const progress = useLoad(user.id + ':' + url + ':' + revision, async (signal) =>
@@ -45,7 +48,7 @@ export default function CollectionsPage({ actions }: { actions: PageActions }) {
       .map((row) => row.movieId),
   );
   return (
-    <div className="fxt-page">
+    <div className={series || curated ? 'fxt-page fx-collection-detail' : 'fxt-page'}>
       {(curated || series) && (
         <Link className="fx-text-button" to="/app/collections">
           <ChevronLeft size={18} />
@@ -59,17 +62,27 @@ export default function CollectionsPage({ actions }: { actions: PageActions }) {
       ) : series || curated ? (
         current && (
           <>
-            <h1>{text(current.item.title) || text(current.item.name)}</h1>
-            <p>{text(current.item.description) || text(current.item.overview)}</p>
-            {curated ? (
-              <Progress key={id} base={base} item={current.item} progress={progress} />
-            ) : (
-              <p>
-                {current.films.filter((f) => f.raw.watched).length} of {current.films.length} films watched
-              </p>
-            )}
-            {series && <WatchRest key={franchise} films={current.films} actions={actions} />}
-            <div className="fxt-films">
+            <header className="fx-collection-heading">
+              {series && <TitleArtwork film={{ raw: current.item }} />}
+              <div>
+                <h1>{text(current.item.title) || text(current.item.name)}</h1>
+                {description && <p>{description}</p>}
+              </div>
+              {curated ? (
+                <Progress key={id} base={base} item={current.item} progress={progress} />
+              ) : (
+                <div className="fx-collection-actions">
+                  <WatchProgress
+                    watched={current.films.filter((f) => f.raw.watched === true).length}
+                    total={current.films.length}
+                  />
+                  <WatchRest key={franchise} films={current.films} actions={actions} />
+                </div>
+              )}
+            </header>
+            <h2>Films</h2>
+            {!current.films.length && <p>No films in this collection yet.</p>}
+            <div className="fx-collection-films">
               {current.films.map((f) => (
                 <FilmCard
                   key={f.id}
@@ -78,12 +91,10 @@ export default function CollectionsPage({ actions }: { actions: PageActions }) {
                   onSave={actions.save}
                   busy={actions.busyIds.has('movie:' + f.id)}
                 >
-                  {curated && credited.has(f.id) && <small>Watched and rated</small>}
-                  {f.raw.watched === true && (
-                    <small>Watched {f.raw.rating ? String(f.raw.rating) + '/10' : ''}</small>
-                  )}
+                  <FilmStatus film={f} credited={curated && credited.has(f.id)} />
                   <button
-                    className="fx-text-button"
+                    className="fx-text-button fx-collection-log"
+                    aria-label={'Log watch for ' + f.title}
                     onClick={() =>
                       actions.open({
                         type: 'log',
@@ -95,7 +106,7 @@ export default function CollectionsPage({ actions }: { actions: PageActions }) {
                       })
                     }
                   >
-                    Log watch
+                    <Plus size={16} aria-hidden="true" /> Log watch
                   </button>
                 </FilmCard>
               ))}
@@ -143,6 +154,45 @@ export default function CollectionsPage({ actions }: { actions: PageActions }) {
     </div>
   );
 }
+function FilmStatus({ film, credited }: { film: Film; credited: boolean }) {
+  const watched = film.raw.watched === true;
+  const rating = number(film.raw.rating);
+  return (
+    <div className="fx-collection-status">
+      {credited || watched ? (
+        <span>
+          <Check size={14} aria-hidden="true" />
+          {credited ? 'Watched and rated' : 'Watched'}
+        </span>
+      ) : film.raw.watched === false && 'Unwatched'}
+      {watched && rating !== null && rating > 0 && rating <= 10 && (
+        <strong>
+          <Star size={14} fill="currentColor" aria-hidden="true" />
+          <span className="fx-visually-hidden">Your rating </span>{rating}/10
+        </strong>
+      )}
+    </div>
+  );
+}
+
+function WatchProgress({
+  watched,
+  total,
+  challenge = false,
+}: {
+  watched: number;
+  total: number;
+  challenge?: boolean;
+}) {
+  if (!Number.isFinite(watched) || !Number.isFinite(total) || total <= 0) return null;
+  return (
+    <label className="fx-collection-progress">
+      {watched} of {total} {challenge ? 'watched and rated' : total === 1 ? 'film watched' : 'films watched'}
+      <progress value={watched} max={total} />
+    </label>
+  );
+}
+
 function Progress({
   base,
   item,
@@ -161,7 +211,7 @@ function Progress({
   const p = progress.data;
   if (!p) return <p>Checking progress…</p>;
   return (
-    <section>
+    <section className="fx-collection-challenge">
       <h2>
         {p.completedAt
           ? 'Challenge complete'
@@ -171,9 +221,7 @@ function Progress({
               ? text(item.joinHeading) || 'Join the challenge'
               : 'Your progress'}
       </h2>
-      <p>
-        {Number(p.watched)} of {Number(p.required ?? p.total)} watched and rated
-      </p>
+      <WatchProgress watched={Number(p.watched)} total={Number(p.required ?? p.total)} challenge />
       {active && (
         <p>
           {item.watchRule === 'ANY_WATCH'
@@ -265,13 +313,13 @@ function WatchRest({ films, actions }: { films: ReturnType<typeof film>[]; actio
       {count > 0 && <p role="status">Added {count} to your watchlist.</p>}
       {remaining.length > 0 && (
         <button
-          className="fx-button"
+          className="fx-button fx-primary"
           onClick={() => {
             action.clear();
             set(remaining.map((f) => f.id));
           }}
         >
-          Watch the rest
+          <BookmarkPlus size={18} aria-hidden="true" /> Watch the rest
         </button>
       )}
       {selection && (

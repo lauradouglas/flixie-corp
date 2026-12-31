@@ -7,11 +7,11 @@ import {saveSignupHref} from './signupJourney';
 import { imageUrl, list, movieMeta, number, text, type Film } from './models';
 
 /** Only real landscape artwork is used; a missing backdrop leaves the app ground. */
-export function backdropPath(film: Film) {
+export function backdropPath(film: Pick<Film, 'raw'>) {
   return text(film.raw.backdropPath) || text(film.raw.backdropUrl) || text(film.raw.backdrop_path);
 }
 export function TitleArtwork({ film, onSettled, priority = 'high' }: {
-  film: Film;
+  film: Pick<Film, 'raw'>;
   onSettled?: () => void;
   priority?: 'high' | 'low';
 }) {

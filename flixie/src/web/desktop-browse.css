@@ -155,8 +155,6 @@
 
 /* Search, recent matches and the secondary column. */
 .flixie-web .fxd-search > .fxd-heading { margin-bottom: 24px; }
-.flixie-web .fxd .fxp-tabs { margin-top: 22px; gap: 25px; }
-.flixie-web .fxd .fxp-tabs button:not(.fx-button) { min-height: 55px; font-size: .94rem; }
 .flixie-web .fxd .fxp-recent,.flixie-web .fxd-empty { margin-top: 22px; }
 .flixie-web .fxd-empty p { margin-top: 10px; font-size: .875rem; }
 .flixie-web .fxd .fxp-recent .fxp-line { margin: 0; }

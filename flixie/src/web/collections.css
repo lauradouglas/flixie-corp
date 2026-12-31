@@ -1,0 +1,175 @@
+.flixie-web .fx-collection-detail {
+  container-type: inline-size;
+  max-width: 1480px;
+  padding-top: 0;
+  font-size: .875rem;
+}
+.flixie-web .fx-collection-detail > .fx-text-button {
+  min-height: 44px;
+}
+.flixie-web .fx-collection-heading {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 24px 6%;
+  padding-block: 18px 32px;
+  border-bottom: 1px solid var(--fx-line);
+  margin-bottom: 28px;
+}
+.flixie-web .fx-collection-heading h1 {
+  font-size: clamp(var(--fx-type-page), 4cqi, var(--fx-type-film-title));
+  margin: 0 0 12px;
+}
+.flixie-web .fx-collection-heading p {
+  color: var(--fx-muted);
+  line-height: 1.6;
+}
+.flixie-web .fx-collection-heading .fx-title-artwork {
+  display: block;
+  grid-area: 1 / 2 / 3 / 3;
+  position: relative;
+  align-self: stretch;
+  height: auto;
+  min-height: clamp(16rem, 24cqi, 20rem);
+  margin-left: -40%;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.flixie-web .fx-collection-heading .fx-title-artwork img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 35%;
+}
+.flixie-web .fx-collection-heading .fx-title-artwork::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, var(--fx-bg) 8%, color-mix(in srgb, var(--fx-bg) 90%, transparent) 20%, transparent 60%),
+              linear-gradient(to top, var(--fx-bg), transparent 28%);
+}
+.flixie-web .fx-collection-heading:has(.fx-title-artwork) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-content: center;
+}
+.flixie-web .fx-collection-heading:has(.fx-title-artwork) > div {
+  position: relative;
+}
+.flixie-web .fx-collection-heading:has(.fx-title-artwork) > div:first-of-type {
+  align-self: end;
+}
+.flixie-web .fx-collection-heading:has(.fx-title-artwork) .fx-collection-actions {
+  align-self: start;
+}
+.flixie-web .fx-collection-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+.flixie-web .fx-collection-actions .fx-button {
+  padding-inline: 18px;
+  background: var(--fx-brand-shade);
+}
+.flixie-web .fx-collection-progress {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 12rem;
+  gap: 9px;
+  font-size: var(--fx-type-control);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.flixie-web .fx-collection-progress progress {
+  appearance: none;
+  min-width: 0;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--fx-line);
+  accent-color: var(--fx-purple);
+}
+.flixie-web .fx-collection-progress progress::-webkit-progress-bar { background: var(--fx-line); }
+.flixie-web .fx-collection-progress progress::-webkit-progress-value { background: var(--fx-purple); }
+.flixie-web .fx-collection-progress progress::-moz-progress-bar { background: var(--fx-purple); }
+.flixie-web .fx-collection-heading .fx-collection-challenge,
+.flixie-web .fx-collection-challenge .fxt-line {
+  margin: 0;
+}
+.flixie-web .fx-collection-challenge > p { margin-top: 12px; }
+.flixie-web .fx-collection-challenge .fxt-line { margin-top: 16px; }
+.flixie-web .fx-collection-detail > h2 {
+  font-size: var(--fx-type-section);
+  margin-bottom: 18px;
+}
+.flixie-web .fx-collection-films {
+  display: grid;
+  /* Up to eight across, with room for the rating and watched label below each poster. */
+  grid-template-columns: repeat(auto-fill, minmax(max(8.375rem, 11.25%), 1fr));
+  column-gap: clamp(12px, 1.1cqi, 18px);
+}
+/* Align the year, viewing status and action even when a title spans several lines. */
+.flixie-web .fx-collection-films .fx-film {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 5;
+  margin-bottom: 24px;
+}
+.flixie-web .fx-collection-films .fx-film-title {
+  font-size: var(--fx-type-control);
+  padding-top: 12px;
+  text-wrap: pretty;
+}
+.flixie-web .fx-collection-films .fx-poster { border-radius: 10px; }
+.flixie-web .fx-collection-films .fx-save-film {
+  width: 44px;
+  height: 44px;
+  bottom: 2px;
+  right: 2px;
+  border: 5px solid transparent;
+  background-clip: padding-box;
+  border-radius: 13px;
+}
+.flixie-web .fx-collection-status,
+.flixie-web .fx-collection-status > :is(span, strong) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.flixie-web .fx-collection-status {
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  color: var(--fx-muted);
+  font-size: var(--fx-type-label);
+  font-weight: 650;
+}
+.flixie-web .fx-collection-status:not(:empty) { margin-top: 8px; }
+.flixie-web .fx-collection-status > span { color: var(--fx-mint); }
+.flixie-web .fx-collection-status strong { color: var(--fx-gold); }
+.flixie-web .fx-collection-log {
+  justify-self: start;
+  min-height: 44px;
+}
+@container (max-width: 48rem) {
+  .flixie-web .fx-collection-heading,
+  .flixie-web .fx-collection-heading:has(.fx-title-artwork) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding-block: 8px 24px;
+    margin-bottom: 22px;
+  }
+  .flixie-web .fx-collection-heading .fx-title-artwork {
+    grid-area: auto;
+    margin: 0 0 -32px;
+    min-height: clamp(9rem, 42cqi, 16rem);
+  }
+  .flixie-web .fx-collection-heading .fx-title-artwork::after {
+    background: linear-gradient(to top, var(--fx-bg), transparent 55%);
+  }
+}
+@container (max-width: 16rem) {
+  .flixie-web .fx-collection-films { grid-template-columns: minmax(0, 1fr); }
+}
