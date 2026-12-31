@@ -791,7 +791,7 @@ export function TitlePage({
   return (
     <>
       {result.error && <ErrorState message="The latest title details could not be loaded. Showing saved public details." retry={result.retry}/>}
-      <div className="fx-title-view fx-cinematic-title">
+      <div className="fx-title-view fx-cinematic-title" data-kind={kind}>
       <div className="fx-breadcrumb">
         <Link to={backToWatchlist ? "/app/watchlist" : user ? "/app" : "/"}
           className="fx-title-home" aria-label={backToWatchlist ? "Back to Watchlist" : "Home"} onFollow={backToWatchlist}>
@@ -807,7 +807,7 @@ export function TitlePage({
         <div className="fx-detail-body">
           <div className="fx-detail-heading">
             <h1>{f.title}</h1>
-            <TitleMetadata film={f} />
+            <TitleMetadata film={f} live />
             {f.tagline && <p className="fx-tagline">{f.tagline}</p>}
           </div>
           <div className="fx-detail-lower">

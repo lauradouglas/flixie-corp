@@ -7,11 +7,30 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { act, createElement } from 'react';
 import { account, film } from '../src/web/models';
+import { phoneTitleFacts } from '../src/web/TitlePresentation';
 import { FlixieApi } from '../src/web/api';
 import { flixiePicks, pickCoverFilms } from '../src/editorial/flixiePicks';
 import { friendOpinions } from '../src/web/titleDetails';
 import type { Session } from '../src/web/auth';
 import type { Action } from '../src/web/actions';
+
+test('phone movie headers use the current release date, older year and compact runtime', () => {
+  const facts = (releaseDate: string, runtime: number) =>
+    phoneTitleFacts(film({ id: 348, releaseDate, runtime }), '2026-12-31');
+  assert.equal(facts('2026-12-16', 152).line, '16 Dec 2026 · 2h 32m');
+  assert.equal(facts('1979-05-25', 120).line, '1979 · 2h');
+  assert.equal(facts('', 45).line, '45m');
+  assert.deepEqual(facts('2027-01-02', 0), { expected: 'Expected 2 Jan 2027', line: '' });
+});
+
+test('phone show headers use the air years and season count, leaving future dates out of the range', () => {
+  const facts = (data: Record<string, unknown>) =>
+    phoneTitleFacts(film({ id: 76331, firstAirDate: '2018-06-03', episodeRuntime: 60, ...data }, 'show'), '2026-12-31');
+  assert.equal(facts({ lastAirDate: '2023-05-28', numberOfSeasons: 4 }).line, '2018–2023 · 4 seasons');
+  assert.equal(facts({ status: 'Returning Series', seasons: [{}] }).line, '2018–present · 1 season');
+  assert.equal(facts({ lastAirDate: '2018-08-01', numberOfSeasons: 0 }).line, '2018');
+  assert.deepEqual(facts({ status: 'Planned', firstAirDate: '2027-04-12' }), { expected: 'Expected 12 Apr 2027', line: '' });
+});
 
 const output = resolve(`.impeccable/review/mobile-title-${process.pid}.mjs`);
 await mkdir(resolve('.impeccable/review'), { recursive: true });

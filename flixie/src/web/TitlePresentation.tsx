@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import type {ReactNode} from 'react';
-import {ArrowRight, BookmarkPlus, Check, Heart, Share2, Star} from 'lucide-react';
+import {ArrowRight, BookmarkPlus, CalendarDays, Heart, Share2, Star} from 'lucide-react';
 import {titlePath} from './routing';
+import {localCalendarDay} from './watchPlanCreation';
 import {saveSignupHref} from './signupJourney';
-import { imageUrl, movieMeta, text, type Film } from './models';
+import { imageUrl, list, movieMeta, number, text, type Film } from './models';
 
 /** Only real landscape artwork is used; a missing backdrop leaves the app ground. */
 export function backdropPath(film: Film) {
@@ -51,9 +52,49 @@ export function TitleAppLink({href='/download'}:{href?:string}) {
   return <a className="fx-text-button fx-open-app" href={href}>Open in the Flixie app<ArrowRight size={15}/></a>;
 }
 
-export function TitleMetadata({ film }: { film: Film }) {
+const releaseFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+});
+
+// The static catalogue doesn't know when the page will be opened. Only the
+// live view adds relative release labels and this year's full movie dates.
+export function phoneTitleFacts(film: Film, today?: string) {
+  const { raw, releaseDate, runtime } = film;
+  const status = text(raw.status).trim().toLowerCase();
+  const year = releaseDate.match(/^\d{4}/)?.[0] ?? '';
+  const day = releaseDate.slice(0, 10);
+  const date = new Date(day);
+  const valid = !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day;
+  const unreleased = ['rumored', 'planned', 'in production', 'post production', 'pilot'].includes(status);
+  const upcoming = today && (valid ? day > today : !year && unreleased);
+  const expected = upcoming ? (valid ? 'Expected ' + releaseFormat.format(date) : 'Release date to be announced') : '';
+  let when = upcoming ? '' : year;
+  let length = '';
+  if (film.kind === 'show') {
+    const end = text(raw.lastAirDate ?? raw.last_air_date).match(/^\d{4}/)?.[0];
+    if (when && ['returning series', 'in production', 'planned'].includes(status)) when += '–present';
+    else if (when && end && end > year) when += '–' + end;
+    const count = number(raw.numberOfSeasons ?? raw.number_of_seasons) ?? list(raw.seasons).length;
+    if (Number.isInteger(count) && count > 0) length = count + (count === 1 ? ' season' : ' seasons');
+  } else {
+    if (valid && when && year === today?.slice(0, 4)) when = releaseFormat.format(date);
+    if (runtime && runtime > 0) {
+      const hours = Math.floor(runtime / 60), minutes = runtime % 60;
+      length = [hours && hours + 'h', minutes && minutes + 'm'].filter(Boolean).join(' ');
+    }
+  }
+  return { expected, line: [when, length].filter(Boolean).join(' · ') };
+}
+
+export function TitleMetadata({ film, live = false }: { film: Film; live?: boolean }) {
+  const desktop = movieMeta({ ...film, genres: [] });
+  const { expected, line } = phoneTitleFacts(film, live ? localCalendarDay() : undefined);
   return <div className="fx-title-metadata">
-    <p className="fx-muted">{movieMeta({ ...film, genres: [] })}</p>
+    {expected && <div className="fx-title-release"><CalendarDays size={22} aria-hidden="true"/><div>Not released yet<span>{expected}</span></div></div>}
+    <p className="fx-muted">{desktop === line ? line : <>
+      <span className="fx-title-desktop-label">{desktop}</span>
+      <span className="fx-title-mobile-label">{line}</span>
+    </>}</p>
     {film.genres.length > 0 && <p className="fx-title-genres" aria-label="Genres">{film.genres.map(genre => <span key={genre}>{genre}</span>)}</p>}
   </div>;
 }

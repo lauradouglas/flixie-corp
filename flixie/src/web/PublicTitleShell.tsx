@@ -58,7 +58,7 @@ export function PublicTitleShell({ title }: { title: CatalogTitle }) {
     <>
       <PublicBrowseHeader returnTo={catalogPath(title)}/>
       <main className="fx-public-main">
-        <div className="fx-title-view fx-cinematic-title">
+        <div className="fx-title-view fx-cinematic-title" data-kind={title.kind}>
         <nav className="fx-breadcrumb" aria-label="Breadcrumb">
           <a href="/" className="fx-title-home" aria-label="Home"><ChevronLeft size={22} aria-hidden="true"/><span>Flixie</span></a>
           <span>/</span>
