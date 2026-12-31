@@ -76,6 +76,13 @@ test('a later rejection cannot unlock an earlier uncertain invitation',async()=>
   assert.deepEqual(attempt.snapshot,input);
 });
 
+test('film-later and external plans are explicit and never inherit auto-acceptance',()=>{
+  assert.throws(()=>createPlanInput({...draft,films:[]},now),/Choose a film/);
+  const later=createPlanInput({...draft,films:[],later:true,audience:'link',arranged:true,note:'  Hello  '},now);
+  assert.equal(later.version,2);assert.deepEqual(later.movies,[]);assert.equal(later.openInvite,true);
+  assert.equal(later.note,'Hello');assert.equal(later.arranged,false);assert.deepEqual(later.friendIds,[]);
+  assert.equal(input.version,undefined);
+});
 test('compact plan lists distinguish omitted votes from a poll with no votes', () => {
   const poll = {...receipt, revision: 1, selectedMovieId: null, films: [...receipt.films, {id:77, title:'Memento'}]};
   assert.equal(plan(poll).votes, undefined);

@@ -192,6 +192,7 @@ export default function WatchPlanComposer({
                   aria-pressed={audience === value}
                   onClick={() => {
                     setAudience(value);
+                    if (value !== 'group') setGroupId('');
                     setHostId(owner.current.id);
                   }}
                 >

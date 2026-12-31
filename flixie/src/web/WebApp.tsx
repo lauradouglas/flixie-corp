@@ -612,6 +612,7 @@ export function ConnectedApp() {
       {action?.type === "plan" && (
         <WatchPlanPreview key={user?.id+':'+action.plan.id} plan={action.plan}
           onChanged={()=>{refreshPlans();setHistoryRevision(n=>n+1);}}
+          onRepeat={repeat=>setAction({type:'plan-film',mode:'later',repeat})}
           onClose={() => setAction(null)} />
       )}
       {user && firstSave?.owner === memberOwner && (

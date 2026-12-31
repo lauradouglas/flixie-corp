@@ -90,12 +90,15 @@ test('the real page defaults to Active, filters locally, opens the right plan an
     assert.deepEqual(t.titles(), ['Next Alien', 'Choosing a film']);
     assert(t.doc.querySelector('.fx-plan-featured [data-badges="OG_USER"]'));
     assert.equal(t.doc.querySelector('h2')?.textContent, 'Next up');
+    assert.equal(t.doc.querySelector('.fx-plan-featured .fx-plan-art-link')?.getAttribute('href'), '/movies/348');
+    assert.equal(t.doc.querySelector('.fx-plan-featured h3 a')?.getAttribute('href'), '/movies/348');
     await t.click('View plan'); assert.equal(t.opened.at(-1)?.plan?.id, next.id);
     await t.click('Past'); assert.deepEqual(t.titles(), [past.id]); assert.match(t.doc.querySelector('.fx-plan-overview')!.textContent!, /Watched/);
     await t.click('Cancelled'); assert.deepEqual(t.titles(), [cancelled.id]);
     await t.click('Active'); assert.deepEqual(t.titles(), ['Next Alien', 'Choosing a film']);
     assert.equal(t.reads, 1, 'changing views does not reload the page or fetch plans');
     await t.click('Plan a film night'); assert.equal(t.opened.at(-1)?.type, 'picker');
+    assert.deepEqual(t.opened.at(-1), { type: 'picker', planStart: true });
   } finally { await t.close(); }
 });
 
@@ -105,6 +108,7 @@ test('an account with only cancelled plans gets a useful Active empty state unti
     assert.deepEqual(t.titles(), []); assert.match(t.doc.querySelector('.fx-plans-view')!.textContent!, /Your next film night starts here/);
     assert(!t.doc.querySelector('.fx-plans-view')!.textContent!.includes(cancelled.id));
     await t.click('Find a film'); assert.equal(t.opened.at(-1)?.type, 'picker');
+    assert.deepEqual(t.opened.at(-1), { type: 'picker', planStart: true });
     await t.click('Past'); assert.match(t.doc.querySelector('.fx-plans-view')!.textContent!, /No past plans yet/); assert.deepEqual(t.titles(), []);
     await t.click('Cancelled'); assert.deepEqual(t.titles(), [cancelled.id]);
   } finally { await t.close(); }
