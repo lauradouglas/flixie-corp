@@ -241,18 +241,16 @@
 }
 
 
-/* Member title pages put the portrait beside the synopsis. Landscape
-   artwork fills the opposite edge and never replaces the full poster. */
+/* Use the shared title grid so the overview starts at the page gutter
+   and the full poster stays over the artwork on the right. */
 .flixie-web .fx-app-layout .fx-title-plan { width: 100%; margin-bottom: 24px; }
 .flixie-web .fx-app-layout main.fx-main:has(> .fx-cinematic-title) { --fx-cinematic-gutter: var(--member-gutter); }
 @container (width > 62rem) {
   .flixie-web .fx-app-layout .fx-cinematic-title .fx-film-detail {
-    grid-template-columns: clamp(12rem,15vw,16rem) minmax(0,1fr);
-    column-gap: clamp(28px,2.6vw,48px); align-items: center;
+    align-items: center;
     padding-block: 4.25rem 3rem;
   }
-  .flixie-web .fx-app-layout .fx-film-detail > .fx-poster { position: static; grid-column: 1; width: 100%; height: auto; }
-  .flixie-web .fx-app-layout .fx-cinematic-title .fx-detail-body { grid-column: 2; max-width: min(41rem,48vw); }
+  .flixie-web .fx-app-layout .fx-cinematic-title .fx-detail-body { max-width: min(41rem,48vw); }
   .flixie-web .fx-app-layout .fx-cinematic-title .fx-title-artwork { left: 40%; }
   .flixie-web .fx-app-layout .fx-cinematic-title .fx-title-artwork::after {
     background: linear-gradient(90deg,var(--fx-bg),color-mix(in srgb,var(--fx-bg) 88%,transparent) 26%,transparent 70%),

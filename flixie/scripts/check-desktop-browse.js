@@ -76,6 +76,9 @@ async (page) => {
   await visible('.fxp-pairs');
   await click('.fxd-tabs button:nth-child(3)');
   await visible('.fxd-tabs button:last-child[aria-pressed=true]');
+  await visible('.fx-watched-row a[href^="/movies/"]');
+  await click('.fx-watched-types button:last-child');
+  await visible('.fx-watched-row a[href^="/shows/"]');
   await click('.fxd-profile summary');
   await click('.fxd-profile a[href="/app/search"]');
   await visible('.fxd-search');
