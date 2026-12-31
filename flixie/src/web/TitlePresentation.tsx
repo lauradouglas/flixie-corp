@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type {ReactNode} from 'react';
-import {ArrowRight, BookmarkPlus, CalendarDays, Heart, Share2, Star} from 'lucide-react';
+import {ArrowRight, Bookmark, BookmarkPlus, CalendarDays, Heart, NotebookPen, Share2, Star} from 'lucide-react';
 import {titlePath} from './routing';
 import {localCalendarDay} from './watchPlanCreation';
 import {saveSignupHref} from './signupJourney';
@@ -48,6 +48,38 @@ export function GuestTitleActions({film,onLogin,onSave,onShare}:{film:Film;onLog
     </div>
   </div>;
 }
+/** Guests can follow the same sign-in/save links before the app has loaded. */
+export function MobileGuestActions({film, onRate, onSave, onShare, onLogin}: {
+  film: Film;
+  onRate?: () => void;
+  onSave?: () => void;
+  onShare?: () => void;
+  onLogin?: () => void;
+}) {
+  const movie = film.kind === 'movie';
+  const path = titlePath(film.id, film.kind);
+  const signIn = '/app/sign-in?next=' + encodeURIComponent(path);
+  const control = (className: string, content: ReactNode, action?: () => void, label?: string, href = signIn) =>
+    action ? <button type="button" className={className} aria-label={label} onClick={action}>{content}</button>
+      : <a className={className} aria-label={label} href={href}>{content}</a>;
+  const share = <button type="button" className="fx-button fx-title-share" aria-label={`Share ${film.title}`}
+    disabled={!onShare} onClick={onShare}><Share2 size={21} aria-hidden="true"/>Share</button>;
+  return <div className={`fx-film-controls fx-guest-controls${onRate ? '' : ' fx-film-initial'}`}>
+    <div className="fx-film-pair" role="group" aria-label={movie ? 'Film actions' : 'Show actions'}>
+      {control('fx-button fx-primary fx-title-rate', movie
+        ? <><NotebookPen size={21} aria-hidden="true"/>Rate &amp; log</>
+        : <><Star size={21} fill="currentColor" aria-hidden="true"/>Rate show</>, onRate)}
+      {control('fx-button fx-title-watchlist', <><Bookmark size={20} aria-hidden="true"/>{movie ? 'Save for later' : 'Watchlist'}</>,
+        onSave, `Save ${film.title} to watchlist`, saveSignupHref(film, path))}
+      {movie && share}
+    </div>
+    {!movie && <div className="fx-film-more">
+      {control('fx-button fx-title-favourite', <><Heart size={22} aria-hidden="true"/>Favourite</>, onLogin, `Add ${film.title} to favourites`)}
+      {share}
+    </div>}
+  </div>;
+}
+
 export function TitleAppLink({href='/download'}:{href?:string}) {
   return <a className="fx-text-button fx-open-app" href={href}>Open in the Flixie app<ArrowRight size={15}/></a>;
 }

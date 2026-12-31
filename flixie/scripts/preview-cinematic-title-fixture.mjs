@@ -71,17 +71,34 @@ const season=id=>[1,2].map(number=>({id:number,number,name:'Season '+number,epis
 const providers=[{id:8,providerName:'Netflix',logoPath:'/t2yyOv40HZeVlLjYsCsPHnWLk4W.jpg'},{id:9,providerName:'Amazon Prime Video',logoPath:'/emthp39XA2YScoYL1p0sdbAH2WA.jpg'}];
 let favouritePeople=[];
 let watchedEpisodes=3;
-let localLibrary=[...titles];
+let localLibrary=params.has('unsaved') ? [] : [...titles];
+let priority=movies.slice(0,2);
 const localFavourites={movie:[],show:[]};
 const localRatings=new Map();
-const episodeData=Object.fromEntries(Object.entries(actualTitles).filter(([,item])=>item.seasons).map(([id,item])=>[id,item.seasons.map(season=>({...season,episodes:season.episodes.map((episode,index)=>({...episode,watched:!guest&&(params.has('complete')||index===0)}))}))]));
+// Newer catalogue snapshots contain the season index without episode rows.
+const episodeData=Object.fromEntries(Object.entries(actualTitles).filter(([,item])=>item.seasons).map(([id,item])=>[id,item.seasons.map(row=>{
+ const rows=row.episodes.length ? row.episodes : Array.from({length:row.episodeCount},(_,i)=>({
+   id:row.id*1000+i+1,number:i+1,season:row.number,name:'Episode '+(i+1),date:'2025-01-01',runtime:50,still:'',overview:'Fictional preview episode.'
+ }));
+ const episodes=rows.map((episode,index)=>({...episode,watched:!guest&&(params.has('complete')||index===0)}));
+ return {...row,episodes,watchedIds:episodes.filter(e=>e.watched).map(e=>e.id)};
+})]));
 let episodeAttempts=0;
 function requireFixtureOwner(uid,owner){if(uid!==me.externalId||owner!==me.id)throw Error('Only the fictional preview account can be changed.');}
 
 const apiData={
- terms:()=>({accepted:true}),watchlist:()=>localLibrary,watchlistDetails:()=>localLibrary,watchSoon:()=>movies.slice(0,2),diary:()=>diary,
+ terms:()=>({accepted:true}),watchlist:()=>localLibrary,watchlistDetails:()=>localLibrary,watchSoon:()=>priority,diary:()=>diary,
  watchedLibrary:(_uid,_owner,{kind})=>({items:kind==='show'?[]:diary.map(entry=>({film:entry.movie,rating:entry.rating,date:entry.watchedAt,watchCount:1,reviewed:!!entry.review})),total:kind==='show'?0:diary.length,nextCursor:null,paged:false}),
- movieWatchHistory:(_uid,_owner,id)=>diary.filter(entry=>entry.movie.id===id),
+ movieWatchHistory:(_uid,_owner,id)=>params.has('rewatch') ? [
+   {id:'preview-watch',movie:title(id),watchedAt:'2026-12-26',rating:8,recommended:true}
+ ] : diary.filter(entry=>entry.movie.id===id),
+ assertIdentity:uid=>requireFixtureOwner(uid,me.id),
+ priority:(id,enabled)=>{priority=priority.filter(item=>item.id!==id);if(enabled)priority.push(title(id));},
+ closeDirectory:uid=>{requireFixtureOwner(uid,me.id);return {friends:people,requests:[],legacy:[]}},
+ pairCollection:(uid,id)=>{requireFixtureOwner(uid,me.id);return {pending:[],agreed:[],together:[],both:[]}},
+ changePair:(uid,id)=>{requireFixtureOwner(uid,me.id);if(!people.some(person=>person.id===id))throw Error('Unknown preview friend');},
+ profileLists:()=>[{id:'fixture-list',name:'Friday film club',canEdit:true}],
+ request:(path,init)=>{if(path.includes('/lists/containing/'))return {listIds:[]};throw Error('Unavailable in this preview.');},
  trailers:(id,kind)=>kind==='show'?actualTitles[id]?.trailers??[]:[],
  trendingMovies:()=>movies.slice(0,3),
  continued:()=>watchedEpisodes>=12?[]:shows.slice(0,1).map(f=>({showId:f.id,title:f.title,posterPath:f.posterPath,watched:watchedEpisodes,total:12,
@@ -96,7 +113,10 @@ const apiData={
  favouriteRanking:(_,__,kind)=>localFavourites[kind].map((film,index)=>({id:'fictional-favourite-'+index,rank:index+1,film})),
  setFavourite:(uid,owner,kind,id,enabled)=>{requireFixtureOwner(uid,owner);localFavourites[kind]=enabled?[...localFavourites[kind].filter(f=>f.id!==id),title(id,kind)]:localFavourites[kind].filter(f=>f.id!==id);return apiData.favouriteRanking(uid,owner,kind);},
  save:(owner,film,enabled)=>{requireFixtureOwner(me.externalId,owner);localLibrary=enabled?[...localLibrary.filter(f=>f.id!==film.id||f.kind!==film.kind),film]:localLibrary.filter(f=>f.id!==film.id||f.kind!==film.kind);},
- setEpisodeProgress:(uid,owner,id,episodeId,watched)=>{requireFixtureOwner(uid,owner);if(params.has('saveError')&&episodeAttempts++===0)throw Error('Fictional preview save failed. Please retry.');episodeData[id]=episodeData[id].map(season=>({...season,episodes:season.episodes.map(episode=>episode.id===episodeId?{...episode,watched}:episode)}));return {watched};},
+ setEpisodeProgress:(uid,owner,id,episodeId,watched)=>{requireFixtureOwner(uid,owner);if(params.has('saveError')&&episodeAttempts++===0)throw Error('Fictional preview save failed. Please retry.');episodeData[id]=episodeData[id].map(season=>{
+   const episodes=season.episodes.map(episode=>episode.id===episodeId?{...episode,watched}:episode);
+   return {...season,episodes,watchedIds:episodes.filter(e=>e.watched).map(e=>e.id)};
+ });return {watched};},
  rateShow:(uid,owner,id,rating,recommendation)=>{requireFixtureOwner(uid,owner);localRatings.set(id,{rating,recommendation});},
  favouritePeople:()=>{if(params.has('favouriteError'))throw Error('Your favourite people could not be loaded. Please try again.');return favouritePeople;},setPersonFavourite:(_,__,id,enabled)=>{favouritePeople=enabled?[...favouritePeople,{id}]:favouritePeople.filter(p=>p.id!==id);window.responsiveFixture.mutations++;return favouritePeople;},avatars:()=>Array.from({length:9},(_,i)=>({id:i+1,displayName:'Fictional avatar '+(i+1)})),
  title:(id,kind)=>title(id,kind),titleReviewCount:()=>populated?people.length:0,titleReviews:()=>!populated?[]:people.map((person,index)=>({id:'fictional-public-review-'+index,person,title:'An excellent film to discuss',body:'A fictional public review with enough detail to check the layout at narrow widths and larger text.',containsSpoilers:index===1,rating:8,createdAt:dates(-1)})),
@@ -104,6 +124,8 @@ const apiData={
  titleFriends:()=>!populated?{friends:[],average:null,watchedCount:0,recommendedCount:0,ratedCount:0}:({friends:people.map(person=>({person,rating:8,watched:true,recommends:true})),average:8,watchedCount:2,recommendedCount:2,ratedCount:2}),
  images:id=>actualTitles[id]?.images??movies.slice(0,4).map(f=>({id:String(f.id),path:f.posterPath,kind:'poster',width:1000,height:1500})),
  options:film=>actualTitles[film.id]?.options??(populated?({stream:providers,rent:[providers[1]],buy:[providers[1]]}):({stream:[],rent:[],buy:[]})),cinemaStatus:id=>actualTitles[id]?.cinema??null,movieRating:()=>params.has('rated')?8:null,showRating:(_,__,id)=>localRatings.get(id)??({rating:params.has('rated')?9:null,recommendation:'recommend'}),
+ seasonEpisodes:(id,row)=>episodeData[id].find(s=>s.id===row.id).episodes,
+ movieFriendDetails:()=>({opinions:apiData.titleFriends(),reviewCount:apiData.titleReviewCount()}),
  seasons:id=>episodeData[id]??season(id),person:id=>catalogPeople.find(p=>p.person.id===id)?.person??catalogPeople[0].person,personCredits:id=>catalogPeople.find(p=>p.person.id===id)?.credits??catalogPeople[0].credits,
  search:()=>titles,searchCatalogue:()=>({items:[...titles,...catalogPeople.map(({person:p})=>({...p,kind:'person',knownFor:[]}))],page:1,totalPages:1}),
  detectedCountry:()=>'GB',discovery:kind=>kind==='show'?shows:movies,cinemaDiscovery:()=>movies.slice(0,4),

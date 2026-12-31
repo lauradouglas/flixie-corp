@@ -59,6 +59,8 @@ async function setup(kind: 'movie' | 'show', guest = false, initialRating: numbe
     favouriteRanking: async () => favourite ? [{ film: title, rank: 1 }] : [], setFavourite: async () => { favourite = !favourite; changes.push('favourite'); return favourite ? [{film:title,rank:1}] : []; },
     seasons: async () => [{ id: 1, number: 1, name: 'Season 1', episodes: [{ id: 11, number: 1, season: 1, name: 'Pilot', date: '2012-06-24', still: '', runtime: 60, overview: 'Public episode description.', watched }] }],
     movieRating: async () => rating,
+    movieWatchHistory: async () => [],
+    watchSoon: async () => [],
     showRating: async () => ({rating,recommendation:'neutral' as const}), rateShow: async (_uid: string, _owner: string, _show: number, value: number, _recommendation: 'recommend' | 'neutral' | 'avoid') => { rating = value; changes.push('show-rating'); },
     setEpisodeProgress: async () => { watched = !watched; changes.push('episode'); },
   });
@@ -303,12 +305,13 @@ test('mobile film guests get favourite, share and a single app link before viewi
   const t = await setup('movie', true, null, false, true);
   try {
     const doc = t.dom.window.document;
-    const order = ['.fx-film-pair','.fx-film-more','.fx-open-app','.fx-film-viewing'];
+    const order = ['.fx-film-pair','.fx-open-app','.fx-film-viewing'];
     const rows = [...doc.querySelectorAll(order.join(','))];
     assert.equal(rows.length, order.length);
     order.forEach((selector, index) => assert(rows[index].matches(selector), selector));
     assert.equal(doc.querySelector('.fx-open-app')!.getAttribute('href'), 'flixie:///movies/348?source=shared_link');
-    await t.click('.fx-film-more .fx-title-favourite');
+    assert.deepEqual([...doc.querySelectorAll('.fx-film-pair button')].map(b=>b.textContent), ['Rate & log','Save for later','Share']);
+    await t.click('.fx-breadcrumb .fx-title-favourite');
     assert.equal(t.opens.at(-1)?.type,'login');
     assert.deepEqual(t.changes, []);
   } finally { await t.close(); }
@@ -329,12 +332,17 @@ test('mobile film members see both action rows and the app link before country-s
     assert(doc.querySelector('.fx-cinematic-title > .fx-breadcrumb .fx-trailer-play'));
     assert.equal(detail.querySelector('.fx-detail-heading .fx-tagline')!.textContent, 'In space no one can hear you scream.');
     const pair = doc.querySelector('.fx-film-pair')!;
-    assert.match(pair.firstElementChild!.textContent!, /Log & rate.*Your rating · 9\/10/);
+    assert.equal(pair.firstElementChild!.textContent, 'Rate & log');
+    assert.equal(detail.querySelector('.fx-personal-score')!.textContent, 'Your rating · 9/10');
     assert.equal(pair.lastElementChild!.textContent, 'Watchlist');
     const more = pair.nextElementSibling!;
     assert(more.matches('.fx-film-more'));
     assert(more.firstElementChild!.matches('.fx-title-favourite'));
-    assert(more.lastElementChild!.matches('.fx-title-share'));
+    assert(more.querySelector('.fx-add-to-lists'));
+    assert(more.querySelector('.fx-title-together'));
+    assert(doc.querySelector('.fx-breadcrumb .fx-title-share'));
+    await t.click('.fx-mobile-plan');
+    assert.deepEqual(t.opens.at(-1), {type:'plan-film', film:t.title});
     const app = doc.querySelector('.fx-film-controls + .fx-open-app')!;
     assert.equal(app.textContent, 'Open in the Flixie app');
     const viewing = app.nextElementSibling!.querySelector('.fx-film-viewing')!;
@@ -412,19 +420,94 @@ for (const kind of ['show', 'movie'] as const) {
   }
 }
 
+for (const kind of ['movie','show'] as const) {
+  test('mobile ' + kind + ' saves to Watchlist and waits for a friend and confirmation before sending', async () => {
+    const t = await setup(kind, false, null, false, true);
+    try {
+      const doc = t.dom.window.document;
+      const requests: unknown[] = [];
+      Object.assign(t.api, {
+        assertIdentity: () => {},
+        closeDirectory: async () => ({friends:[{id:'maya', firstName:'Maya',username:'maya',avatar:{},profileBadges:['OG_USER']}]}),
+        pairCollection: async () => ({pending:[],agreed:[],together:[]}),
+        changePair: async (uid: string, who: string, request: {film: typeof t.title; draft: string; note: string}) => {
+          assert(request.draft);
+          requests.push([uid,who,request.film.kind,request.film.id,request.note]);
+        },
+      });
+      await t.click('.fx-title-together');
+      assert.deepEqual(t.changes,['watchlist']);
+      const send = () => doc.querySelector<HTMLButtonElement>('.fx-title-pair-picker .fx-primary')!;
+      assert(send().disabled);
+      await t.click('.fx-pair-person');
+      assert.deepEqual(requests, []);
+      assert(!send().disabled);
+      await t.click('.fx-title-pair-picker .fx-primary');
+      assert.deepEqual(requests,[['fictional-uid','maya',kind,348,'']]);
+      assert.equal(doc.querySelector('.fx-title-pair-picker'),null);
+    } finally { await t.close(); }
+  });
+}
+
+test('a mobile rewatch opens a new log and the previous watch links to the diary', async () => {
+  const t = await setup('movie', false, 8, false, true);
+  try {
+    Object.assign(t.api, {movieWatchHistory: async () => [{id:'watch-id',rating:8,watchedAt:'2026-12-26',recommended:true}]});
+    t.changes.push('refresh');
+    await t.render();
+    const doc = t.dom.window.document;
+    assert.equal(doc.querySelector('.fx-title-history')?.getAttribute('href'), '/app/diary?entry=watch-id');
+    assert.match(doc.querySelector('.fx-title-history')!.textContent!, /Watched once.*8\/10.*26 Dec 2026/);
+    assert.equal(doc.querySelector('.fx-title-rate')?.textContent, 'Log again');
+    await t.click('.fx-title-rate');
+    assert.deepEqual(t.opens.at(-1), {type:'log',film:t.title});
+    Object.assign(t.api, {assertIdentity:()=>{}, priority:async (id:number,value:boolean) => t.changes.push('soon:'+id+':'+value)});
+    await t.click('.fx-title-watchlist');
+    await t.click('.fx-title-soon');
+    assert.equal(doc.querySelector('.fx-title-soon')?.getAttribute('aria-pressed'), 'true');
+    assert.equal(t.changes.at(-1),'soon:348:true');
+  } finally { await t.close(); }
+});
+
+test('an episode shortcut retries a failed save and follows the season list when the change is undone', async () => {
+  const t = await setup('show', false, null, false, true);
+  try {
+    const doc = t.dom.window.document;
+    const save = t.api.setEpisodeProgress;
+    Object.assign(t.api, {setEpisodeProgress: async () => { throw Error('Unable to mark episode'); }});
+    await t.click('.fx-title-episode');
+    assert.match(doc.querySelector('.fx-film-controls [role=alert]')!.textContent!, /Unable to mark/);
+    assert.equal(doc.querySelector('.fx-episode-list button')?.getAttribute('aria-pressed'),'false');
+    Object.assign(t.api, {setEpisodeProgress:save});
+    await t.click('.fx-title-episode');
+    assert.equal(doc.querySelector('.fx-film-pair .fx-title-rate')?.textContent,'Rate show');
+    await t.click('.fx-episode-list button');
+    assert(doc.querySelector('.fx-film-pair .fx-title-episode'));
+    assert.deepEqual(t.changes,['episode','episode']);
+  } finally { await t.close(); }
+});
+
 test('a mobile TV page retains its show rating and season actions', async () => {
   const t = await setup('show', false, 8, false, true);
   try {
-    assert.equal(t.dom.window.document.querySelector('.fx-film-pair'), null);
+    const doc = t.dom.window.document;
+    assert.equal(doc.querySelector('.fx-title-episode')?.getAttribute('aria-label'), 'Mark season 1 episode 1 watched');
+    assert.equal(doc.querySelector('.fx-film-more .fx-title-rate')?.textContent, 'Your 8/10');
+    await t.click('.fx-title-episode');
+    assert.deepEqual(t.changes,['episode']);
+    assert.equal(doc.querySelector('.fx-episode-list button')?.getAttribute('aria-pressed'), 'true');
+    assert.equal(doc.querySelector('.fx-title-episode'), null);
+    assert.equal(doc.querySelector('.fx-film-pair .fx-title-rate')?.textContent, 'Your 8/10');
+    assert(doc.querySelector('.fx-film-pair .fx-title-watchlist'));
     await t.click('.fx-title-rate');
     assert.equal(t.opens.at(-1)?.type, 'rate-show');
     assert(t.dom.window.document.querySelector('#title-episodes'));
   } finally { await t.close(); }
 });
 
-for(const kind of ['movie','show'] as const){
- test('signed-in '+kind+' list picker loads on demand and writes the selected media type',async()=>{
-  const t=await setup(kind);
+for(const kind of ['movie','show'] as const) for (const mobile of [false,true]) {
+ test('signed-in '+kind+' list picker loads on demand and writes the selected media type on '+(mobile?'mobile':'desktop'),async()=>{
+  const t=await setup(kind,false,null,false,mobile);
   try{
    const doc=t.dom.window.document;
    const calls:string[]=[];

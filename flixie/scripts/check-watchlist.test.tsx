@@ -1479,7 +1479,7 @@ test('guest film signup resumes Log & rate without writing an abandoned Watchlis
   Object.assign(t.session.api, {
     title:async()=>t.alien, credits:async()=>({cast:[], directors:[]}), images:async()=>[],
     titleReviews:async()=>[], titleFriends:async()=>({friends:[]}),
-    movieRating:async()=>null, favouriteRanking:async()=>[], savedProviders:async()=>[],
+    movieRating:async()=>null, movieWatchHistory:async()=>[], favouriteRanking:async()=>[], savedProviders:async()=>[],
     detectedCountry:async()=>'GB', cinemaStatus:async()=>null, options:async()=>({stream:[],buy:[],rent:[]}),
     signupCountries:async()=>[{id:1,name:'Canada',region:'CA'}],
   });
@@ -1530,7 +1530,7 @@ test('mobile film analytics separate real taps, country changes and the first co
   Object.assign(t.session.api,{
     title:async()=>t.alien, credits:async()=>({cast:[],directors:[]}), images:async()=>[],
     titleReviews:async()=>[], titleFriends:async()=>({friends:[]}), cinemaStatus:async()=>null,
-    movieRating:async()=>null, favouriteRanking:async()=>[], savedProviders:async()=>[],
+    movieRating:async()=>null, movieWatchHistory:async()=>[], favouriteRanking:async()=>[], savedProviders:async()=>[],
     options:async()=>({stream:[{id:8,providerName:'Netflix'}],rent:[],buy:[]}),
     assertIdentity(){},
     async log() {

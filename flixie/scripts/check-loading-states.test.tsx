@@ -186,8 +186,8 @@ test('first title HTML and the pending hydrated view keep the same hero rows and
   const labels=(doc:Document)=>[...doc.querySelectorAll('.fx-detail-actions :is(a,button)')].map(e=>e.textContent?.replace(/\s+/g,' ').trim());
   assert.deepEqual(labels(initial),labels(t.doc));
   const pair = initial.querySelector('.fx-film-initial .fx-film-pair')!;
-  assert.deepEqual([...pair.children].map(el => el.textContent), ['Log & rate', 'Watchlist']);
-  assert.deepEqual([...pair.nextElementSibling!.children].map(el => el.textContent), ['Favourite', 'Share']);
+  assert.deepEqual([...pair.children].map(el => el.textContent), ['Rate & log', 'Save for later', 'Share']);
+  assert(pair.querySelector('.fx-title-share')?.hasAttribute('disabled'));
   const viewing = initial.querySelector('.fx-open-app + .fx-film-availability .fx-film-viewing')!;
   assert.equal(viewing.querySelector('h2')!.textContent, 'Where to watch');
   assert.equal(viewing.getAttribute('aria-busy'), 'true');

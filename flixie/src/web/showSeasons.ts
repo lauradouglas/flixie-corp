@@ -70,9 +70,10 @@ interface ViewingPosition {
 // Skip complete seasons using the viewer's index. Stop at the first missing
 // season so a later watch never conceals an earlier gap.
 export function viewingPosition(seasons: ShowSeason[],
-  detailsFor: (season: ShowSeason) => ShowEpisode[] | undefined = () => undefined): ViewingPosition | undefined {
+  detailsFor: (season: ShowSeason) => ShowEpisode[] | undefined = () => undefined,
+  includeUnstarted = false): ViewingPosition | undefined {
   const regular = seasons.filter(s => s.number > 0);
-  if (!regular.some(s => watchedCount(s) > 0)) return;
+  if (!regular.length || (!includeUnstarted && !regular.some(s => watchedCount(s) > 0))) return;
   let upcoming: {season: ShowSeason; scheduled: ShowEpisode} | undefined;
   const today = new Date();
   for (const season of regular) {

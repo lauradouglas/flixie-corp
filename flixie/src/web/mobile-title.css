@@ -55,8 +55,10 @@
     margin: 6px -8px calc(6px + var(--art-space));
     gap: 8px;
   }
-  .flixie-web .fx-title-view > .fx-breadcrumb > :not(:first-child, .fx-trailer-control) { display: none; }
-  .flixie-web .fx-title-view > .fx-breadcrumb > .fx-title-home { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: color-mix(in srgb, var(--fx-surface) 72%, transparent); color: var(--fx-ink); border: 1px solid var(--fx-line); border-radius: 50%; }
+  .flixie-web .fx-title-view > .fx-breadcrumb > :not(:first-child, .fx-trailer-control, .fx-title-extra) { display: none; }
+  .flixie-web .fx-title-view > .fx-breadcrumb > .fx-title-extra { flex: none; margin-inline-start: auto; }
+  .flixie-web .fx-title-view > .fx-breadcrumb > .fx-title-extra + .fx-trailer-control { margin-inline-start: 0; }
+  .flixie-web .fx-title-view > .fx-breadcrumb > :is(.fx-title-home, .fx-title-extra) { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: color-mix(in srgb, var(--fx-surface) 72%, transparent); color: var(--fx-ink); border: 1px solid var(--fx-line); border-radius: 50%; }
   .flixie-web .fx-title-view .fx-title-home > svg { display: block; }
   .flixie-web .fx-title-view .fx-title-home > span { display: none; }
   .flixie-web .fx-title-view[data-kind] .fx-title-artwork {

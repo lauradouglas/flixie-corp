@@ -557,7 +557,7 @@ export class FlixieApi {
     id: string,
     change:
       | { enabled: boolean }
-      | { film: Film; draft: string }
+      | { film: Film; draft: string; note?: string }
       | { request: string; decision: 'accept' | 'decline' | 'cancel' },
   ) {
     this.assertIdentity(uid);
@@ -571,7 +571,7 @@ export class FlixieApi {
       const result = object(
         await this.request(root + '/requests', {
           method: 'POST',
-          body: { id: change.draft, type: change.film.kind, titleId: change.film.id },
+          body: { id: change.draft, type: change.film.kind, titleId: change.film.id, ...(change.note ? {note: change.note} : {}) },
         }),
       );
       if (result.id !== change.draft) throw new ApiError('Could not confirm your invitation.');

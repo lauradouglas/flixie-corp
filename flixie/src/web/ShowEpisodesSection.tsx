@@ -15,6 +15,14 @@ import {updateReminder} from './seasonReminder';
 import {episodePreference} from './memberActions';
 import {SeasonTools,seasonFinished} from './SeasonTools';
 
+export interface EpisodeShortcut {
+  next?: ShowEpisode;
+  disabled: boolean;
+  saving: boolean;
+  markWatched: () => void;
+  error: string;
+}
+
 interface Props {
   id: number;
   revision?: number;
@@ -22,6 +30,7 @@ interface Props {
   onSignIn: () => void;
   previewCount?: number;
   initialIndex?: JsonObject;
+  renderShortcut?: (shortcut: EpisodeShortcut) => React.ReactNode;
 }
 
 export default function ShowSeasons(props: Props) {
@@ -30,7 +39,7 @@ export default function ShowSeasons(props: Props) {
   return <SeasonEpisodes key={`${user?.externalId ?? 'guest'}:${user?.id ?? ''}:${props.id}`} {...props}/>;
 }
 
-function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, initialIndex }: Props) {
+function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, initialIndex, renderShortcut }: Props) {
   const { api, user } = useSession();
   const initialRevision = useRef(revision);
   const [seasons, setSeasons] = useState<ShowSeason[]>();
@@ -175,7 +184,7 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
     if (candidate === season) return detail.data && episodes;
     const rows = extraDetails.get(candidate.id);
     return rows && rows.length === candidate.episodeCount ? seasonWithProgress(candidate, rows) : undefined;
-  }) : undefined;
+  }, !!renderShortcut) : undefined;
   const other = position?.pending && position.season !== season ? position.season : undefined;
   const otherDetail = useLoad(`current:${id}:${other?.id}:${other?.number}:${other?.episodeCount}:${attempt}`,
     signal => other ? api.seasonEpisodes(id, other, signal) : Promise.resolve([]));
@@ -208,7 +217,16 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
   const batchDisabled = busy !== null || loading || !!loadError;
   const canExpand = Boolean(previewCount && episodes.length > previewCount);
   const visibleEpisodes = !canExpand || expanded ? episodes : episodes.slice(0, previewCount);
-  return <section id="title-episodes" className="fx-show-seasons">
+  // The title shortcut and the season list share the same confirmed progress
+  // and write lock, including while a different season is being browsed.
+  const next = position?.next;
+  return <>
+    {renderShortcut?.({
+      next, disabled: batchDisabled, saving: !!next && busy === next.id,
+      markWatched: () => { if (next && !batchDisabled) void save(next); },
+      error,
+    })}
+    <section id="title-episodes" className="fx-show-seasons">
     <h2>Seasons &amp; episodes</h2>
     {!seasons && loading ? <Loading layout="episodes" label="Loading seasons and episodes…"/>
       : !seasons && loadError ? <ErrorState message={loadError} retry={retry}/>
@@ -216,7 +234,7 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
         {loadError && <ErrorState message={`Episode progress could not be refreshed. ${loadError}`} retry={retry}/>}
         {!season ? <Empty title="Episodes aren’t available yet">Check back when season details are available.</Empty> : <>
           <div className="fx-episode-overview">
-            {position && <div className="fx-current-place">
+            {position && seasons?.some(s => s.number > 0 && watchedCount(s) > 0) && <div className="fx-current-place">
               {other && otherDetail.error
                 ? <ErrorState message="Your next episode couldn’t be loaded." retry={otherDetail.retry}/>
                 : position.pending
@@ -322,5 +340,5 @@ function SeasonEpisodes({ id, revision = 0, onChange, onSignIn, previewCount, in
           </button>}
         </>}
       </>}
-  </section>;
+  </section></>;
 }

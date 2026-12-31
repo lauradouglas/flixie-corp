@@ -7,13 +7,13 @@ import { listActions, titleLists, titleKey, type ListDraft } from './listManagem
 import type { Film } from './models';
 import { ListEditor } from './MyLists';
 
-export function TitleLists({ film, notify }: { film: Film; notify: (message: string) => void }) {
+export function TitleLists({ film, notify, compact = false }: { film: Film; compact?: boolean; notify: (message: string) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="fx-button fx-add-to-lists" onClick={() => setOpen(true)}>
-        <ListPlus size={18} />
-        Add to list
+      <button type="button" className="fx-button fx-add-to-lists" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <ListPlus size={compact ? 22 : 18} aria-hidden="true"/>
+        {compact ? 'List' : 'Add to list'}
       </button>
       {open && (
         <Picker

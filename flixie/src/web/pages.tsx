@@ -6,7 +6,7 @@ import ReviewActions from './ReviewActions';
 import {usePersonalPicks} from './PersonalPicks';
 import {ActivityReaction,HomeWelcome,PhoneDiscovery} from './PhoneHome';
 import {DesktopFeature,CinemaRail} from './DesktopBrowse';
-import {UsersRound} from 'lucide-react';
+import {Heart, UsersRound} from 'lucide-react';
 import {PhoneRail} from './PhoneBrowse';
 import { usePublicPageMetadata } from './publicPageMetadata';
 import {PicksHomeSection} from '../editorial/PicksPage';
@@ -17,7 +17,9 @@ import { InitialTitle } from "./PublicTitleShell";
 import { CastSection, FriendsSection, PhotosSection } from "./TitleSections";
 import { ProviderOverview } from "./ProviderOverview";
 import { useTitleViewing } from './useTitleViewing';
-import MobileFilmActions, {MobileFilmAvailability} from './MobileFilmActions';
+import {createPortal} from 'react-dom';
+import {websiteAnalytics} from '../websiteAnalytics';
+import MobileTitleActions, {MobileFilmAvailability} from './MobileFilmActions';
 import { DiaryRow, DiaryViews, PagedDiary } from "./Diary";
 import { useDiaryPage } from "./useDiaryPage";
 import { ShowMore } from './ShowMore';
@@ -30,7 +32,7 @@ import {TitleLists} from './TitleLists';
 import TitleFavourite from './TitleFavourite';
 import TitleTrailer from './TitleTrailer';
 import CommunityRating from './CommunityRating';
-import { GuestTitleActions, TitleAppLink, TitleArtwork, TitleMetadata } from './TitlePresentation';
+import { GuestTitleActions, MobileGuestActions, TitleAppLink, TitleArtwork, TitleMetadata } from './TitlePresentation';
 import { TitleCredits } from './TitleCredits';
 import './community-rating.css';
 import { DeferredTitleSection, useTitleSection } from './DeferredTitleSection';
@@ -690,6 +692,7 @@ export function TitlePage({
   // Wait on a cold visit. If auth starts refreshing after a guest read has
   // begun, keep that public response until we have a verified viewer.
   const [guestIndexId, setGuestIndexId] = useState<number>();
+  const [showActions, setShowActions] = useState<HTMLDivElement | null>(null);
   const waiting = kind === 'show' && restoring && !viewer && guestIndexId !== id;
   const result = useLoad(`title:${kind}:${id}:${waiting ? 'pending' : viewer?.uid ?? 'guest'}:${viewer?.id ?? ''}`, signal => {
     if (waiting) return Promise.resolve(undefined);
@@ -745,8 +748,25 @@ export function TitlePage({
   const retryWatchlist = watchlist?.error ? watchlist.retry : undefined;
   const inWatchlist = checking || retryWatchlist ? undefined : actions.saved(f);
   const mobileFilm = mobile && kind === 'movie';
-  const titleActions = mobileFilm ? <MobileFilmActions film={f} actions={actions}
-    saved={inWatchlist} checking={checking} retry={retryWatchlist} rating={personalRating.data} share={shareTitle}/>
+  const mobileMember = mobile && user;
+  const controls = {film:f, actions, saved:inWatchlist, checking, retry:retryWatchlist,
+    rating:personalRating.data, revision, onRated:result.retry};
+  const controlKey = `${user?.externalId}:${user?.id}:${kind}:${id}`;
+  const login = () => actions.open({type:'login'});
+  const titleActions = mobile ? (mobileMember
+    ? <div className="fx-film-controls" ref={mobileFilm ? undefined : setShowActions}>
+        {mobileFilm && <MobileTitleActions key={controlKey} {...controls}/>}
+      </div>
+    : <MobileGuestActions film={f} onLogin={login} onShare={shareTitle}
+        onRate={() => {
+          if (!mobileFilm) return login();
+          websiteAnalytics().capture('website_log_and_rate_clicked', {is_authenticated:false});
+          actions.open({type:'login', log:f});
+        }}
+        onSave={() => {
+          if (mobileFilm) websiteAnalytics().capture('website_watchlist_clicked', {is_authenticated:false});
+          void actions.save(f, true);
+        }}/>)
     : (!user ? <GuestTitleActions film={f} onLogin={()=>actions.open({type:'login'})} onSave={()=>void actions.save(f,true)} onShare={shareTitle}/> : <div className={`fx-detail-actions ${kind === "movie" ? "fx-has-review" : ""}`}>
                 <button
                   className="fx-button fx-primary fx-title-primary fx-title-rate"
@@ -799,6 +819,11 @@ export function TitlePage({
         </Link>
         <ArrowRight size={13} />
         <span>{f.title}</span>
+        {mobileMember ? <button type="button" className="fx-title-extra fx-title-share" aria-label={`Share ${f.title}`} onClick={shareTitle}>
+          <Share2 size={20} aria-hidden="true"/>
+        </button> : mobileFilm && <button type="button" className="fx-title-extra fx-title-favourite" aria-label={`Add ${f.title} to favourites`} onClick={login}>
+          <Heart size={21} aria-hidden="true"/>
+        </button>}
         {result.data && <TitleTrailer key={`${kind}:${id}`} film={result.data}/>}
       </div>
       <div className="fx-film-detail">
@@ -829,20 +854,20 @@ export function TitlePage({
         <a href="#title-reviews" ref={reviews.tab}>Reviews{reviews.count != null && ` (${reviews.count})`}</a>
       </nav>
       <div className="fx-cinematic-content">
-      {(!mobileFilm || user) && <div className="fx-cinematic-watch">
-        {!mobileFilm && <>
-          {viewingOptions}
-          <TitlePickTeaser path={path}/>
-        </>}
+      {!mobileFilm && <div className="fx-cinematic-watch">
+        {viewingOptions}
+        <TitlePickTeaser path={path}/>
         {user && kind === 'movie' && <button className="fx-button fx-title-plan" onClick={() => actions.open({type:'plan-film',film:f})}>
           <CalendarDays size={17} aria-hidden="true"/>Plan a film night
         </button>}
-        {user&&<TitleLists key={user.id+':'+kind+':'+id} film={f} notify={actions.toast}/>}
+        {user && !mobile && <TitleLists key={user.id+':'+kind+':'+id} film={f} notify={actions.toast}/>}
       </div>}
       <div className="fx-cinematic-main">
       {kind === 'show' && (waiting || result.loading
         ? <section id="title-episodes"><Loading layout="episodes" label="Loading seasons and episodes…"/></section>
         : <ShowSeasons id={id} initialIndex={result.data?.raw} previewCount={2}
+            renderShortcut={mobileMember && showActions ? episode =>
+              createPortal(<MobileTitleActions key={controlKey} {...controls} episode={episode}/>, showActions) : undefined}
             onChange={() => actions.episodeChanged?.(id)} onSignIn={() => actions.open({type:'login'})} />)}
       {kind === "movie" && user && Number(object(f.raw.collection).id)>0 && <Link className="fxt-invite" to={'/app/collections?series='+Number(object(f.raw.collection).id)}><strong>{text(object(f.raw.collection).name)||'View film collection'}</strong><ArrowRight size={20}/></Link>}
       {kind === "movie" && titleFriends}
