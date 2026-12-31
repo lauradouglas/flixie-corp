@@ -1002,6 +1002,10 @@ write to a database or real account. The user authorised website publication on
 
 ## Watch Plan invitations
 
+The Watch Plans hub offers a single film, a poll and a people/date-first start.
+Title and Pick for Us actions keep the selected film. Long Watch Plan tasks fill
+the visible phone viewport and stay centred on larger screens. The phone header
+keeps a single close control, with the receipt action retained after creation.
 The organiser can choose a title, manage links,
 invite current friends and confirm agreed details. Participants can vote,
 propose a change, agree, decline, deliberately rejoin, export a calendar event

@@ -46,7 +46,7 @@ function PlansContent({ library, owner, revision, actions, planId }: PlansPagePr
   const groups = selectPlans(available, owner);
   const ideas = library?.filter(film => film.kind === 'movie' && !groups.active.some(plan => plan.selectedMovieId === film.id)).slice(0, 6);
   const open = (plan: Plan) => actions.open({ type: 'plan', plan });
-  const create = () => actions.open({ type: 'picker' });
+  const create = () => actions.open({ type: 'picker',planStart:true });
   const rows = (plans: Plan[]) => <ul className="fx-plan-overview-list">{plans.map(plan => {
     const me = plan.people.find(person => person.id === owner);
     const pastLabel = view === 'past' ? me?.logged ? 'Watched' : me?.missed ? 'Missed' : me?.response === 'declined' ? 'Declined' : 'Past plan' : undefined;
