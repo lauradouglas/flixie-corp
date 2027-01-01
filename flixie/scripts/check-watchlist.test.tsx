@@ -6,6 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {JSDOM} from 'jsdom';
 import {act,createElement} from 'react';
+import {site} from '../src/site';
 import {account,continued,diaryEntry,film,plan,watchlist,type Film} from '../src/web/models';
 import {FlixieApi,SessionChanged} from '../src/web/api';
 import {defaultWatchlistFilters,mergeWatchlistDetails,selectWatchlist,watchlistOptions,type WatchlistFilters} from '../src/web/watchlistSelection';
@@ -1576,6 +1577,27 @@ test('mobile film analytics separate real taps, country changes and the first co
     assert(!events.some(e=>e.name==='website_first_action_completed'));
     assert.deepEqual(t.writes,[]);
   } finally { await t.close(); }
+});
+
+test('the first film save links to the device store, including Safari, or offers both stores on unknown devices', async () => {
+  for (const [userAgent, platform, maxTouchPoints, destination] of [
+    ['Mozilla/5.0 (Linux; Android 15) Chrome/130 Mobile Safari/537.36', 'Linux armv8l', 5, site.androidUrl],
+    ['Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari/604.1', 'iPhone', 5, site.iosUrl],
+    ['Mozilla/5.0 (Macintosh) Safari/605.1', 'MacIntel', 5, site.iosUrl],
+    ['Unknown mobile browser', '', 0, '/download'],
+  ] as const) {
+    const t = await firstSaveFixture();
+    try {
+      Object.defineProperties(t.dom.window.navigator, {
+        userAgent: {value:userAgent}, platform: {value:platform}, maxTouchPoints: {value:maxTouchPoints},
+      });
+      await t.resume();
+      const link = t.doc.querySelector<HTMLAnchorElement>('.fx-first-confirmation a');
+      assert.equal(link?.textContent?.trim(), 'Get the app');
+      assert.equal(link?.getAttribute('href'), destination);
+      assert.deepEqual(t.writes, [348]);
+    } finally { await t.close(); }
+  }
 });
 
 test('mobile signup with analytics off confirms a real first save and retries an optional second film', async () => {

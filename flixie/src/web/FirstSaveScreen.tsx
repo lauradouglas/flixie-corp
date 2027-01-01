@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
-import {ArrowRight, Bookmark, BookmarkPlus, CircleCheck, Search} from 'lucide-react';
+import {ArrowRight, Bookmark, BookmarkPlus, CircleCheck, Download, Search} from 'lucide-react';
+import {downloadDestination} from '../download';
 import {websiteAnalytics} from '../websiteAnalytics';
 import WordmarkArtwork from '../components/WordmarkArtwork';
 import {relatedTitles} from '../relatedTitles';
@@ -78,6 +79,8 @@ export default function FirstSaveScreen({film, saved, onClose, onSaved}: {
     }
   }
 
+  const {userAgent, platform, maxTouchPoints} = window.navigator;
+  const appUrl = downloadDestination(userAgent, platform, maxTouchPoints) ?? '/download';
   const watchlist = () => navigate('/app/watchlist');
   return <Sheet title="Saved to your watchlist" presentation="modal" mobileFullScreen className="fx-first-save"
     onClose={dismiss} dismissible={!saving} headerArtwork={<>
@@ -93,6 +96,9 @@ export default function FirstSaveScreen({film, saved, onClose, onSaved}: {
           <strong><CircleCheck size={18} aria-hidden="true"/> Saved to your watchlist</strong>
           <h3>{film.title}</h3>
           <p>It’s ready on the web and in the Flixie app.</p>
+          <a className="fx-button fx-soft" href={saving ? undefined : appUrl} aria-disabled={!!saving}>
+            <Download size={18} aria-hidden="true"/> Get the app
+          </a>
         </div>
       </div>
       {catalogue.loading ? <p role="status">Finding more films…</p> : catalogue.error ?

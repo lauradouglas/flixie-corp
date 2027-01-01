@@ -20,6 +20,7 @@
 .flixie-web .fx-first-save svg { flex: none; }
 .flixie-web .fx-first-save h3 { margin: 0; font-size: 1.3125rem; font-weight: 800; line-height: 1.25; letter-spacing: -.025em; }
 .flixie-web .fx-first-confirmation h3 { font-size: 1.5rem; }
+.flixie-web .fx-first-confirmation .fx-button { margin-top: 10px; }
 .flixie-web .fx-first-save p { margin: 5px 0 0; font-size: .875rem; line-height: 1.5; color: var(--fx-muted); }
 .flixie-web .fx-first-save ul { list-style: none; margin: 4px 0 0; padding: 0; }
 .flixie-web .fx-first-save li {
@@ -30,7 +31,7 @@
 .flixie-web .fx-first-save li p { font-size: .8125rem; }
 .flixie-web .fx-first-save li [role=alert] { color: var(--fx-danger); }
 .flixie-web .fx-first-save li button { padding-inline: 11px; gap: 6px; color: var(--fx-purple); font-weight: 700; }
-.flixie-web .fx-first-save button:disabled { opacity: .7; }
+.flixie-web .fx-first-save :is(button:disabled, a[aria-disabled="true"]) { opacity: .7; }
 .flixie-web .fx-first-save .fx-primary { width: 100%; margin-top: 16px; }
 .flixie-web .fx-first-save .fx-text-button { min-height: 44px; }
 .flixie-web .fx-first-save .fx-watch-content > .fx-text-button { display: flex; margin: 6px auto 0; }
